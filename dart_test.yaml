@@ -1,0 +1,10 @@
+# Golden renders are environment-specific: they depend on the Flutter version
+# and on the fonts available to the test runner, neither of which is stable
+# across machines. They are reference images for looking at, not assertions, so
+# they stay out of the default run.
+#
+#   flutter test                                    # everything except goldens
+#   flutter test --tags golden --update-goldens     # regenerate the renders
+tags:
+  golden:
+    skip: "reference renders — run explicitly with --tags golden"
