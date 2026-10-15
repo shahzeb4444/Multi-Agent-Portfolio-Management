@@ -1,6 +1,11 @@
 import '../models/models.dart';
 import '../models/profile.dart';
 
+// The model checks moved to validation.dart (shared with the entry forms);
+// re-exported so existing imports keep working.
+export 'validation.dart'
+    show holdingProblem, liabilityProblem, goalProblem, committeeProblem, activityProblem;
+
 /// ---------------------------------------------------------------------------
 /// DbRow <-> model mapping for the Supabase tables (docs/data-model.md).
 ///
@@ -180,73 +185,6 @@ ActivityEntry activityFromRow(DbRow row) => ActivityEntry(
 /// Only the message: `created_at` is left to the database clock, so the
 /// audit trail is stamped by the server rather than by the device.
 DbRow activityToRow(ActivityEntry e) => {'message': e.message.trim()};
-
-// --- validation -------------------------------------------------------------
-//
-// The same rules as the check constraints in the migration, checked before
-// sending so the user gets a sentence instead of a constraint name. Each
-// returns null when the model can be saved, else the first problem found.
-
-String? holdingProblem(Holding h) {
-  if (h.name.trim().isEmpty) return 'Give the holding a name.';
-  for (final (label, v) in [
-    ('value', h.value),
-    ('amount invested', h.invested),
-    ('day change', h.dayChangePct),
-    ('monthly income', h.incomePerMonth),
-    ('quantity', h.quantity),
-    ('unit price', h.unitPrice),
-    ('low estimate', h.valueLow),
-    ('high estimate', h.valueHigh),
-  ]) {
-    if (v != null && !v.isFinite) return 'The $label is not a number.';
-  }
-  if (h.value < 0) return 'The value cannot be negative.';
-  if (h.invested < 0) return 'The amount invested cannot be negative.';
-  final low = h.valueLow, high = h.valueHigh;
-  if (low != null && high != null && low > high) {
-    return 'The low estimate cannot be above the high estimate.';
-  }
-  return null;
-}
-
-String? liabilityProblem(Liability l) {
-  if (l.name.trim().isEmpty) return 'Give the liability a name.';
-  if (!l.outstanding.isFinite || !l.monthlyPayment.isFinite || !l.ratePct.isFinite) {
-    return 'Every amount must be a number.';
-  }
-  if (l.outstanding < 0) return 'The amount outstanding cannot be negative.';
-  if (l.monthlyPayment < 0) return 'The monthly payment cannot be negative.';
-  if (l.ratePct < 0) return 'The rate cannot be negative.';
-  return null;
-}
-
-String? goalProblem(Goal g) {
-  if (g.name.trim().isEmpty) return 'Give the goal a name.';
-  if (!g.targetToday.isFinite || !g.saved.isFinite || !g.monthly.isFinite || !g.inflationPct.isFinite) {
-    return 'Every amount must be a number.';
-  }
-  if (g.targetToday <= 0) return 'The target must be more than zero.';
-  if (g.saved < 0) return 'The amount saved cannot be negative.';
-  if (g.monthly < 0) return 'The monthly amount cannot be negative.';
-  return null;
-}
-
-String? committeeProblem(Committee c) {
-  if (c.name.trim().isEmpty) return 'Give the committee a name.';
-  if (!c.monthlyAmount.isFinite) return 'The monthly amount must be a number.';
-  if (c.monthlyAmount <= 0) return 'The monthly amount must be more than zero.';
-  if (c.members < 2) return 'A committee needs at least 2 members.';
-  if (c.currentMonth < 1) return 'The current month starts at 1.';
-  if (c.myPayoutMonth < 1) return 'Your payout month starts at 1.';
-  if (c.myPayoutMonth > c.members) {
-    return 'Your payout month cannot be after the last member\'s month (${c.members}).';
-  }
-  return null;
-}
-
-String? activityProblem(ActivityEntry e) =>
-    e.message.trim().isEmpty ? 'An activity entry needs a message.' : null;
 
 // --- dates ------------------------------------------------------------------
 

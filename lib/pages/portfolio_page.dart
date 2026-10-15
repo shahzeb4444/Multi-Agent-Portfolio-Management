@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/holding_form.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/portfolio_section.dart';
 
@@ -59,6 +60,18 @@ class _PortfolioPageState extends State<PortfolioPage> {
           _ClassContext(assetClass: _class!),
           const SizedBox(height: Insets.md),
         ],
+        Align(
+          alignment: Alignment.centerRight,
+          child: AppButton(
+            key: const ValueKey('add-holding'),
+            label: 'Add holding',
+            tone: ButtonTone.primary,
+            dense: true,
+            icon: Icons.add_rounded,
+            onPressed: () => showHoldingForm(context, initialClass: _class),
+          ),
+        ),
+        const SizedBox(height: Insets.sm),
         HoldingsTable(
           holdings: holdings,
           onOpen: (h) => Navigator.of(context).push(
@@ -116,14 +129,16 @@ class _Summary extends StatelessWidget {
                 label: 'Unrealised gain',
                 value: Money.bare(app.totalGain, compactStyle: n),
                 size: 22,
-                delta: app.totalGain / app.totalInvested * 100,
+                delta: app.totalInvested == 0 ? null : app.totalGain / app.totalInvested * 100,
                 valueColor: app.totalGain >= 0 ? c.positive : c.negative,
               ),
               StatBlock(
                 label: 'Reachable in a week',
                 value: Money.bare(app.liquidWithinAWeek, compactStyle: n),
                 size: 22,
-                deltaLabel: '${(app.liquidWithinAWeek / app.totalAssets * 100).toStringAsFixed(0)}% of assets',
+                deltaLabel: app.totalAssets == 0
+                    ? 'no assets yet'
+                    : '${(app.liquidWithinAWeek / app.totalAssets * 100).toStringAsFixed(0)}% of assets',
                 help: 'Instant and T+2 holdings only. Property, certificates and your '
                     'committee are excluded.',
               ),

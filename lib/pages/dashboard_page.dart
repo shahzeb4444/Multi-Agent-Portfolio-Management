@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import '../widgets/charts.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/holding_form.dart';
 import '../widgets/nav_bar.dart';
 
 /// The overview. Ordered by what a person actually needs to know, in order:
@@ -1091,8 +1092,8 @@ class _AutoLogDialog extends StatelessWidget {
 }
 
 /// The Overview for an account with no holdings yet: copy in the demo
-/// portfolio (`seed_demo_portfolio()` in Supabase mode), or add entries by
-/// hand once manual entry exists.
+/// portfolio (`seed_demo_portfolio()` in Supabase mode), or add a holding by
+/// hand.
 class _EmptyOverview extends StatelessWidget {
   const _EmptyOverview();
 
@@ -1122,8 +1123,9 @@ class _EmptyOverview extends StatelessWidget {
                     icon: Icons.account_balance_wallet_outlined,
                     title: 'Your portfolio is empty',
                     body: 'Nothing has been added to this account yet, so there is no net worth '
-                        'to show. Load the demo portfolio to explore Mizan with sample holdings, '
-                        'liabilities, goals and a committee; it is copied into your account and saved.',
+                        'to show. Add your first holding by hand, or load the demo portfolio to '
+                        'explore Mizan with sample holdings, liabilities, goals and a committee; it '
+                        'is copied into your account and saved.',
                     action: Wrap(
                       alignment: WrapAlignment.center,
                       spacing: 12,
@@ -1136,12 +1138,11 @@ class _EmptyOverview extends StatelessWidget {
                           icon: seeding ? Icons.hourglass_top_rounded : Icons.download_rounded,
                           onPressed: seeding ? null : app.loadDemoPortfolio,
                         ),
-                        // Manual entry forms are plan step 5.
-                        const AppButton(
-                          key: ValueKey('add-manually'),
+                        AppButton(
+                          key: const ValueKey('add-manually'),
                           label: 'Add manually',
                           icon: Icons.add_rounded,
-                          tooltip: 'Coming in the next update',
+                          onPressed: seeding ? null : () => showHoldingForm(context),
                         ),
                       ],
                     ),

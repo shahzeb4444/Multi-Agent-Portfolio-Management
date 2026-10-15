@@ -77,12 +77,11 @@ void main() {
       expect(find.text('Your portfolio is empty'), findsOneWidget);
       expect(find.text('Load demo portfolio'), findsOneWidget);
       expect(find.text('Add manually'), findsOneWidget);
-      // "Add manually" is disabled and says why.
-      final add = tester.widget<Tooltip>(
-          find.descendant(of: find.byKey(const ValueKey('add-manually')), matching: find.byType(Tooltip)));
-      expect(add.message, 'Coming in the next update');
-      expect(tester.widget<AppButton>(find.byKey(const ValueKey('add-manually'))).onPressed, isNull);
       expect(tester.widget<AppButton>(find.byKey(const ValueKey('load-demo-portfolio'))).onPressed, isNotNull);
+      // Since step 5, "Add manually" opens the holding form.
+      await tester.tap(find.byKey(const ValueKey('add-manually')));
+      await tester.pumpAndSettle();
+      expect(find.text('Add a holding'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

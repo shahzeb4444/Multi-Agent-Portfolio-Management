@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../data/demo_data.dart';
 import '../data/repository.dart';
+import '../data/validation.dart';
 import '../models/models.dart';
 import '../models/profile.dart';
 
@@ -204,7 +205,7 @@ class AppState extends ChangeNotifier {
   /// The time stamped on a value the user changes. Demo mode keeps the fixed
   /// demo date so staleness reads as it always has; saved data gets the real
   /// clock, so nothing in the database carries an invented date.
-  DateTime get _priceTime => isDemoMode ? kToday : DateTime.now();
+  DateTime get priceTime => isDemoMode ? kToday : DateTime.now();
 
   /// Appends to the audit trail after the change it describes has been saved.
   /// If only the log write fails, the change stays (it is saved) and the
@@ -431,28 +432,250 @@ class AppState extends ChangeNotifier {
   ///
   /// Optimistic: the holding appears at once and is removed again, with
   /// [saveError] set, if the save fails. Once saved it is swapped for the
-  /// stored copy, whose id is the one the database assigned.
-  Future<void> addManualHolding(Holding h) async {
-    final entry = _entry('${Persona.initials} added "${h.name}" manually');
-    _holdings = [..._holdings, h];
+  /// stored copy, whose id is the one the database assigned. Returns whether
+  /// it was saved.
+  Future<bool> addManualHolding(Holding h) => _addItem(
+        item: h,
+        list: () => _holdings,
+        setList: (l) => _holdings = l,
+        save: _repository.addHolding,
+        problem: holdingProblem(h),
+        message: '${Persona.initials} added "${h.name}" manually',
+        failure: 'Could not save "${h.name}".',
+      );
+
+  /// Replaces the holding with the same id (an edit from the holding form).
+  Future<bool> updateHolding(Holding h) => _updateItem(
+        next: h,
+        idOf: (x) => x.id,
+        list: () => _holdings,
+        setList: (l) => _holdings = l,
+        save: _repository.updateHolding,
+        problem: holdingProblem(h),
+        message: '${Persona.initials} edited "${h.name}"',
+        failure: 'Could not save your changes to "${h.name}".',
+      );
+
+  Future<bool> deleteHolding(String id) => _deleteItem(
+        id: id,
+        idOf: (x) => x.id,
+        list: () => _holdings,
+        setList: (l) => _holdings = l,
+        delete: _repository.deleteHolding,
+        message: (h) => '${Persona.initials} deleted "${h.name}"',
+        failure: (h) => 'Could not delete "${h.name}".',
+      );
+
+  Future<bool> addLiability(Liability l) => _addItem(
+        item: l,
+        list: () => _liabilities,
+        setList: (x) => _liabilities = x,
+        save: _repository.addLiability,
+        problem: liabilityProblem(l),
+        message: '${Persona.initials} added the liability "${l.name}"',
+        failure: 'Could not save "${l.name}".',
+      );
+
+  Future<bool> updateLiability(Liability l) => _updateItem(
+        next: l,
+        idOf: (x) => x.id,
+        list: () => _liabilities,
+        setList: (x) => _liabilities = x,
+        save: _repository.updateLiability,
+        problem: liabilityProblem(l),
+        message: '${Persona.initials} edited the liability "${l.name}"',
+        failure: 'Could not save your changes to "${l.name}".',
+      );
+
+  Future<bool> deleteLiability(String id) => _deleteItem(
+        id: id,
+        idOf: (x) => x.id,
+        list: () => _liabilities,
+        setList: (x) => _liabilities = x,
+        delete: _repository.deleteLiability,
+        message: (l) => '${Persona.initials} deleted the liability "${l.name}"',
+        failure: (l) => 'Could not delete "${l.name}".',
+      );
+
+  Future<bool> addGoal(Goal g) => _addItem(
+        item: g,
+        list: () => _goals,
+        setList: (x) => _goals = x,
+        save: _repository.addGoal,
+        problem: goalProblem(g),
+        message: '${Persona.initials} added the goal "${g.name}"',
+        failure: 'Could not save "${g.name}".',
+      );
+
+  Future<bool> updateGoal(Goal g) => _updateItem(
+        next: g,
+        idOf: (x) => x.id,
+        list: () => _goals,
+        setList: (x) => _goals = x,
+        save: _repository.updateGoal,
+        problem: goalProblem(g),
+        message: '${Persona.initials} edited the goal "${g.name}"',
+        failure: 'Could not save your changes to "${g.name}".',
+      );
+
+  Future<bool> deleteGoal(String id) => _deleteItem(
+        id: id,
+        idOf: (x) => x.id,
+        list: () => _goals,
+        setList: (x) => _goals = x,
+        delete: _repository.deleteGoal,
+        message: (g) => '${Persona.initials} deleted the goal "${g.name}"',
+        failure: (g) => 'Could not delete "${g.name}".',
+      );
+
+  Future<bool> addCommittee(Committee c) => _addItem(
+        item: c,
+        list: () => _committees,
+        setList: (x) => _committees = x,
+        save: _repository.addCommittee,
+        problem: committeeProblem(c),
+        message: '${Persona.initials} added the committee "${c.name}"',
+        failure: 'Could not save "${c.name}".',
+      );
+
+  Future<bool> updateCommittee(Committee c) => _updateItem(
+        next: c,
+        idOf: (x) => x.id,
+        list: () => _committees,
+        setList: (x) => _committees = x,
+        save: _repository.updateCommittee,
+        problem: committeeProblem(c),
+        message: '${Persona.initials} edited the committee "${c.name}"',
+        failure: 'Could not save your changes to "${c.name}".',
+      );
+
+  Future<bool> deleteCommittee(String id) => _deleteItem(
+        id: id,
+        idOf: (x) => x.id,
+        list: () => _committees,
+        setList: (x) => _committees = x,
+        delete: _repository.deleteCommittee,
+        message: (c) => '${Persona.initials} deleted the committee "${c.name}"',
+        failure: (c) => 'Could not delete "${c.name}".',
+      );
+
+  // The three shapes of an optimistic list write. Each changes the list and
+  // the activity log at once, saves, and on failure undoes both and sets
+  // [saveError]. A model that breaks a database rule (`problem`) is refused
+  // before anything changes. The activity entry is saved after the change.
+
+  Future<bool> _addItem<T>({
+    required T item,
+    required List<T> Function() list,
+    required void Function(List<T>) setList,
+    required Future<T> Function(T) save,
+    required String? problem,
+    required String message,
+    required String failure,
+  }) async {
+    if (_refuse(problem, failure)) return false;
+    final entry = _entry(message);
+    setList([...list(), item]);
     _activity.insert(0, entry);
     notifyListeners();
-    Holding? stored;
+    late T stored;
     final saved = await _persist(
-      () async => stored = await _repository.addHolding(h),
+      () async => stored = await save(item),
       rollback: () {
-        _holdings = [for (final x in _holdings) if (!identical(x, h)) x];
+        setList([for (final x in list()) if (!identical(x, item)) x]);
         _activity.remove(entry);
       },
-      failure: 'Could not save "${h.name}".',
+      failure: failure,
     );
-    if (!saved) return;
-    final s = stored;
-    if (s != null && !identical(s, h)) {
-      _holdings = [for (final x in _holdings) identical(x, h) ? s : x];
-      notifyListeners();
-    }
+    if (!saved) return false;
+    _swapStored(item, stored, list, setList);
     await _persistActivity(entry);
+    return true;
+  }
+
+  Future<bool> _updateItem<T>({
+    required T next,
+    required String Function(T) idOf,
+    required List<T> Function() list,
+    required void Function(List<T>) setList,
+    required Future<T> Function(T) save,
+    required String? problem,
+    required String message,
+    required String failure,
+  }) async {
+    if (_refuse(problem, failure)) return false;
+    final i = list().indexWhere((x) => idOf(x) == idOf(next));
+    if (i == -1) {
+      _refuse('It is no longer in your portfolio.', failure);
+      return false;
+    }
+    final previous = list()[i];
+    final entry = _entry(message);
+    setList([...list()]..[i] = next);
+    _activity.insert(0, entry);
+    notifyListeners();
+    late T stored;
+    final saved = await _persist(
+      () async => stored = await save(next),
+      rollback: () {
+        final j = list().indexWhere((x) => identical(x, next));
+        if (j != -1) setList([...list()]..[j] = previous);
+        _activity.remove(entry);
+      },
+      failure: failure,
+    );
+    if (!saved) return false;
+    _swapStored(next, stored, list, setList);
+    await _persistActivity(entry);
+    return true;
+  }
+
+  Future<bool> _deleteItem<T>({
+    required String id,
+    required String Function(T) idOf,
+    required List<T> Function() list,
+    required void Function(List<T>) setList,
+    required Future<void> Function(String) delete,
+    required String Function(T) message,
+    required String Function(T) failure,
+  }) async {
+    final i = list().indexWhere((x) => idOf(x) == id);
+    if (i == -1) return false;
+    final removed = list()[i];
+    final entry = _entry(message(removed));
+    setList([for (final x in list()) if (!identical(x, removed)) x]);
+    _activity.insert(0, entry);
+    notifyListeners();
+    final saved = await _persist(
+      () => delete(id),
+      rollback: () {
+        // Back where it was, unless something already put it back.
+        if (!list().any((x) => idOf(x) == id)) {
+          setList([...list()]..insert(i.clamp(0, list().length), removed));
+        }
+        _activity.remove(entry);
+      },
+      failure: failure(removed),
+    );
+    if (saved) await _persistActivity(entry);
+    return saved;
+  }
+
+  /// Sets [saveError] for a change that cannot be saved; true when refused.
+  bool _refuse(String? problem, String failure) {
+    if (problem == null) return false;
+    _saveError = '$failure $problem';
+    notifyListeners();
+    return true;
+  }
+
+  /// After a save, shows the stored copy (with the database id) in place of
+  /// the optimistic one.
+  void _swapStored<T>(
+      T optimistic, T stored, List<T> Function() list, void Function(List<T>) setList) {
+    if (identical(stored, optimistic)) return;
+    setList([for (final x in list()) identical(x, optimistic) ? stored : x]);
+    notifyListeners();
   }
 
   Future<void> revalue(String holdingId, double newValue) async {
@@ -461,7 +684,7 @@ class AppState extends ChangeNotifier {
     final previous = _holdings[i];
     final next = previous.copyWith(
       value: newValue,
-      lastPriced: _priceTime,
+      lastPriced: priceTime,
       valuationSource: ValuationSource.manual,
     );
     final entry = _entry('${Persona.initials} revalued "${previous.name}"');
