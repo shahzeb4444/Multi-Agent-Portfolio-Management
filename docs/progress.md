@@ -10,7 +10,7 @@ Last updated: 2026-10-15 by Shahzeb (with Claude Code)
 |---|---|---|---|
 | 0 | Setup | done (checked) | 2026-10-15: `flutter pub get` ok; `flutter analyze` "No issues found"; `flutter test` "All tests passed!" = 32 passed, 1 skipped (golden suite, tagged). Survey below. |
 | 1 | Supabase package and config | done (checked, see notes) | 2026-10-15: `supabase_flutter` 2.18.3 pinned; `AppConfig` in `lib/core/config.dart`; `main.dart` initialises Supabase only when both keys are set, else error screen on failure. `flutter analyze` no issues; `flutter test` 36 passed, 1 skipped (32 old + 4 new in `test/config_test.dart`); `flutter build web` compiles in demo mode. **Not checked:** the app was not launched in a browser, and Supabase mode was not run against a real project (no keys yet), so the error screen is untested. |
-| 2 | Repository layer | not started | |
+| 2 | Repository layer | done (checked, see notes) | 2026-10-15: `PortfolioRepository` + `DemoRepository` (`lib/data/repository.dart`); `AppState({repository})` defaults to demo (D9), `load()` with `loadState`/`loadError`, `isDemoMode`, `goals`/`committees`/instance `liabilities`; manual holding, revalue, settings, risk profile and their activity entries are optimistic with rollback and `saveError`; Goals and committee pages read `AppState`; `LoadGate` (loading / error + retry) before onboarding and the shell; "Reset the demo" hidden outside demo mode (Settings and palette). `flutter analyze` no issues; `flutter test` 56 passed, 1 skipped (36 old + 20 new in `test/repository_test.dart`); `flutter build web` compiles in demo mode. **Not checked:** not launched in a browser; the loading and error screens are only covered by widget tests (demo data loads instantly). |
 | 3 | Sign-in | not started | |
 | 4 | Supabase repository | not started | blocked on tables |
 | 5 | Manual-entry forms | not started | |
@@ -31,6 +31,7 @@ Status values: not started, in progress, done (checked), blocked.
 |---|---|---|---|
 | 2026-10-15 | Shahzeb + Claude Code | Step 0: ran baseline checks, stopped tracking `test/failures/` (commit fe1a512), read-only code survey, added Commits rule to CLAUDE.md. No change to `lib/` or `test/`. | analyze: no issues; test: 32 passed, 1 skipped |
 | 2026-10-15 | Shahzeb + Claude Code | Part A: decisions D5-D9, data-model and plan updates (commit 615a1d9). Part B: step 1, Supabase package, `AppConfig`, `main.dart`, config test, README run commands. | analyze: no issues; test: 36 passed, 1 skipped |
+| 2026-10-15 | Shahzeb + Claude Code | Step 2: repository layer, async optimistic writes with rollback, load/loading/error states, pages rerouted through `AppState`, repository/load/rollback tests. | analyze: no issues; test: 56 passed, 1 skipped |
 
 ## Known issues and open questions
 - `Supabase.initialize` takes the key as `publishableKey` because `anonKey` is deprecated in 2.18.3; the dart-define name stays `SUPABASE_ANON_KEY` per CLAUDE.md. Team to confirm.
@@ -38,6 +39,14 @@ Status values: not started, in progress, done (checked), blocked.
 - `CLAUDE.md` pointed to `docs/decisions.md.md`; the file is `docs/decisions.md`. Reference corrected in step 0.
 - `pubspec` has 5 packages with newer incompatible versions (cupertino_icons, material_color_utilities, meta, test_api, vector_math). Not acted on.
 - README was not re-read for the onboarding/MFA flow; it may still describe the pre-MFA flow (not checked).
+- Step 2 choices for the team to confirm:
+  - The settings enums (`ExplanationMode`, `CaptureMode`, `NisabBasis`, `RiskProfile`, `ViewDensity`) moved to `lib/models/profile.dart` with a new `UserProfile` and `ActivityEntry`; `app_state.dart` re-exports them, so imports did not change.
+  - Inbox signal actions (confirm, dismiss, file as miscellaneous) still change holdings and the activity list in memory only; they are not saved, since the Inbox is demo data (D2). Only manual entries, revaluations and settings are saved.
+  - The repository has no delete methods yet; step 5 (delete holdings, liabilities, goals) needs them.
+  - `revalue` still stamps `lastPriced` with the fixed demo `kToday` in all modes; activity `createdAt` uses the real clock. Survey risk 6 (`kToday` outside demo mode) is still open.
+  - `_postAuthStage` reads `riskProfile` before a non-demo load may have finished; step 3 must decide onboarding vs shell after load.
+  - If a save fails after a later setting change, only the newest change wins (each setter saves the whole profile).
+  - With no committee, the committee schedule draws nothing; a proper empty state is step 6.
 
 ## Baseline code survey
 Read-only, taken 2026-10-15 at `fe1a512` on `feature/supabase-auth-db`. Only facts from the code unless marked (guess).
