@@ -8,6 +8,7 @@ import 'package:portfolio_app/data/supabase_repository.dart';
 import 'package:portfolio_app/main.dart';
 import 'package:portfolio_app/widgets/common_widgets.dart';
 
+import 'support/fake_auth_service.dart';
 import 'support/fake_supabase_gateway.dart';
 
 /// The app in Supabase mode (plan step 4): sign-in through [FakeAuthService],

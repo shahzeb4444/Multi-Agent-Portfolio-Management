@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import 'package:portfolio_app/core/auth_service.dart';
 import 'package:portfolio_app/main.dart';
 
+import 'support/fake_auth_service.dart';
+
 /// Sign-in and the auth gate (plan step 3). Everything runs on
 /// [FakeAuthService]; nothing here touches the network or a Supabase project.
 
