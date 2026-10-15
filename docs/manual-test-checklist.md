@@ -56,3 +56,24 @@ Run demo mode: `flutter run -d chrome` (no keys).
 
 ## L. Labelling
 - [ ] Inbox auto-capture says "coming later". Agents page shows "Pre-run example". KIBOR, CPI, KSE-100 are labelled sample.
+
+## M. Live agent session (plan step 9; needs the backend running)
+Start the backend (separate repo) on port 8000, then run
+`flutter run -d chrome --web-port 5000 --dart-define=MIZAN_API_URL=http://localhost:8000`
+(add the two Supabase defines for signed-in mode). The backend must allow requests from `http://localhost:5000`
+(CORS); if it does not, every call fails with "Backend not reachable".
+- [ ] Agents page shows "Agents · live", "Backend: http://localhost:8000" and "Reachable · checked HH:MM".
+- [ ] The ticker menu lists the backend's tickers with company names.
+- [ ] Ask a question for a listed ticker and today's date: loading panel with elapsed seconds and Cancel; after about
+      25 to 45 s the answer, claims with id chips, evidence list and run details (model, timings, tokens) appear.
+- [ ] Tap an id chip: the evidence opens with type, source, date and text.
+- [ ] Cancel during a run: "Cancelled" shows at once; asking again works.
+- [ ] Failure demo 1, insufficient evidence: press "As of 01 Sep 2026", then Ask. Expect "Not enough evidence" (amber),
+      no claims.
+- [ ] Failure demo 2, unknown ticker: press "Unknown ticker" (fills ZZZZ), then Ask. Expect "Unknown ticker" with the
+      backend's own text under "Backend said (HTTP 404)".
+- [ ] Failure demo 3, backend stopped: stop the backend, press "Check again" (status turns red), then Ask. Expect
+      "Backend not reachable" with the URL; the app does not crash. Start it again, "Check again", "Try again" works.
+- [ ] Model not running: stop only the model. Expect "Model not running" (HTTP 503) on Check again and on Ask.
+- [ ] Without `MIZAN_API_URL` (plain `flutter run -d chrome`), the Agents page is the old demo: no live bar, and the
+      browser's network tab shows no call to port 8000.
