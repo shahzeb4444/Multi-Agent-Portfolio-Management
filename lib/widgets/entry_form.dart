@@ -164,13 +164,20 @@ class EntryDialog extends StatelessWidget {
                           ],
                         );
                       }
+                      // Delete stays on the left; Cancel and Save wrap
+                      // under each other rather than overflow.
                       return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          ?delete,
-                          const Spacer(),
-                          cancel,
-                          const SizedBox(width: 10),
-                          save,
+                          if (delete != null) ...[delete, const SizedBox(width: 10)],
+                          Expanded(
+                            child: Wrap(
+                              alignment: WrapAlignment.end,
+                              spacing: 10,
+                              runSpacing: 8,
+                              children: [cancel, save],
+                            ),
+                          ),
                         ],
                       );
                     },
@@ -440,9 +447,13 @@ class ChoiceChips<T extends Enum> extends StatelessWidget {
             Icon(Icons.check_rounded, size: 13, color: tint),
             const SizedBox(width: 5),
           ],
-          Text(
-            labelOf(o),
-            style: AppType.body(selected ? c.ink : c.inkMuted, size: 12, weight: FontWeight.w600),
+          // A long label wraps inside its chip on a narrow phone.
+          Flexible(
+            child: Text(
+              labelOf(o),
+              style:
+                  AppType.body(selected ? c.ink : c.inkMuted, size: 12, weight: FontWeight.w600),
+            ),
           ),
         ],
       ),
@@ -484,15 +495,21 @@ class SwitchField extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppType.body(c.ink, size: 12.5, weight: FontWeight.w600)),
-                if (help != null) ...[
-                  const SizedBox(height: 3),
-                  Text(help!, style: AppType.body(c.inkFaint, size: 11.5, height: 1.4)),
+            // The label toggles too, not only the small switch. The switch
+            // itself is the keyboard stop.
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => onChanged(!value),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: AppType.body(c.ink, size: 12.5, weight: FontWeight.w600)),
+                  if (help != null) ...[
+                    const SizedBox(height: 3),
+                    Text(help!, style: AppType.body(c.inkFaint, size: 11.5, height: 1.4)),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           const SizedBox(width: Insets.sm),
