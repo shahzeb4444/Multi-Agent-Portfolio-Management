@@ -83,6 +83,9 @@ enum ViewDensity {
 
 /// The saved settings for one user. Display name and city are not here yet:
 /// nothing in the app edits them, and the demo persona stays in `Persona`.
+///
+/// The four rates are the user's own "My rates" (D10). Null means not set:
+/// the app then uses the sample value from `Rates` and labels it so.
 @immutable
 class UserProfile {
   const UserProfile({
@@ -93,6 +96,11 @@ class UserProfile {
     this.isFiler = false,
     this.riskProfile,
     this.viewDensity = ViewDensity.simple,
+    this.goldPerTola,
+    this.silverPerTola,
+    this.usdPkr,
+    this.policyRate,
+    this.ratesUpdatedAt,
   });
 
   final ExplanationMode explanationMode;
@@ -104,6 +112,40 @@ class UserProfile {
   /// Null until onboarding has run at least once.
   final RiskProfile? riskProfile;
   final ViewDensity viewDensity;
+
+  /// PKR per tola.
+  final double? goldPerTola;
+  final double? silverPerTola;
+  final double? usdPkr;
+
+  /// SBP policy rate, percent.
+  final double? policyRate;
+
+  /// When the user last saved "My rates"; null if never.
+  final DateTime? ratesUpdatedAt;
+
+  /// The profile with "My rates" replaced as a whole (a null clears a rate).
+  UserProfile withRates({
+    required double? goldPerTola,
+    required double? silverPerTola,
+    required double? usdPkr,
+    required double? policyRate,
+    required DateTime? ratesUpdatedAt,
+  }) =>
+      UserProfile(
+        explanationMode: explanationMode,
+        captureMode: captureMode,
+        nisabBasis: nisabBasis,
+        islamicOnly: islamicOnly,
+        isFiler: isFiler,
+        riskProfile: riskProfile,
+        viewDensity: viewDensity,
+        goldPerTola: goldPerTola,
+        silverPerTola: silverPerTola,
+        usdPkr: usdPkr,
+        policyRate: policyRate,
+        ratesUpdatedAt: ratesUpdatedAt,
+      );
 
   UserProfile copyWith({
     ExplanationMode? explanationMode,
@@ -123,6 +165,11 @@ class UserProfile {
         isFiler: isFiler ?? this.isFiler,
         riskProfile: clearRiskProfile ? null : (riskProfile ?? this.riskProfile),
         viewDensity: viewDensity ?? this.viewDensity,
+        goldPerTola: goldPerTola,
+        silverPerTola: silverPerTola,
+        usdPkr: usdPkr,
+        policyRate: policyRate,
+        ratesUpdatedAt: ratesUpdatedAt,
       );
 
   @override
@@ -134,11 +181,16 @@ class UserProfile {
       other.islamicOnly == islamicOnly &&
       other.isFiler == isFiler &&
       other.riskProfile == riskProfile &&
-      other.viewDensity == viewDensity;
+      other.viewDensity == viewDensity &&
+      other.goldPerTola == goldPerTola &&
+      other.silverPerTola == silverPerTola &&
+      other.usdPkr == usdPkr &&
+      other.policyRate == policyRate &&
+      other.ratesUpdatedAt == ratesUpdatedAt;
 
   @override
-  int get hashCode => Object.hash(
-      explanationMode, captureMode, nisabBasis, islamicOnly, isFiler, riskProfile, viewDensity);
+  int get hashCode => Object.hash(explanationMode, captureMode, nisabBasis, islamicOnly, isFiler,
+      riskProfile, viewDensity, goldPerTola, silverPerTola, usdPkr, policyRate, ratesUpdatedAt);
 }
 
 /// One line of the audit trail (`activity_log`: message, created_at).
@@ -148,4 +200,21 @@ class ActivityEntry {
 
   final String message;
   final DateTime createdAt;
+}
+
+/// One day's totals (`net_worth_snapshots`, D11), for the history chart.
+@immutable
+class NetWorthSnapshot {
+  const NetWorthSnapshot({
+    required this.date,
+    required this.totalAssets,
+    required this.totalLiabilities,
+    required this.netWorth,
+  });
+
+  /// A calendar day (local midnight).
+  final DateTime date;
+  final double totalAssets;
+  final double totalLiabilities;
+  final double netWorth;
 }

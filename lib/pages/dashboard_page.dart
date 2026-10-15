@@ -146,9 +146,16 @@ class _DashboardPageState extends State<DashboardPage> {
         if (!simple) ...[
           const SizedBox(height: Insets.md),
           if (!app.isDemoMode) ...[
-            const Align(
+            Align(
               alignment: Alignment.centerLeft,
-              child: SampleLabel(key: ValueKey('market-sample')),
+              child: SampleLabel(
+                key: const ValueKey('market-sample'),
+                label: app.effectiveRates.allSample ? 'Sample data' : 'Sample data, except your rates',
+                tooltip: app.effectiveRates.allSample
+                    ? null
+                    : 'Fixed reference figures that ship with the app, except the ones marked '
+                        '"yours", which you entered in Settings › My rates.',
+              ),
             ),
             const SizedBox(height: Insets.sm),
           ],
@@ -597,7 +604,9 @@ class _ZakatMini extends StatelessWidget {
           Text(
             'On a zakatable base of ${Money.pkr(app.zakatBase, compactStyle: compactNums)}, '
             'against a ${app.nisabBasis == NisabBasis.silver ? 'silver' : 'gold'} nisab of '
-            '${Money.pkr(app.nisab, compactStyle: compactNums)}.',
+            '${Money.pkr(app.nisab, compactStyle: compactNums)}.'
+            '${app.isDemoMode ? '' : ' ${app.nisabSourceNote}'}',
+            key: const ValueKey('overview-nisab-line'),
             style: AppType.body(c.inkMuted, size: 12, height: 1.5),
           ),
           const SizedBox(height: 12),

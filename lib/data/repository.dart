@@ -33,7 +33,13 @@ class RepositoryException implements Exception {
 /// Implementations throw [RepositoryException] with a readable message.
 abstract class PortfolioRepository {
   Future<UserProfile> loadProfile();
+
+  /// Saves the settings in [profile]. The rates are not part of this write.
   Future<void> saveProfile(UserProfile profile);
+
+  /// Saves only "My rates" from [profile] (D10): the four rates and
+  /// `ratesUpdatedAt`. Settings are not part of this write.
+  Future<void> saveRates(UserProfile profile);
 
   Future<List<Holding>> loadHoldings();
 
@@ -84,6 +90,18 @@ abstract class PortfolioRepository {
   /// Copies the demo portfolio into the account when it has no holdings yet.
   /// Returns whether anything was added (false when holdings already exist).
   Future<bool> seedDemoPortfolio();
+
+  /// Daily net-worth readings (D11), oldest first.
+  Future<List<NetWorthSnapshot>> loadSnapshots();
+
+  /// Stores the totals for the calendar day of [today], replacing that day's
+  /// earlier reading if there is one, and returns the stored snapshot.
+  Future<NetWorthSnapshot> saveTodaySnapshot(
+    double totalAssets,
+    double totalLiabilities,
+    double netWorth, {
+    required DateTime today,
+  });
 }
 
 /// Everything `AppState` loads in one go.
@@ -127,6 +145,7 @@ class DemoRepository implements PortfolioRepository {
   late List<Goal> _goals;
   late List<Committee> _committees;
   late List<ActivityEntry> _activity;
+  List<NetWorthSnapshot> _snapshots = [];
 
   /// Read synchronously, so `AppState()` has data on its first frame and the
   /// existing tests can use it without awaiting a load.
@@ -153,7 +172,22 @@ class DemoRepository implements PortfolioRepository {
   Future<UserProfile> loadProfile() async => _profile;
 
   @override
-  Future<void> saveProfile(UserProfile profile) async => _profile = profile;
+  Future<void> saveProfile(UserProfile profile) async => _profile = profile.withRates(
+        goldPerTola: _profile.goldPerTola,
+        silverPerTola: _profile.silverPerTola,
+        usdPkr: _profile.usdPkr,
+        policyRate: _profile.policyRate,
+        ratesUpdatedAt: _profile.ratesUpdatedAt,
+      );
+
+  @override
+  Future<void> saveRates(UserProfile profile) async => _profile = _profile.withRates(
+        goldPerTola: profile.goldPerTola,
+        silverPerTola: profile.silverPerTola,
+        usdPkr: profile.usdPkr,
+        policyRate: profile.policyRate,
+        ratesUpdatedAt: profile.ratesUpdatedAt,
+      );
 
   // --- holdings -------------------------------------------------------------
 
@@ -286,6 +320,29 @@ class DemoRepository implements PortfolioRepository {
     _committees = [..._committees, demoCommittee];
     await addActivity(ActivityEntry(message: 'Loaded the demo portfolio', createdAt: DateTime.now()));
     return true;
+  }
+
+  // --- net-worth snapshots (in memory) ----------------------------------------
+
+  @override
+  Future<List<NetWorthSnapshot>> loadSnapshots() async => List.of(_snapshots);
+
+  @override
+  Future<NetWorthSnapshot> saveTodaySnapshot(
+    double totalAssets,
+    double totalLiabilities,
+    double netWorth, {
+    required DateTime today,
+  }) async {
+    final s = NetWorthSnapshot(
+      date: DateTime(today.year, today.month, today.day),
+      totalAssets: totalAssets,
+      totalLiabilities: totalLiabilities,
+      netWorth: netWorth,
+    );
+    _snapshots = [for (final x in _snapshots) if (x.date != s.date) x, s]
+      ..sort((a, b) => a.date.compareTo(b.date));
+    return s;
   }
 
   static void _requireId(bool found, String what) {

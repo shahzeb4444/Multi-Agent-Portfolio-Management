@@ -4,7 +4,14 @@ import '../models/profile.dart';
 // The model checks moved to validation.dart (shared with the entry forms);
 // re-exported so existing imports keep working.
 export 'validation.dart'
-    show holdingProblem, liabilityProblem, goalProblem, committeeProblem, activityProblem;
+    show
+        holdingProblem,
+        liabilityProblem,
+        goalProblem,
+        committeeProblem,
+        activityProblem,
+        profileProblem,
+        snapshotProblem;
 
 /// ---------------------------------------------------------------------------
 /// DbRow <-> model mapping for the Supabase tables (docs/data-model.md).
@@ -162,6 +169,15 @@ UserProfile profileFromRow(DbRow row) => UserProfile(
           ? null
           : _enum(RiskProfile.values, row, 'profiles', 'risk_profile'),
       viewDensity: _enum(ViewDensity.values, row, 'profiles', 'view_density'),
+      // The rate columns were added later (D10); a row without them reads as
+      // "not set".
+      goldPerTola: _doubleOrNull(row, 'profiles', 'gold_per_tola'),
+      silverPerTola: _doubleOrNull(row, 'profiles', 'silver_per_tola'),
+      usdPkr: _doubleOrNull(row, 'profiles', 'usd_pkr'),
+      policyRate: _doubleOrNull(row, 'profiles', 'policy_rate'),
+      ratesUpdatedAt: row['rates_updated_at'] == null
+          ? null
+          : parseTimestamp(row['rates_updated_at'], 'profiles.rates_updated_at'),
     );
 
 /// The settings columns only; `user_id` identifies the row in the filter.
@@ -173,6 +189,35 @@ DbRow profileToRow(UserProfile p) => {
       'is_filer': p.isFiler,
       'risk_profile': p.riskProfile?.name,
       'view_density': p.viewDensity.name,
+    };
+
+/// "My rates" only (D10), saved on their own so a settings write never
+/// overwrites them and a rates write never overwrites a setting. A null
+/// clears the rate.
+DbRow ratesToRow(UserProfile p) => {
+      'gold_per_tola': p.goldPerTola,
+      'silver_per_tola': p.silverPerTola,
+      'usd_pkr': p.usdPkr,
+      'policy_rate': p.policyRate,
+      'rates_updated_at': p.ratesUpdatedAt == null ? null : formatTimestamp(p.ratesUpdatedAt!),
+    };
+
+// --- net_worth_snapshots ----------------------------------------------------
+
+NetWorthSnapshot snapshotFromRow(DbRow row) => NetWorthSnapshot(
+      date: parseDate(row['snapshot_date'], 'net_worth_snapshots.snapshot_date'),
+      totalAssets: _double(row, 'net_worth_snapshots', 'total_assets'),
+      totalLiabilities: _double(row, 'net_worth_snapshots', 'total_liabilities'),
+      netWorth: _double(row, 'net_worth_snapshots', 'net_worth'),
+    );
+
+/// The upsert payload; `user_id` defaults to `auth.uid()` and the conflict
+/// target is `(user_id, snapshot_date)`.
+DbRow snapshotToRow(NetWorthSnapshot s) => {
+      'snapshot_date': formatDate(s.date),
+      'total_assets': s.totalAssets,
+      'total_liabilities': s.totalLiabilities,
+      'net_worth': s.netWorth,
     };
 
 // --- activity_log -----------------------------------------------------------

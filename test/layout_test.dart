@@ -18,6 +18,7 @@ import 'package:portfolio_app/widgets/holding_form.dart';
 import 'package:portfolio_app/widgets/liability_form.dart';
 import 'package:portfolio_app/widgets/load_gate.dart';
 import 'package:portfolio_app/widgets/nav_bar.dart';
+import 'package:portfolio_app/widgets/rates_panel.dart';
 
 import 'support/fake_auth_service.dart';
 import 'support/fake_supabase_gateway.dart';
@@ -281,6 +282,87 @@ void main() {
             SignInPage(auth: auth, onSignedIn: () {}, notice: sessionRefusedNotice),
             empty,
           );
+        });
+      }
+    }
+  });
+
+  // Step 6b: "My rates" in Settings, and the pages that show which rates
+  // they use, with sample rates, with the user's own, and with the panel's
+  // validation and save-failure messages showing.
+  group('My rates lay out cleanly', () {
+    Future<(AppState, FakeSupabaseGateway)> account({DbRow rates = const {}}) async {
+      final db = FakeSupabaseGateway()
+        ..profile!['risk_profile'] = 'balanced'
+        ..profile!['view_density'] = 'detailed'
+        ..profile!.addAll(rates);
+      for (final h in demoHoldings) {
+        db.store('holdings', holdingToRow(h));
+      }
+      final s = AppState(repository: SupabaseRepository(db), clock: () => DateTime(2026, 10, 15, 10));
+      await s.load();
+      return (s, db);
+    }
+
+    const mine = {
+      'gold_per_tola': 250000,
+      'silver_per_tola': 3000,
+      'usd_pkr': 280.5,
+      'policy_rate': 10.5,
+      'rates_updated_at': '2026-10-14T05:00:00+00:00',
+    };
+
+    void noop(Destination d, {String? sessionId, String? classKey}) {}
+
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          Future<void> check(String what, Widget page, AppState state) async {
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, page, size: entry.value, brightness: brightness, state: state);
+            expect(tester.takeException(), isNull,
+                reason: '$what overflowed at ${entry.key} (${brightness.name})');
+          }
+
+          final (sample, _) = await account();
+          final (own, _) = await account(rates: mine);
+          for (final (label, state) in [('sample', sample), ('own', own)]) {
+            await check('$label Settings', AppShell(initial: Destination.settings, onExit: () {}), state);
+            await check('$label Zakat', AppShell(initial: Destination.zakat, onExit: () {}), state);
+            await check('$label Overview', AppShell(onExit: () {}), state);
+            for (final key in ['gold', 'savings', 'foreign']) {
+              await check('$label class $key',
+                  Scaffold(body: PortfolioPage(initialClassKey: key, onNavigate: noop)), state);
+            }
+          }
+
+          // The panel with every validation message, then after a failed save.
+          final (failing, db) = await account();
+          await check('rates panel', Scaffold(body: ListView(children: const [MyRatesPanel()])), failing);
+          Finder field(String k) =>
+              find.descendant(of: find.byKey(ValueKey('rate-$k')), matching: find.byType(TextFormField));
+          await tester.enterText(field('gold'), '0');
+          await tester.enterText(field('silver'), 'abc');
+          await tester.enterText(field('usd'), '-1');
+          await tester.enterText(field('policy'), '150');
+          await tester.ensureVisible(find.byKey(const ValueKey('rates-save')));
+          await tester.tap(find.byKey(const ValueKey('rates-save')));
+          await _settle(tester);
+          expect(find.text('Must be more than zero.'), findsNWidgets(2));
+          expect(tester.takeException(), isNull,
+              reason: 'rates panel errors overflowed at ${entry.key} (${brightness.name})');
+
+          await tester.enterText(field('gold'), '250000');
+          await tester.enterText(field('silver'), '');
+          await tester.enterText(field('usd'), '');
+          await tester.enterText(field('policy'), '');
+          db.nextError = Exception('XMLHttpRequest error');
+          await tester.ensureVisible(find.byKey(const ValueKey('rates-save')));
+          await tester.tap(find.byKey(const ValueKey('rates-save')));
+          await _settle(tester);
+          expect(find.byKey(const ValueKey('rates-error')), findsOneWidget);
+          expect(tester.takeException(), isNull,
+              reason: 'rates save failure overflowed at ${entry.key} (${brightness.name})');
         });
       }
     }

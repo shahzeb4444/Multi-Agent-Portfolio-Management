@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/agent_network.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/rates_panel.dart';
 
 /// Sources, privacy and display.
 ///
@@ -54,6 +55,12 @@ class SettingsPage extends StatelessWidget {
                 ],
                 _RiskProfilePanel(onRetake: onRetakeRiskQuiz),
                 const SizedBox(height: Insets.md),
+                // Demo mode reads the sample rates the demo is written around
+                // and is unchanged; a saved account can set its own (D10).
+                if (!context.app.isDemoMode) ...[
+                  const MyRatesPanel(),
+                  const SizedBox(height: Insets.md),
+                ],
                 const _Sources(),
               ],
             ),

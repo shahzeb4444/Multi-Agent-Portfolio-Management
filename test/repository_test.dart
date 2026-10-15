@@ -52,6 +52,13 @@ class _FakeRepository implements PortfolioRepository {
   @override
   Future<void> saveProfile(UserProfile profile) => _source.saveProfile(profile);
   @override
+  Future<void> saveRates(UserProfile profile) => _source.saveRates(profile);
+  @override
+  Future<List<NetWorthSnapshot>> loadSnapshots() => _source.loadSnapshots();
+  @override
+  Future<NetWorthSnapshot> saveTodaySnapshot(double a, double l, double n, {required DateTime today}) =>
+      _source.saveTodaySnapshot(a, l, n, today: today);
+  @override
   Future<void> saveHolding(Holding holding) => _source.saveHolding(holding);
   @override
   Future<void> saveLiability(Liability liability) => _source.saveLiability(liability);

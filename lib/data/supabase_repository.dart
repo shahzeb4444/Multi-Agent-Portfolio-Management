@@ -20,6 +20,10 @@ abstract class SupabaseGateway {
   /// Inserts [row] and returns the stored row.
   Future<DbRow> insert(String table, DbRow row);
 
+  /// Inserts [row], or updates the row that clashes with it on the
+  /// [onConflict] columns (comma-separated), and returns the stored row.
+  Future<DbRow> upsert(String table, DbRow row, {required String onConflict});
+
   /// Updates the row with this [id] and returns it, or null if none matched.
   Future<DbRow?> update(String table, String id, DbRow row);
 
@@ -62,6 +66,10 @@ class SupabaseClientGateway implements SupabaseGateway {
 
   @override
   Future<DbRow> insert(String table, DbRow row) => _client.from(table).insert(row).select().single();
+
+  @override
+  Future<DbRow> upsert(String table, DbRow row, {required String onConflict}) =>
+      _client.from(table).upsert(row, onConflict: onConflict).select().single();
 
   @override
   Future<DbRow?> update(String table, String id, DbRow row) async {
@@ -112,6 +120,7 @@ class SupabaseRepository implements PortfolioRepository {
   static const _goals = 'goals';
   static const _committees = 'committees';
   static const _activity = 'activity_log';
+  static const _snapshots = 'net_worth_snapshots';
 
   /// Oldest first, then by name: rows seeded in one statement share their
   /// `created_at`, and the name keeps their order stable between loads.
@@ -144,6 +153,23 @@ class SupabaseRepository implements PortfolioRepository {
           }
         }));
     // The next write waits for this one but not for its outcome.
+    _profileWrites = write.then((_) {}, onError: (_) {});
+    return write;
+  }
+
+  /// Sends only the rate columns, through the same queue as [saveProfile].
+  @override
+  Future<void> saveRates(UserProfile profile) {
+    final write = _profileWrites.then((_) => _guard(() async {
+          _check(profileProblem(profile));
+          if (!await _db.updateProfile(ratesToRow(profile))) {
+            throw const RepositoryException(
+              'Your rates could not be saved because your profile was not found. '
+              'Sign out and sign in again.',
+              code: 'profile_missing',
+            );
+          }
+        }));
     _profileWrites = write.then((_) {}, onError: (_) {});
     return write;
   }
@@ -275,6 +301,32 @@ class SupabaseRepository implements PortfolioRepository {
           'The demo portfolio request gave an answer the app does not understand ($result).',
           code: 'bad_reply',
         );
+      });
+
+  // --- net-worth snapshots (D11) ---------------------------------------------
+
+  @override
+  Future<List<NetWorthSnapshot>> loadSnapshots() => _guard(() async =>
+      (await _db.select(_snapshots, orderBy: const [('snapshot_date', true)])).map(snapshotFromRow).toList());
+
+  /// An upsert on `(user_id, snapshot_date)`: one row per user per day, the
+  /// last write of the day wins.
+  @override
+  Future<NetWorthSnapshot> saveTodaySnapshot(
+    double totalAssets,
+    double totalLiabilities,
+    double netWorth, {
+    required DateTime today,
+  }) =>
+      _guard(() async {
+        _check(snapshotProblem(totalAssets, totalLiabilities, netWorth));
+        final row = snapshotToRow(NetWorthSnapshot(
+          date: DateTime(today.year, today.month, today.day),
+          totalAssets: totalAssets,
+          totalLiabilities: totalLiabilities,
+          netWorth: netWorth,
+        ));
+        return snapshotFromRow(await _db.upsert(_snapshots, row, onConflict: 'user_id,snapshot_date'));
       });
 
   // --- helpers ----------------------------------------------------------------

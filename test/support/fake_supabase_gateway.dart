@@ -33,7 +33,13 @@ class FakeSupabaseGateway implements SupabaseGateway {
     'goals': [],
     'committees': [],
     'activity_log': [],
+    'net_worth_snapshots': [],
   };
+
+  /// Every upsert, in order, as (table, row, onConflict). Kept apart from
+  /// [sent] so tests that count a write's rows are not affected by the
+  /// snapshot written after it.
+  final List<(String, DbRow, String)> upserts = [];
 
   /// Every row sent by insert or update, in order, as (table, row).
   final List<(String, DbRow)> sent = [];
@@ -97,6 +103,20 @@ class FakeSupabaseGateway implements SupabaseGateway {
     await _maybeFail();
     sent.add((table, row));
     return Map.of(store(table, row));
+  }
+
+  /// Matches on the [onConflict] columns, with `user_id` as stored.
+  @override
+  Future<DbRow> upsert(String table, DbRow row, {required String onConflict}) async {
+    await _maybeFail();
+    upserts.add((table, row, onConflict));
+    final keys = onConflict.split(',');
+    final full = {'user_id': 'user-1', ...row};
+    final rows = tables[table]!;
+    final i = rows.indexWhere((r) => keys.every((k) => r[k] == full[k]));
+    if (i == -1) return Map.of(store(table, row));
+    rows[i] = {...rows[i], ...row};
+    return Map.of(rows[i]);
   }
 
   @override

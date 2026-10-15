@@ -5,6 +5,10 @@ import '../data/repository.dart';
 import '../data/validation.dart';
 import '../models/models.dart';
 import '../models/profile.dart';
+import '../theme/formatters.dart';
+import 'effective_rates.dart';
+
+export 'effective_rates.dart';
 
 // The settings enums moved to models/profile.dart; re-exported so every file
 // that imports this one keeps compiling.
@@ -47,6 +51,10 @@ class AppState extends ChangeNotifier {
   /// Newest first.
   List<ActivityEntry> _activity = [];
 
+  /// Oldest first. Loaded and written outside demo mode only (D11).
+  List<NetWorthSnapshot> _snapshots = [];
+  String? _snapshotsError;
+
   bool _autoLogPromptPending = false;
   bool _authenticated = false;
 
@@ -70,6 +78,19 @@ class AppState extends ChangeNotifier {
   /// Activity messages, newest first.
   List<String> get activity => List.unmodifiable(_activity.map((e) => e.message));
   List<ActivityEntry> get activityEntries => List.unmodifiable(_activity);
+
+  /// The rates every page uses: the user's own from "My rates" where set,
+  /// otherwise the sample in `Rates`, each flagged (D10). Demo mode has no
+  /// user rates, so it uses the samples exactly as before.
+  EffectiveRates get effectiveRates => EffectiveRates.of(_profile);
+
+  /// Daily net-worth readings, oldest first (D11). Always empty in demo
+  /// mode, which draws the demo series instead.
+  List<NetWorthSnapshot> get netWorthHistory => List.unmodifiable(_snapshots);
+
+  /// Why the history could not be loaded, or null. The rest of the app
+  /// still loads when only this fails.
+  String? get netWorthHistoryError => _snapshotsError;
 
   /// Null until onboarding (or a retake) has run at least once.
   RiskProfile? get riskProfile => _profile.riskProfile;
@@ -125,8 +146,12 @@ class AppState extends ChangeNotifier {
     _loadError = null;
     notifyListeners();
     try {
-      _apply(await _fetch());
+      final fetch = _fetch();
+      final history = _fetchHistory();
+      _apply(await fetch);
+      await history;
       _loadState = LoadState.ready;
+      _saveSnapshotSoon();
     } catch (e) {
       _noteFailure(e);
       _loadError = e.toString();
@@ -153,6 +178,64 @@ class AppState extends ChangeNotifier {
       committees: results[4] as List<Committee>,
       activity: results[5] as List<ActivityEntry>,
     );
+  }
+
+  /// Loads the snapshots alongside everything else. A failure here only
+  /// sets [netWorthHistoryError]: the chart says so, the rest still loads.
+  Future<void> _fetchHistory() async {
+    if (isDemoMode) return;
+    try {
+      _snapshots = List.of(await _repository.loadSnapshots());
+      _snapshotsError = null;
+    } catch (e) {
+      _snapshotsError = e.toString();
+    }
+  }
+
+  // --- net-worth snapshots (D11) ---------------------------------------------
+
+  Future<void>? _snapshotRun;
+  bool _snapshotAgain = false;
+
+  /// Finishes once every snapshot save asked for so far has run (for tests).
+  @visibleForTesting
+  Future<void> get pendingSnapshotSaves => _snapshotRun ?? Future<void>.value();
+
+  /// Outside demo mode, saves today's totals after a load or a saved holding
+  /// or liability change, when there is at least one holding. Saves run one
+  /// after another and read the totals when they run, so the last one of
+  /// the day holds the latest totals. A failure never touches the user's
+  /// change or [saveError]: it only goes to the debug log.
+  void _saveSnapshotSoon() {
+    if (isDemoMode) return;
+    if (_snapshotRun != null) {
+      _snapshotAgain = true;
+      return;
+    }
+    // Started at once (not on a later tick), so the request goes out in the
+    // same order as the change that asked for it.
+    _snapshotRun = _runSnapshotSaves();
+  }
+
+  Future<void> _runSnapshotSaves() async {
+    do {
+      _snapshotAgain = false;
+      await _saveSnapshot();
+    } while (_snapshotAgain);
+    _snapshotRun = null;
+  }
+
+  Future<void> _saveSnapshot() async {
+    if (_holdings.isEmpty) return;
+    final assets = totalAssets, owed = totalLiabilities;
+    try {
+      final s = await _repository.saveTodaySnapshot(assets, owed, assets - owed, today: today);
+      _snapshots = [for (final x in _snapshots) if (x.date != s.date) x, s]
+        ..sort((a, b) => a.date.compareTo(b.date));
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Net-worth snapshot not saved: $e');
+    }
   }
 
   // --- demo portfolio seed --------------------------------------------------
@@ -185,7 +268,11 @@ class AppState extends ChangeNotifier {
     }
     if (_seedError == null) {
       try {
-        _apply(await _fetch());
+        final fetch = _fetch();
+        final history = _fetchHistory();
+        _apply(await fetch);
+        await history;
+        _saveSnapshotSoon();
       } catch (e) {
         _noteFailure(e);
         _seedError = seeded
@@ -247,12 +334,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> _saveProfile(UserProfile next, String what) async {
+  Future<bool> _saveProfile(UserProfile next, String what) async {
     final previous = _profile;
-    if (next == previous) return;
+    if (next == previous) return true;
     _profile = next;
     notifyListeners();
-    await _persist(
+    return _persist(
       () => _repository.saveProfile(next),
       // A later setting change may already have replaced this one; that write
       // carries this field too, so only undo if nothing has moved since.
@@ -330,7 +417,22 @@ class AppState extends ChangeNotifier {
 
   // --- zakat --------------------------------------------------------------
 
-  double get nisab => nisabBasis == NisabBasis.silver ? Rates.nisabSilver : Rates.nisabGold;
+  double get nisab {
+    final r = effectiveRates;
+    return nisabBasis == NisabBasis.silver ? r.nisabSilver : r.nisabGold;
+  }
+
+  /// Whether [nisab] comes from a sample metal price rather than the user's.
+  bool get nisabIsSample => effectiveRates.metalFor(nisabBasis).isSample;
+
+  /// One sentence on whose price [nisab] uses, for the zakat page and the
+  /// Overview outside demo mode.
+  String get nisabSourceNote {
+    final metal = nisabBasis == NisabBasis.silver ? 'silver' : 'gold';
+    if (nisabIsSample) return 'Nisab from a sample $metal rate, not yours.';
+    final when = effectiveRates.updatedAt;
+    return 'Nisab from your $metal rate${when == null ? '' : ' of ${Dates.long(when)}'}.';
+  }
 
   /// Zakatable assets less debts falling due inside the year.
   double get zakatBase {
@@ -488,6 +590,7 @@ class AppState extends ChangeNotifier {
         list: () => _holdings,
         setList: (l) => _holdings = l,
         save: _repository.addHolding,
+        affectsTotals: true,
         problem: holdingProblem(h),
         message: '$_who added "${h.name}" manually',
         failure: 'Could not save "${h.name}".',
@@ -500,6 +603,7 @@ class AppState extends ChangeNotifier {
         list: () => _holdings,
         setList: (l) => _holdings = l,
         save: _repository.updateHolding,
+        affectsTotals: true,
         problem: holdingProblem(h),
         message: '$_who edited "${h.name}"',
         failure: 'Could not save your changes to "${h.name}".',
@@ -511,6 +615,7 @@ class AppState extends ChangeNotifier {
         list: () => _holdings,
         setList: (l) => _holdings = l,
         delete: _repository.deleteHolding,
+        affectsTotals: true,
         message: (h) => '$_who deleted "${h.name}"',
         failure: (h) => 'Could not delete "${h.name}".',
       );
@@ -520,6 +625,7 @@ class AppState extends ChangeNotifier {
         list: () => _liabilities,
         setList: (x) => _liabilities = x,
         save: _repository.addLiability,
+        affectsTotals: true,
         problem: liabilityProblem(l),
         message: '$_who added the liability "${l.name}"',
         failure: 'Could not save "${l.name}".',
@@ -531,6 +637,7 @@ class AppState extends ChangeNotifier {
         list: () => _liabilities,
         setList: (x) => _liabilities = x,
         save: _repository.updateLiability,
+        affectsTotals: true,
         problem: liabilityProblem(l),
         message: '$_who edited the liability "${l.name}"',
         failure: 'Could not save your changes to "${l.name}".',
@@ -542,6 +649,7 @@ class AppState extends ChangeNotifier {
         list: () => _liabilities,
         setList: (x) => _liabilities = x,
         delete: _repository.deleteLiability,
+        affectsTotals: true,
         message: (l) => '$_who deleted the liability "${l.name}"',
         failure: (l) => 'Could not delete "${l.name}".',
       );
@@ -621,6 +729,7 @@ class AppState extends ChangeNotifier {
     required String? problem,
     required String message,
     required String failure,
+    bool affectsTotals = false,
   }) async {
     if (_refuse(problem, failure)) return false;
     final entry = _entry(message);
@@ -638,6 +747,7 @@ class AppState extends ChangeNotifier {
     );
     if (!saved) return false;
     _swapStored(item, stored, list, setList);
+    if (affectsTotals) _saveSnapshotSoon();
     await _persistActivity(entry);
     return true;
   }
@@ -651,6 +761,7 @@ class AppState extends ChangeNotifier {
     required String? problem,
     required String message,
     required String failure,
+    bool affectsTotals = false,
   }) async {
     if (_refuse(problem, failure)) return false;
     final i = list().indexWhere((x) => idOf(x) == idOf(next));
@@ -675,6 +786,7 @@ class AppState extends ChangeNotifier {
     );
     if (!saved) return false;
     _swapStored(next, stored, list, setList);
+    if (affectsTotals) _saveSnapshotSoon();
     await _persistActivity(entry);
     return true;
   }
@@ -687,6 +799,7 @@ class AppState extends ChangeNotifier {
     required Future<void> Function(String) delete,
     required String Function(T) message,
     required String Function(T) failure,
+    bool affectsTotals = false,
   }) async {
     final i = list().indexWhere((x) => idOf(x) == id);
     if (i == -1) return false;
@@ -706,7 +819,10 @@ class AppState extends ChangeNotifier {
       },
       failure: failure(removed),
     );
-    if (saved) await _persistActivity(entry);
+    if (saved) {
+      if (affectsTotals) _saveSnapshotSoon();
+      await _persistActivity(entry);
+    }
     return saved;
   }
 
@@ -749,7 +865,10 @@ class AppState extends ChangeNotifier {
       },
       failure: 'Could not save the new value of "${previous.name}".',
     );
-    if (saved) await _persistActivity(entry);
+    if (saved) {
+      _saveSnapshotSoon();
+      await _persistActivity(entry);
+    }
   }
 
   // --- settings -----------------------------------------------------------
@@ -773,6 +892,56 @@ class AppState extends ChangeNotifier {
 
   Future<void> setViewDensity(ViewDensity d) =>
       _saveProfile(_profile.copyWith(viewDensity: d), 'the view density');
+
+  /// Saves "My rates" (D10) as a whole: a null clears that rate, so the
+  /// sample is used again. Dated with [today] unless every rate is cleared.
+  /// Optimistic like the other settings: a failed save puts the previous
+  /// rates back and sets [saveError]. Refused (with [saveError]) when a rate
+  /// breaks the database rules. Returns whether it was saved.
+  Future<bool> saveRates({
+    required double? goldPerTola,
+    required double? silverPerTola,
+    required double? usdPkr,
+    required double? policyRate,
+  }) async {
+    const failure = 'Could not save your rates.';
+    final none = [goldPerTola, silverPerTola, usdPkr, policyRate].every((r) => r == null);
+    final next = _profile.withRates(
+      goldPerTola: goldPerTola,
+      silverPerTola: silverPerTola,
+      usdPkr: usdPkr,
+      policyRate: policyRate,
+      ratesUpdatedAt: none ? null : today,
+    );
+    if (_refuse(profileProblem(next), failure)) return false;
+    final previous = _profile;
+    _profile = next;
+    notifyListeners();
+    return _persist(
+      () => _repository.saveRates(next),
+      // Put the old rates back without undoing a setting changed meanwhile,
+      // unless the rates have been changed again since.
+      rollback: () {
+        if (_sameRates(_profile, next)) {
+          _profile = _profile.withRates(
+            goldPerTola: previous.goldPerTola,
+            silverPerTola: previous.silverPerTola,
+            usdPkr: previous.usdPkr,
+            policyRate: previous.policyRate,
+            ratesUpdatedAt: previous.ratesUpdatedAt,
+          );
+        }
+      },
+      failure: failure,
+    );
+  }
+
+  static bool _sameRates(UserProfile a, UserProfile b) =>
+      a.goldPerTola == b.goldPerTola &&
+      a.silverPerTola == b.silverPerTola &&
+      a.usdPkr == b.usdPkr &&
+      a.policyRate == b.policyRate &&
+      a.ratesUpdatedAt == b.ratesUpdatedAt;
 
   /// Called once onboarding (or a retake) finishes. The auto-log prompt only
   /// arms on the *first* completion — a retake shouldn't re-surface a popup

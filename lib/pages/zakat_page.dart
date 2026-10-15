@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
-import '../data/demo_data.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
@@ -223,9 +222,9 @@ class _Worksheet extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  app.zakatDue
-                      ? 'Above the nisab of ${Money.pkr(app.nisab, compactStyle: n)}, so zakat is due.'
-                      : 'Below the nisab of ${Money.pkr(app.nisab, compactStyle: n)}, so no zakat is due.',
+                  '${app.zakatDue ? 'Above the nisab of ${Money.pkr(app.nisab, compactStyle: n)}, so zakat is due.' : 'Below the nisab of ${Money.pkr(app.nisab, compactStyle: n)}, so no zakat is due.'}'
+                  '${app.isDemoMode ? '' : ' ${app.nisabSourceNote}'}',
+                  key: const ValueKey('zakat-nisab-line'),
                   style: AppType.body(c.inkMuted, size: 12.5),
                 ),
               ),
@@ -377,6 +376,15 @@ class _NisabPanel extends StatelessWidget {
     final c = context.palette;
     final app = context.app;
     final n = context.prefs.compactNumbers;
+    final r = app.effectiveRates;
+    final metalsSample = r.silverPerTola.isSample || r.goldPerTola.isSample;
+    // Demo mode reads exactly as before; a saved account is told whose
+    // prices each threshold uses (D10).
+    String source(EffectiveRate rate) => app.isDemoMode
+        ? ''
+        : rate.isSample
+            ? ' Sample rate, not yours.'
+            : ' Your rate${r.updatedAt == null ? '' : ', entered ${Dates.long(r.updatedAt!)}'}.';
 
     return Panel(
       child: Column(
@@ -390,12 +398,22 @@ class _NisabPanel extends StatelessWidget {
             size: 19,
             trailing: app.isDemoMode
                 ? null
-                : const SampleLabel(
-                    key: ValueKey('nisab-sample'),
-                    label: 'Sample rates',
-                    tooltip: 'Gold and silver prices are fixed reference figures, not live '
-                        'quotes, so both thresholds are approximate.',
-                  ),
+                : metalsSample
+                    ? SampleLabel(
+                        key: const ValueKey('nisab-sample'),
+                        label: r.silverPerTola.isSample && r.goldPerTola.isSample
+                            ? 'Sample rates'
+                            : 'Partly sample rates',
+                        tooltip: 'A gold or silver price here is a fixed reference figure, not '
+                            'a live quote, so that threshold is approximate. Enter your own in '
+                            'Settings › My rates.',
+                      )
+                    : RateSourceLabel(
+                        key: const ValueKey('nisab-mine'),
+                        sample: false,
+                        updatedAt: r.updatedAt,
+                        mineLabel: 'Your rates',
+                      ),
           ),
           const SizedBox(height: Insets.md),
           Segmented<NisabBasis>(
@@ -408,17 +426,19 @@ class _NisabPanel extends StatelessWidget {
           const SizedBox(height: Insets.md),
           DetailRow(
             label: 'Silver nisab',
-            value: Money.bare(Rates.nisabSilver, compactStyle: n),
+            value: Money.bare(r.nisabSilver, compactStyle: n),
             mono: true,
             valueColor: app.nisabBasis == NisabBasis.silver ? c.brass : null,
-            help: '612.36 g of silver at PKR ${Money.group(Rates.silverPerTola)}/tola.',
+            help: '612.36 g of silver at PKR ${Money.group(r.silverPerTola.value)}/tola.'
+                '${source(r.silverPerTola)}',
           ),
           DetailRow(
             label: 'Gold nisab',
-            value: Money.bare(Rates.nisabGold, compactStyle: n),
+            value: Money.bare(r.nisabGold, compactStyle: n),
             mono: true,
             valueColor: app.nisabBasis == NisabBasis.gold ? c.brass : null,
-            help: '87.48 g of gold at PKR ${Money.group(Rates.goldPerTola)}/tola.',
+            help: '87.48 g of gold at PKR ${Money.group(r.goldPerTola.value)}/tola.'
+                '${source(r.goldPerTola)}',
           ),
           DetailRow(
             label: 'Your base',
@@ -441,8 +461,9 @@ class _NisabPanel extends StatelessWidget {
 /// Whether the choice of nisab changes the answer for this base.
 String _basisNote(AppState app) {
   final base = app.zakatBase;
-  final low = Rates.nisabSilver < Rates.nisabGold ? Rates.nisabSilver : Rates.nisabGold;
-  final high = Rates.nisabSilver < Rates.nisabGold ? Rates.nisabGold : Rates.nisabSilver;
+  final r = app.effectiveRates;
+  final low = r.nisabSilver < r.nisabGold ? r.nisabSilver : r.nisabGold;
+  final high = r.nisabSilver < r.nisabGold ? r.nisabGold : r.nisabSilver;
   if (base >= high) {
     return 'Your base is ${(base / app.nisab).toStringAsFixed(0)}× the threshold, so switching '
         'basis does not change whether you owe — only someone near the line is affected.';

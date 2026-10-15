@@ -1197,6 +1197,45 @@ class SampleLabel extends StatelessWidget {
   }
 }
 
+/// Says where a rate came from (D10): the amber "Sample rate" label for a
+/// built-in figure, or a jade "Your rate" tag, dated, for one the user
+/// entered in Settings › My rates.
+class RateSourceLabel extends StatelessWidget {
+  const RateSourceLabel({
+    super.key,
+    required this.sample,
+    this.updatedAt,
+    this.sampleLabel = 'Sample rate',
+    this.mineLabel = 'Your rate',
+  });
+
+  final bool sample;
+  final DateTime? updatedAt;
+  final String sampleLabel;
+  final String mineLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    if (sample) {
+      return SampleLabel(
+        label: sampleLabel,
+        tooltip: 'A fixed reference figure that ships with the app, not a live quote. '
+            'Enter your own in Settings › My rates.',
+      );
+    }
+    final when = updatedAt;
+    return Tag(
+      mineLabel,
+      color: context.palette.jade,
+      icon: Icons.edit_note_rounded,
+      dense: true,
+      tooltip: when == null
+          ? 'You entered this in Settings › My rates.'
+          : 'You entered this in Settings › My rates on ${Dates.long(when)}.',
+    );
+  }
+}
+
 /// Reading bank SMS, email and notifications is out of scope for now (D2).
 /// Outside demo mode this replaces anything that would show detected
 /// messages, so nothing demo-made acts on the user's holdings.

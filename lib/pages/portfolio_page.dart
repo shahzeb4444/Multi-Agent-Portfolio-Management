@@ -360,6 +360,19 @@ class _ClassContext extends StatelessWidget {
     final n = context.prefs.compactNumbers;
     // The rates are fixed reference figures; on a real account say so.
     final sample = app.isDemoMode ? null : const SampleLabel(key: ValueKey('rates-sample'));
+    // Gold, USD/PKR and the policy rate can be the user's own (D10); each
+    // says which it is. Demo mode reads exactly as before.
+    final rates = app.effectiveRates;
+    // A sample rate is labelled "Sample rate" unless the panel's "Sample
+    // data" label already covers it.
+    Widget? source(EffectiveRate r, String key, {bool coveredBySample = false}) {
+      if (app.isDemoMode || (r.isSample && coveredBySample)) return null;
+      return RateSourceLabel(
+        key: ValueKey(r.isSample ? 'rates-sample' : key),
+        sample: r.isSample,
+        updatedAt: rates.updatedAt,
+      );
+    }
 
     switch (assetClass) {
       case AssetClass.committee:
@@ -376,8 +389,13 @@ class _ClassContext extends StatelessWidget {
             runSpacing: 8,
             children: [
               Tag('${tola.toStringAsFixed(2)} tola held', color: c.assetColor('gold'), icon: Icons.scale_outlined),
-              Tag('PKR ${Money.group(Rates.goldPerTola)}/tola today', color: c.inkMuted),
-              ?sample,
+              Tag(
+                rates.goldPerTola.isSample
+                    ? 'PKR ${Money.group(rates.goldPerTola.value)}/tola today'
+                    : 'PKR ${Money.group(rates.goldPerTola.value)}/tola',
+                color: c.inkMuted,
+              ),
+              ?source(rates.goldPerTola, 'gold-rate-source'),
               Tag('Zakatable in full', color: c.brass, icon: Icons.balance_rounded,
                   tooltip: 'Including jewellery held for personal use, on the Hanafi position.'),
             ],
@@ -419,9 +437,11 @@ class _ClassContext extends StatelessWidget {
             spacing: 10,
             runSpacing: 8,
             children: [
-              Tag('SBP policy rate ${Rates.policyRate}%', color: c.lapis),
+              Tag('SBP policy rate ${rates.policyRate.value}%', color: c.lapis),
+              ?source(rates.policyRate, 'policy-rate-source', coveredBySample: true),
               Tag('6M KIBOR ${Rates.kibor6m}%', color: c.lapis),
               Tag('CPI ${Rates.cpiYoY}%', color: c.inkMuted),
+              // KIBOR and CPI have no "My rates" field; they stay samples.
               ?sample,
             ],
           ),
@@ -469,13 +489,14 @@ class _ClassContext extends StatelessWidget {
             spacing: 10,
             runSpacing: 8,
             children: [
-              Tag('USD/PKR ${Rates.usdPkr}', color: c.lapis, icon: Icons.currency_exchange_rounded),
+              Tag('USD/PKR ${rates.usdPkr.value}', color: c.lapis,
+                  icon: Icons.currency_exchange_rounded),
+              ?source(rates.usdPkr, 'usd-rate-source'),
               Tag('Rupee hedge', color: c.positive),
               // The flagged holding is the demo's crypto position.
               if (app.isDemoMode)
                 Tag('1 holding flagged', color: c.caution, icon: Icons.gavel_rounded,
                     tooltip: 'Crypto sits in a regulatory grey area in Pakistan.'),
-              ?sample,
             ],
           ),
         ];

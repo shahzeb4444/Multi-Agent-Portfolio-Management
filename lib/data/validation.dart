@@ -171,3 +171,55 @@ String? committeeProblem(Committee c) {
 
 String? activityProblem(ActivityEntry e) =>
     e.message.trim().isEmpty ? 'An activity entry needs a message.' : null;
+
+/// "My rates" (D10), mirroring `20261015000003_profile_rates.sql`: each rate
+/// is optional; a price must be more than zero and the policy rate 0-100.
+String? profileProblem(UserProfile p) {
+  for (final (label, v) in [
+    ('gold rate', p.goldPerTola),
+    ('silver rate', p.silverPerTola),
+    ('USD/PKR rate', p.usdPkr),
+    ('policy rate', p.policyRate),
+  ]) {
+    if (v != null && !v.isFinite) return 'The $label is not a number.';
+  }
+  for (final (label, v) in [
+    ('gold rate', p.goldPerTola),
+    ('silver rate', p.silverPerTola),
+    ('USD/PKR rate', p.usdPkr),
+  ]) {
+    if (v != null && v <= 0) return 'The $label must be more than zero.';
+  }
+  final policy = p.policyRate;
+  if (policy != null && (policy < 0 || policy > 100)) {
+    return 'The policy rate must be between 0 and 100%.';
+  }
+  return null;
+}
+
+/// One "My rates" price field. Empty is allowed: it means "use the sample".
+String? validateRatePrice(String? v) {
+  if ((v ?? '').trim().isEmpty) return null;
+  final n = parseAmount(v);
+  if (n == null) return 'Enter a number, for example 250000.';
+  if (n <= 0) return 'Must be more than zero.';
+  return null;
+}
+
+/// The policy rate field: empty, or a percentage from 0 to 100.
+String? validatePolicyRate(String? v) {
+  if ((v ?? '').trim().isEmpty) return null;
+  final n = parseAmount(v?.replaceAll('%', ''));
+  if (n == null) return 'Enter a number, for example 11.5.';
+  if (n < 0 || n > 100) return 'Must be between 0 and 100.';
+  return null;
+}
+
+String? snapshotProblem(double totalAssets, double totalLiabilities, double netWorth) {
+  if (!totalAssets.isFinite || !totalLiabilities.isFinite || !netWorth.isFinite) {
+    return 'The totals are not numbers.';
+  }
+  if (totalAssets < 0) return 'Total assets cannot be negative.';
+  if (totalLiabilities < 0) return 'Total liabilities cannot be negative.';
+  return null;
+}
