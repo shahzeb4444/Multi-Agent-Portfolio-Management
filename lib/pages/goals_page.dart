@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/goal_form.dart';
 
 /// ---------------------------------------------------------------------------
 /// Goals
@@ -109,27 +110,56 @@ class _GoalsPageState extends State<GoalsPage> {
                   : 'What the same thing costs right now',
               onChanged: (v) => setState(() => _futureMoney = v),
             );
+            final add = AppButton(
+              key: const ValueKey('add-goal'),
+              label: 'Add goal',
+              tone: ButtonTone.primary,
+              dense: true,
+              icon: Icons.add_rounded,
+              onPressed: () => showGoalForm(context),
+            );
             if (Breakpoints.isCompact(context)) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   heading,
                   const SizedBox(height: Insets.md),
-                  toggle,
+                  Wrap(
+                    spacing: Insets.sm,
+                    runSpacing: Insets.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [toggle, add],
+                  ),
                 ],
               );
             }
-            return Row(children: [Expanded(child: heading), toggle]);
+            return Row(children: [
+              Expanded(child: heading),
+              toggle,
+              const SizedBox(width: Insets.sm),
+              add,
+            ]);
           },
         ),
         const SizedBox(height: Insets.md),
+        if (goals.isEmpty)
+          const Panel(
+            child: EmptyState(
+              icon: Icons.flag_outlined,
+              title: 'No goals yet',
+              body: 'Add what you are saving for, priced in today\'s rupees. Each goal is '
+                  'repriced for inflation to its target date.',
+            ),
+          ),
         for (final g in goals)
           Padding(
             padding: const EdgeInsets.only(bottom: Insets.sm),
             child: _GoalCard(goal: g, futureMoney: _futureMoney),
           ),
-        const SizedBox(height: Insets.md),
-        const _LiquidityWarning(),
+        if (goals.isNotEmpty) ...[
+          const SizedBox(height: Insets.md),
+          const _LiquidityWarning(),
+        ],
       ],
     );
   }
@@ -149,7 +179,8 @@ class _GoalCard extends StatelessWidget {
 
     final target = futureMoney ? g.targetAtDate(kToday) : g.targetToday;
     final pct = (g.saved / target * 100).clamp(0, 100).toDouble();
-    final monthsLeft = ((g.targetDate.difference(kToday).inDays) / 30.44).round();
+    // A target date already passed counts as no months left, not negative.
+    final monthsLeft = ((g.targetDate.difference(kToday).inDays) / 30.44).round().clamp(0, 100000);
     final projected = g.saved + g.monthly * monthsLeft;
     final shortfall = target - projected;
     final onTrack = shortfall <= 0;
@@ -157,7 +188,8 @@ class _GoalCard extends StatelessWidget {
     return HoverCard(
       padding: const EdgeInsets.all(Insets.lg),
       accent: onTrack ? c.positive : c.caution,
-      semanticLabel: '${g.name}, ${pct.toStringAsFixed(0)} percent funded, '
+      onTap: () => showGoalForm(context, goal: g),
+      semanticLabel: 'Edit ${g.name}, ${pct.toStringAsFixed(0)} percent funded, '
           '${onTrack ? 'on track' : 'behind'}.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -225,9 +257,13 @@ class _GoalCard extends StatelessWidget {
                   onTrack
                       ? 'Saving ${Money.bare(g.monthly, compactStyle: false)} a month gets you '
                           'there with ${Money.bare(-shortfall, compactStyle: true)} to spare.'
-                      : 'At ${Money.bare(g.monthly, compactStyle: false)} a month you land '
-                          '${Money.bare(shortfall, compactStyle: true)} short. Closing it needs '
-                          '${Money.bare(shortfall / monthsLeft, compactStyle: false)} more each month.',
+                      : monthsLeft == 0
+                          ? 'The target date has passed with '
+                              '${Money.bare(shortfall, compactStyle: true)} still to find. '
+                              'Edit the goal to set a new date.'
+                          : 'At ${Money.bare(g.monthly, compactStyle: false)} a month you land '
+                              '${Money.bare(shortfall, compactStyle: true)} short. Closing it needs '
+                              '${Money.bare(shortfall / monthsLeft, compactStyle: false)} more each month.',
                   style: AppType.body(c.inkMuted, size: 12, height: 1.5),
                 ),
               ),
@@ -256,8 +292,10 @@ class _LiquidityWarning extends StatelessWidget {
       child: Callout(
         tone: CalloutTone.warn,
         title: 'Your goals are funded, on paper, by things you cannot sell',
-        text: 'These four goals need ${Money.pkr(app.goals.fold(0.0, (s, g) => s + g.targetAtDate(kToday)), compactStyle: n)} '
-            'between now and 2038, and your net worth covers that several times over. But '
+        text: 'These ${app.goals.length == 4 ? 'four' : '${app.goals.length}'} goals need '
+            '${Money.pkr(app.goals.fold(0.0, (s, g) => s + g.targetAtDate(kToday)), compactStyle: n)} '
+            'between now and ${app.goals.map((g) => g.targetDate.year).fold(kToday.year, (a, b) => b > a ? b : a)}, '
+            'and your net worth covers that several times over. But '
             '${app.propertyShare.toStringAsFixed(0)}% of what you own is property, and the '
             'emergency fund is the only goal that is genuinely liquid. A goal you can only '
             'meet by selling a plot in a hurry is not funded — it is hoped for.',

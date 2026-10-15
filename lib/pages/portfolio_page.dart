@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/holding_form.dart';
+import '../widgets/liability_form.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/portfolio_section.dart';
 
@@ -568,6 +569,12 @@ class _Liabilities extends StatelessWidget {
     final c = context.palette;
     final app = context.app;
     final n = context.prefs.compactNumbers;
+    // The debt with the highest rate, if any is still owed.
+    Liability? costliest;
+    for (final l in app.liabilities) {
+      if (l.outstanding <= 0 || l.ratePct <= 0) continue;
+      if (costliest == null || l.ratePct > costliest.ratePct) costliest = l;
+    }
 
     return Panel(
       child: Column(
@@ -584,10 +591,33 @@ class _Liabilities extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Insets.md),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AppButton(
+              key: const ValueKey('add-liability'),
+              label: 'Add liability',
+              dense: true,
+              icon: Icons.add_rounded,
+              onPressed: () => showLiabilityForm(context),
+            ),
+          ),
+          const SizedBox(height: Insets.md),
+          if (app.liabilities.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'No liabilities recorded. Add a loan or card balance so net worth and zakat '
+                'account for it.',
+                style: AppType.body(c.inkMuted, size: 12.5),
+              ),
+            ),
           for (final l in app.liabilities)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: HoverCard(
+                onTap: () => showLiabilityForm(context, liability: l),
+                semanticLabel: 'Edit ${l.name}, ${Money.bare(l.outstanding, compactStyle: false)} '
+                    'rupees outstanding.',
                 padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
                 child: Row(
                   children: [
@@ -642,14 +672,17 @@ class _Liabilities extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 4),
-          Callout(
-            tone: CalloutTone.warn,
-            dense: true,
-            text: 'The credit card at 43.5% is the highest-return "investment" available to you. '
-                'Clearing PKR ${Money.group(app.liabilities.last.outstanding)} beats anything in '
-                'the portfolio, risk-free and tax-free.',
-          ),
+          if (costliest != null) ...[
+            const SizedBox(height: 4),
+            Callout(
+              tone: CalloutTone.warn,
+              dense: true,
+              text: 'The ${costliest.name} at ${costliest.ratePct}% is the highest-return '
+                  '"investment" available to you. Clearing PKR '
+                  '${Money.group(costliest.outstanding)} beats anything in the portfolio, '
+                  'risk-free and tax-free.',
+            ),
+          ],
         ],
       ),
     );
