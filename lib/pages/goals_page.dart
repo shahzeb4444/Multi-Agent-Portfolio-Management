@@ -30,11 +30,12 @@ class _GoalsPageState extends State<GoalsPage> {
   Widget build(BuildContext context) {
     final c = context.palette;
     final n = context.prefs.compactNumbers;
+    final goals = context.app.goals;
 
-    final totalToday = demoGoals.fold(0.0, (s, g) => s + g.targetToday);
-    final totalFuture = demoGoals.fold(0.0, (s, g) => s + g.targetAtDate(kToday));
-    final totalSaved = demoGoals.fold(0.0, (s, g) => s + g.saved);
-    final monthly = demoGoals.fold(0.0, (s, g) => s + g.monthly);
+    final totalToday = goals.fold(0.0, (s, g) => s + g.targetToday);
+    final totalFuture = goals.fold(0.0, (s, g) => s + g.targetAtDate(kToday));
+    final totalSaved = goals.fold(0.0, (s, g) => s + g.saved);
+    final monthly = goals.fold(0.0, (s, g) => s + g.monthly);
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -95,7 +96,7 @@ class _GoalsPageState extends State<GoalsPage> {
           builder: (context) {
             final heading = SectionHeading(
               title: 'What you are saving for',
-              eyebrow: '${demoGoals.length} goals',
+              eyebrow: '${goals.length} goals',
               size: 19,
             );
             final toggle = Segmented<bool>(
@@ -122,7 +123,7 @@ class _GoalsPageState extends State<GoalsPage> {
           },
         ),
         const SizedBox(height: Insets.md),
-        for (final g in demoGoals)
+        for (final g in goals)
           Padding(
             padding: const EdgeInsets.only(bottom: Insets.sm),
             child: _GoalCard(goal: g, futureMoney: _futureMoney),
@@ -255,7 +256,7 @@ class _LiquidityWarning extends StatelessWidget {
       child: Callout(
         tone: CalloutTone.warn,
         title: 'Your goals are funded, on paper, by things you cannot sell',
-        text: 'These four goals need ${Money.pkr(demoGoals.fold(0.0, (s, g) => s + g.targetAtDate(kToday)), compactStyle: n)} '
+        text: 'These four goals need ${Money.pkr(app.goals.fold(0.0, (s, g) => s + g.targetAtDate(kToday)), compactStyle: n)} '
             'between now and 2038, and your net worth covers that several times over. But '
             '${app.propertyShare.toStringAsFixed(0)}% of what you own is property, and the '
             'emergency fund is the only goal that is genuinely liquid. A goal you can only '

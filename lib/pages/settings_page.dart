@@ -411,13 +411,15 @@ class _Display extends StatelessWidget {
             spacing: 10,
             runSpacing: 10,
             children: [
-              AppButton(
-                label: 'Reset the demo',
-                tone: ButtonTone.secondary,
-                dense: true,
-                icon: Icons.restart_alt_rounded,
-                onPressed: app.resetDemo,
-              ),
+              // Demo mode only: against saved data a reset would disagree with it (D8).
+              if (app.isDemoMode)
+                AppButton(
+                  label: 'Reset the demo',
+                  tone: ButtonTone.secondary,
+                  dense: true,
+                  icon: Icons.restart_alt_rounded,
+                  onPressed: app.resetDemo,
+                ),
               if (onExit != null)
                 AppButton(
                   label: 'Exit to landing',

@@ -428,7 +428,10 @@ class CommitteeSchedule extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
     final n = context.prefs.compactNumbers;
-    final bc = demoCommittee;
+    final committees = context.app.committees;
+    // No committee saved yet: nothing to draw. A proper empty state is plan step 6.
+    if (committees.isEmpty) return const SizedBox.shrink();
+    final bc = committees.first;
     final tint = c.assetColor('committee');
 
     return Column(
