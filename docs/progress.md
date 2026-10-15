@@ -3,7 +3,7 @@
 Update this file at the end of every task, then commit. A new Claude Code session should read it first.
 Be honest: "done" means it was run and checked, and the check is written here.
 
-Last updated: 2026-10-15 by Shahzeb (with Claude Code), after step 7. Pull request #2 (`feature/supabase-auth-db`) was merged into `main` (merge commit 78e6ca1); work for step 9 continues on `feature/live-agent-session`.
+Last updated: 2026-10-16 by Shahzeb (with Claude Code), after the app side of step 9 (live agent session). Pull request #2 (`feature/supabase-auth-db`) was merged into `main` (merge commit 78e6ca1); step 9 is on `feature/live-agent-session` (local commits, not pushed).
 
 ## Status by plan step
 | # | Step | Status | How it was checked / notes |
@@ -18,7 +18,7 @@ Last updated: 2026-10-15 by Shahzeb (with Claude Code), after step 7. Pull reque
 | 6b | My rates and net-worth history | done (checked with tests only, see notes) | 2026-10-15: D10, D11, data-model and plan updated (commit 055e108). **My rates:** `UserProfile` gains `goldPerTola`, `silverPerTola`, `usdPkr`, `policyRate`, `ratesUpdatedAt`; `profileFromRow` reads the new columns (missing = not set); `ratesToRow` + `PortfolioRepository.saveRates` write only the rate columns (a settings write never sends them); `profileProblem`, `validateRatePrice`, `validatePolicyRate` mirror the SQL checks. `AppState.effectiveRates` (`lib/core/effective_rates.dart`): user value or the `Rates` sample, flagged per rate; nisab, zakat page, Overview nisab line, market rail (gold, USD/PKR, policy rate) and the Portfolio gold/savings/foreign tags read it and say "Your rate" or "Sample rate"; the zakat and Overview nisab lines say "Nisab from your silver rate" or "from a sample ... rate, not yours". Settings "My rates" panel (`lib/widgets/rates_panel.dart`, Supabase mode only): four inputs, inline validation, save through `AppState.saveRates` (optimistic, rolled back with the banner and an inline "Not saved" message), "Last updated", a label per rate. **Snapshots:** `loadSnapshots()` / `saveTodaySnapshot()` (upsert on `user_id,snapshot_date` in `SupabaseRepository`, in memory in `DemoRepository`); in Supabase mode `AppState` saves today's totals after a load (and after "Load demo portfolio") and after each saved holding or liability add/edit/delete/revalue, when there is a holding; a failed save goes to `debugPrint` only. Overview chart in Supabase mode: 2+ snapshots drawn with real dates, 1 = value and "History builds daily", 0 = placeholder, history load failed = message. `flutter analyze` no issues; `flutter test` 345 passed, 1 skipped (276 old + 69 new: 30 `my_rates_test.dart`, 19 `net_worth_history_test.dart`, 20 `layout_test.dart`); no existing test was changed (the test fakes gained the new methods, `upserts`, `upsertError`, `failingSelects`); `flutter build web` compiles. **Not checked in a browser:** nothing was opened in Chrome, so the panel, labels and chart were only seen by widget tests (test font). **Not checked against the real project:** no call reached Supabase, so the real upsert (PostgREST `on_conflict` with `user_id` left to its default, the update policy it needs), how the rate numerics and `rates_updated_at` come back, and the check constraints refusing a bad rate were not observed. |
 | 7 | Docs and AI log | done (docs only) | 2026-10-15: README (what works, both run modes, analyze/test/build, Known limitations), `docs/data-model.md` re-read against the four migration files, `supabase/README.md` lists all four migrations, plan and progress statuses set, D1 to D11 checked present, AI log row added. No change to `lib/` or `test/`. Re-ran `flutter analyze` (no issues) and `flutter test` (345 passed, 1 skipped). The docs describe the code and SQL as written; nothing in them was verified against the live project. |
 | 8 | PR and review | in progress (PR prepared, not merged) | 2026-10-15: `docs/pr-summary.md` written; `docs/manual-test-checklist.md` added (status NOT RUN YET) and is the remaining step before merge. Re-ran `flutter analyze` (no issues), `flutter test` (345 passed, 1 skipped) and `flutter build web` (built). No change to `lib/` or `test/`. Not reviewed or merged. |
-| 9 | Live agent session | ready to start once the POST /ask contract is agreed in the backend repo | 2026-10-15: docs only so far (CLAUDE.md scope, plan, D12). No code written. `debate_sessions` table does not exist yet (no migration creates it). |
+| 9 | Live agent session | in progress (app side done, checked with fakes and a mocked backend only; not run against the real backend or in a browser) | 2026-10-16: **Config:** `AppConfig.mizanApiUrl` / `hasAgentApi` / `agentApiBase` from `--dart-define=MIZAN_API_URL`; no default URL, missing or non-http = demo (D13; CLAUDE.md and D12 updated). **Client:** `http` 1.6.0 pinned (the version supabase_flutter already resolved; lock file changed only from transitive to direct); `lib/models/ask.dart` (`AskRequest`, `AskResult`, `Claim`, `EvidenceItem`, `AskTimings`, `AgentTicker`; strict parsing, a missing field is an error naming it); `lib/services/mizan_api.dart` (`MizanApi`; `HttpMizanApi` for `POST /ask`, `GET /tickers`, `GET /health` with a 120 s ask timeout, 15 s lookups, cancel aborting the request; `DemoMizanApi`, offline, demo equities as tickers; `MizanApiFailure` with kinds notConfigured, unreachable, timeout, cancelled, unknownTicker 404, badRequest 422, answerRejected 502, modelUnavailable 503, server, badResponse, keeping the backend's `detail` text). **State:** `AppState(agentApi:)` defaults to `DemoMizanApi` (D9 pattern); ask status, request, result, failure and real-clock start/finish times; `ask`, `cancelAsk` (stops at once, a late reply is dropped), `clearAsk`, `loadAgentTickers`, `checkAgentBackend`; `main.dart` builds `HttpMizanApi` only when the URL is set, in both modes. **UI:** `lib/widgets/live_ask.dart` on the Agents page when live (the old free-text box is replaced; the three pre-run sessions stay below as examples): backend status with "Check again", ticker field with the backend's list, as-of date (calendar capped at the real today), question; empty, loading (elapsed seconds, Cancel), error (title, what to do, backend's own text and HTTP status, Try again) and answer states; claims with id chips opening the evidence (type, source, date, ticker, text); ids cited but not returned marked "missing"; "Not enough evidence" callout; run details labelled "reported by the backend" or "measured by this app". **Failure demo:** buttons "As of 01 Sep 2026" and "Unknown ticker" (fills ZZZZ), health check for a stopped backend; manual checklist section M. `flutter analyze` no issues; `flutter test` 429 passed, 1 skipped (345 old + 84 new: 4 `config_test.dart`, 26 `mizan_api_test.dart` (real `HttpMizanApi` over `MockClient`), 21 `agent_state_test.dart`, 18 `live_ask_test.dart`, 5 `live_failure_demo_test.dart` (page + real client + scripted mock backend), 10 `layout_test.dart` (live Agents page in 9 states at 5 widths x 2 themes, scrolled through, plus the evidence dialog)); no existing test was changed; `flutter build web --release --dart-define=MIZAN_API_URL=http://localhost:8000` built. **Not checked:** no call reached the real backend (not run against it), so the real reply shapes, `detail` texts, timings, CORS from `http://localhost:5000`, and the 2026-09-01 insufficient-evidence case on real data were not observed; nothing was opened in Chrome; request abort in the browser was not observed. **Not done:** storing runs in `debate_sessions` (optional part 7, skipped by the team's choice; no migration written). |
 
 Status values: not started, in progress, done (checked), blocked. Steps 1 to 6b are "done" on the strength of fakes, widget
 tests and `flutter build web`, as each row says; none was run in a browser or against the real Supabase project.
@@ -30,11 +30,13 @@ tests and `flutter build web`, as each row says; none was run in a browser or ag
 - No browser run has been done (Chrome, demo or Supabase mode). The manual test checklist (`docs/manual-test-checklist.md`, status NOT RUN YET) is the remaining step before merge. Layout is checked by widget tests with a test font.
 - The Supabase advisor warning "Leaked Password Protection Disabled" is a dashboard setting we have not enabled.
 - Manual entry only; SMS and email auto-capture are out of scope (D2).
-- The AI/LLM features (Qwen3 via Ollama) are not built yet; that work lives in the backend repo (D4).
+- The model runs only behind the backend (D4, D12). The app's live agent session (step 9) has only been tested
+  against fakes and a mocked backend; it has never called the real backend, and live runs are not saved.
 
 ## What is NOT dynamic (still demo or sample content)
 - Inbox auto-capture: demo data in demo mode, "coming later" in Supabase mode (D2).
-- Agents page and debate sessions: three pre-run sessions in `agents.dart`; no `debate_sessions` table, no live run (step 9).
+- Agents page debate sessions: three pre-run sessions in `agents.dart`. With `MIZAN_API_URL` set, a live ask to the
+  backend is added above them (step 9); live runs are kept in memory only (no `debate_sessions` table).
 - Faithfulness lab scores: pre-run sample values.
 - KIBOR, CPI and KSE-100 values (and the demo-only "Real return" tag): sample values, labelled in Supabase mode.
 - Fake MFA: demo mode only (D5); Supabase mode uses real sign-in.
@@ -59,6 +61,7 @@ tests and `flutter build web`, as each row says; none was run in a browser or ag
 | 2026-10-15 | Shahzeb + Claude Code | Step 6b: D10/D11 docs; My rates (profile fields, separate rates write, validation, `effectiveRates` on every rate use, Settings panel, zakat/nisab source lines); daily net-worth snapshots and the Overview chart from them; tests and layout coverage. | analyze: no issues; test: 345 passed, 1 skipped; build web ok |
 | 2026-10-15 | Shahzeb + Claude Code | Step 5: validation module, `AppState` add/edit/delete with rollback for all four kinds, holding (incl. revalue), liability, goal and committee forms, entry points on Overview, Portfolio and Goals, tests and layout coverage. | analyze: no issues; test: 213 passed, 1 skipped; build web ok |
 | 2026-10-15 | Shahzeb + Claude Code | Step 9 prep, docs only: CLAUDE.md scope now allows the backend HTTP API through `lib/services/mizan_api.dart` (`MIZAN_API_URL`), plan step 9 updated, decision D12, AI log row. Merge of PR #2 recorded. No change to `lib/`, `test/`, `supabase/` or `pubspec.yaml`. | analyze: no issues; test: 345 passed, 1 skipped (run before the edits) |
+| 2026-10-16 | Shahzeb + Claude Code | Step 9, app side (team-approved for this session): config and D13, `http` pinned, ask models and client, `AppState` agent state, live ask UI on the Agents page, failure demo buttons and checklist section M, tests and layout coverage. Optional `debate_sessions` storage skipped. Six commits, analyze and test after each. Not run against the real backend. | analyze: no issues; test: 429 passed, 1 skipped; build web (with `MIZAN_API_URL`) ok |
 
 ## Known issues and open questions
 Step 7 removed items that later steps resolved (delete methods, `kToday` outside demo mode, empty states, the expired-session message, landing copy, the README flow). What is left is still open or is a choice for the team to confirm.
@@ -160,6 +163,38 @@ Step 7 removed items that later steps resolved (delete methods, `kToday` outside
     logged; the next user write or load will surface a session problem. No backfill: history starts on the first
     load with holdings.
   - Not done: a way to delete snapshots (no delete policy, D11); range switch (6M/1Y/2Y) on the real chart.
+
+- Step 9 choices and open points for the team to confirm:
+  - **No default `MIZAN_API_URL` (D13).** Chosen by the team in this session; CLAUDE.md said it defaulted to
+    `http://localhost:8000`. Both CLAUDE.md and D12 now say there is no default. The agent API is independent of
+    the Supabase keys: a live ask works in demo mode too.
+  - **Contract source.** The app mirrors the contract as given in the step 9 brief; the backend repo's
+    `docs/api-guide.md` and `docs/api-plan.md` were not read from here. Not specified there, so handled loosely
+    [to confirm]: the shape of `GET /tickers` (accepted: list of objects with `ticker`/`symbol` and
+    `name`/`company`/`company_name`, list of strings, map of ticker to name, or any of those under `tickers`), the
+    body of `GET /health` (only HTTP 200 and an optional `status` field are read), and the type of `context` (shown
+    as a number, short text, or "N characters/items/entries"). Required fields of `POST /ask` missing from a 200
+    reply are an error ("Unexpected reply from the backend"), including `cited_ids` and each claim's `evidence_ids`.
+  - **Dates.** The as-of default, the date picker's last day and the "asked at" stamps use the real clock even in
+    demo mode (the demo date 2026-09-09 would send a wrong date to a real backend). The picker's first day is
+    2000-01-01 (arbitrary). A future as-of date is refused in the form.
+  - **Cancel and timeout** abort the request in the app (`AbortableRequest`); the backend may still finish running
+    the model, and that reply is dropped. A timed-out or cancelled ask is not retried automatically.
+  - **Failure demo buttons** ("As of 01 Sep 2026", "Unknown ticker" filling `ZZZZ`) and the "Check again" health
+    check are shown to every user in live mode, under "Try a failure case". The team may want them hidden before a
+    real release. Whether 2026-09-01 gives insufficient evidence for every ticker depends on the backend's data.
+  - **What replaced what.** In live mode the old free-text box (which matched the three pre-run sessions) is gone;
+    the sessions stay below under "Pre-run examples" with the Simple/Technical switch and suggestions. Without the
+    URL the page is unchanged (`find.text` on the old hint is tested).
+  - **Honesty rules.** Ids a claim cites that the backend did not return are shown in red as "missing" (with a
+    "Cited but not returned" callout), and a claim with no ids gets "No evidence cited". Every run number says
+    whether the backend reported it or this app measured it, and the answer says which model, which backend URL,
+    when it was asked and the as-of date.
+  - **Not saved.** The last ask lives in `AppState` memory only and is gone after a refresh or sign-out.
+    `debate_sessions` (optional part 7) was skipped by the team's choice; no migration was written, so the
+    "Supabase offline" failure message in CLAUDE.md rule 9 does not apply yet.
+  - **Pre-existing test warning seen:** the step 6b "My rates lay out cleanly" layout test prints "tap() ... would
+    not hit test" for `rates-save` at phone widths (it still passes). Not changed in this step.
 
 ## Baseline code survey
 Read-only, taken 2026-10-15 at `fe1a512` on `feature/supabase-auth-db`. Only facts from the code unless marked (guess).

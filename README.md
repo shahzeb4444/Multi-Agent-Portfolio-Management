@@ -5,7 +5,8 @@ A portfolio manager for a **Pakistani** financial life, and the product surface 
 
 This repository is the **Flutter web app**. It runs in two modes: **demo mode** (hard-coded demo data, no
 keys, no network) and **Supabase mode** (sign-in and saved data, with everything entered by hand). Nothing is
-connected to a real bank, and no AI model runs yet.
+connected to a real bank. With `MIZAN_API_URL` set, the Agents page can also ask the agent backend (separate
+repo) a live question; no model runs inside this app.
 
 ## What works now
 
@@ -16,7 +17,14 @@ connected to a real bank, and no AI model runs yet.
   USD/PKR, policy rate) with labelled sample-rate fallback; a daily net-worth snapshot that draws the Overview
   chart; loading, empty and error states, save errors rolled back with a visible message, and a return to
   sign-in when the session expires.
-- **Not dynamic** (still demo or sample content): Inbox auto-capture, the Agents page and debate sessions, the
+- **Live agent session** (plan step 9, with `MIZAN_API_URL`, in either mode): pick a ticker (from the backend's
+  `GET /tickers`), an as-of date and a question; the app calls `POST /ask` and shows the answer, each claim with its
+  cited evidence ids (tap one to read the evidence: type, source, date, text), a plain "Not enough evidence" state,
+  and the model, timings and tokens with when and by whom each was measured. Loading shows elapsed time and Cancel
+  (the app stops waiting at 120 s); every failure (backend not reachable, unknown ticker, answer rejected, model not
+  running, timeout) is shown with the backend's own message. Checked with tests and a mocked backend only; not yet
+  run against the real backend. Runs are not saved.
+- **Not dynamic** (still demo or sample content): Inbox auto-capture, the three pre-run debate sessions, the
   faithfulness lab scores, KIBOR, CPI and KSE-100 values, the fake MFA (demo mode only) and Settings "connected
   sources". See `docs/progress.md` for the full list.
 
@@ -108,7 +116,7 @@ flutter test                      # golden tests are skipped by default
 flutter build web --release
 ```
 
-At the last run (2026-10-15): `flutter analyze` reported no issues and `flutter test` reported 345 passed, 1 skipped
+At the last run (2026-10-16): `flutter analyze` reported no issues and `flutter test` reported 429 passed, 1 skipped
 (the golden suite).
 
 ## Tests
@@ -126,7 +134,8 @@ default run because they depend on the local Flutter version and fonts.
 ## More documentation
 
 - `docs/` : `plan.md` (steps), `progress.md` (status, how each step was checked, open points),
-  `data-model.md` (tables, RLS, seed function), `decisions.md` (D1 to D11 with reasons), `ai_usage_log.md`.
+  `data-model.md` (tables, RLS, seed function), `decisions.md` (D1 to D13 with reasons), `ai_usage_log.md`,
+  `manual-test-checklist.md` (section M is the live agent demo script).
 - `supabase/README.md` and `supabase/migrations/`: the Supabase project notes and the SQL schema.
 
 ## Known limitations
@@ -136,12 +145,16 @@ default run because they depend on the local Flutter version and fonts.
 - The app has not been run in a browser yet (no Chrome run in either mode); the manual test checklist (`docs/manual-test-checklist.md`, status NOT RUN YET) is the remaining step before merge. Layout was checked by widget tests with a test font only.
 - The Supabase advisor warning "Leaked Password Protection Disabled" is a dashboard setting we have not enabled.
 - Manual entry only. SMS and email auto-capture are out of scope.
-- The AI/LLM features (Qwen3 via Ollama) are not built yet. The Agents page shows pre-run examples only.
+- The live agent session has only been tested against fakes and a mocked backend (`MockClient`); it has not called
+  the real backend, and CORS from the browser is untested. The exact shapes of `GET /tickers` and `GET /health`
+  replies are not in the contract the app was given, so several shapes are accepted. Live runs are not saved
+  (`debate_sessions` has no migration yet). Without `MIZAN_API_URL` the Agents page shows pre-run examples only.
 
 ## Not built (deliberately)
 
-Live agent sessions, SMS and email capture, and any model or backend API (those belong to the separate backend
-repo and plan step 9). The three debate sessions are pre-run with their full transcripts and harness results.
+SMS and email capture, and any model inside this app (the model runs only behind the backend, a separate repo).
+Saving live agent runs (`debate_sessions`) is not built yet. The three debate sessions are pre-run with their full
+transcripts and harness results.
 
 The choice between hosted LLMs and local models is still open. The agents talk to one provider
 interface so it stays a swap rather than a rewrite — and the faithfulness harness is how that
