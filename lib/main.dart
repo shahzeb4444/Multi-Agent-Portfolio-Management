@@ -13,6 +13,7 @@ import 'pages/landing_page.dart';
 import 'pages/mfa_page.dart';
 import 'pages/onboarding_page.dart';
 import 'pages/sign_in_page.dart';
+import 'services/mizan_api.dart';
 import 'theme/app_theme.dart';
 import 'widgets/load_gate.dart';
 
@@ -29,14 +30,19 @@ Future<void> main() async {
       return;
     }
   }
+  // The agent backend is independent of Supabase (D13): with no
+  // MIZAN_API_URL the Agents page stays on its pre-run sessions.
+  final agentBase = config.agentApiBase;
+  final agentApi = agentBase == null ? null : HttpMizanApi(agentBase);
   // Supabase restores a saved session inside `initialize`, so a browser
   // refresh comes back signed in.
   runApp(config.isConfigured
       ? MizanApp(
           auth: SupabaseAuthService(),
           repository: () => SupabaseRepository(SupabaseClientGateway()),
+          agentApi: agentApi,
         )
-      : const MizanApp());
+      : MizanApp(agentApi: agentApi));
 }
 
 /// On the sign-in page after the session ended without the user signing out.
@@ -94,7 +100,7 @@ class StartupErrorApp extends StatelessWidget {
 /// the Supabase flow (D5): landing, email sign-in when there is no session,
 /// then onboarding or the app, on the signed-in user's saved data.
 class MizanApp extends StatefulWidget {
-  const MizanApp({super.key, this.auth, this.repository});
+  const MizanApp({super.key, this.auth, this.repository, this.agentApi});
 
   /// Null means demo mode.
   final AuthService? auth;
@@ -102,6 +108,10 @@ class MizanApp extends StatefulWidget {
   /// Builds the repository for a signed-in user's data; called again for
   /// every new sign-in. Null means the in-memory demo data.
   final PortfolioRepository Function()? repository;
+
+  /// The agent backend (plan step 9). Null means no live questions: the
+  /// Agents page keeps its pre-run sessions.
+  final MizanApi? agentApi;
 
   @override
   State<MizanApp> createState() => _MizanAppState();
@@ -150,8 +160,8 @@ class _MizanAppState extends State<MizanApp> {
     _sessionSub = _auth?.sessionChanges.listen(_onSessionChanged);
   }
 
-  AppState _newState() =>
-      AppState(repository: widget.repository?.call())..addListener(_onStateChanged);
+  AppState _newState() => AppState(repository: widget.repository?.call(), agentApi: widget.agentApi)
+    ..addListener(_onStateChanged);
 
   /// The server refused the session during a load or a save: end it here
   /// too and ask for a fresh sign-in rather than keep failing.

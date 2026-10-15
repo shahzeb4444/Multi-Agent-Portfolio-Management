@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../data/demo_data.dart';
@@ -5,10 +7,14 @@ import '../data/repository.dart';
 import '../data/validation.dart';
 import '../models/models.dart';
 import '../models/profile.dart';
+import '../services/mizan_api.dart';
 import '../theme/formatters.dart';
 import 'effective_rates.dart';
 
 export 'effective_rates.dart';
+// Pages read the live agent state through AppState, never the client.
+export '../models/ask.dart';
+export '../services/mizan_api.dart' show BackendHealth, MizanApiFailure, MizanFailureKind;
 
 // The settings enums moved to models/profile.dart; re-exported so every file
 // that imports this one keeps compiling.
@@ -16,6 +22,12 @@ export '../models/profile.dart';
 
 /// Whether the data behind [AppState] has arrived.
 enum LoadState { loading, ready, error }
+
+/// Where the live agent question is (plan step 9).
+enum AskStatus { idle, running, answered, failed }
+
+/// Where a backend lookup (`/tickers`, `/health`) is.
+enum LookupState { idle, loading, ready, error }
 
 class AppState extends ChangeNotifier {
   /// [repository] defaults to [DemoRepository], so `AppState()` behaves as it
@@ -25,9 +37,13 @@ class AppState extends ChangeNotifier {
   ///
   /// [clock] is the real time outside demo mode (see [today]); tests pass a
   /// fixed one.
-  AppState({PortfolioRepository? repository, DateTime Function()? clock})
+  ///
+  /// [agentApi] defaults to [DemoMizanApi] the same way: no backend, nothing
+  /// sent, the Agents page keeps its pre-run sessions (D13).
+  AppState({PortfolioRepository? repository, DateTime Function()? clock, MizanApi? agentApi})
       : _repository = repository ?? DemoRepository(),
-        _clock = clock ?? DateTime.now {
+        _clock = clock ?? DateTime.now,
+        _agentApi = agentApi ?? const DemoMizanApi() {
     final repo = _repository;
     if (repo is DemoRepository) {
       _apply(repo.snapshot);
@@ -40,6 +56,21 @@ class AppState extends ChangeNotifier {
 
   final PortfolioRepository _repository;
   final DateTime Function() _clock;
+  final MizanApi _agentApi;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    final cancel = _askCancel;
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
+    _askCancel = null;
+    super.dispose();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
 
   List<Holding> _holdings = [];
   List<Liability> _liabilities = [];
@@ -357,6 +388,167 @@ class AppState extends ChangeNotifier {
     if (_authenticated) return;
     _authenticated = true;
     notifyListeners();
+  }
+
+  // --- live agent session (plan step 9, D12, D13) ---------------------------
+  //
+  // Pages read these and call the methods; only [MizanApi] does HTTP. Dates
+  // here use the real clock even in demo mode: the backend's data is real,
+  // and a request is stamped with when it was really made.
+
+  /// True when `MIZAN_API_URL` is set. False keeps the pre-run sessions.
+  bool get hasLiveAgents => _agentApi.isLive;
+
+  /// The backend's base URL, for messages; null when not live.
+  Uri? get agentApiUrl => _agentApi.baseUrl;
+
+  /// The real date, for the as-of default and the date picker's last day.
+  DateTime get agentToday {
+    final n = _clock();
+    return DateTime(n.year, n.month, n.day);
+  }
+
+  List<AgentTicker> _agentTickers = const [];
+  LookupState _tickersState = LookupState.idle;
+  MizanApiFailure? _tickersError;
+
+  /// From `GET /tickers` when live, the demo list otherwise.
+  List<AgentTicker> get agentTickers => _agentTickers;
+  LookupState get agentTickersState => _tickersState;
+  MizanApiFailure? get agentTickersError => _tickersError;
+
+  /// Loads [agentTickers]. A failure keeps any list already loaded.
+  Future<void> loadAgentTickers() async {
+    if (_tickersState == LookupState.loading) return;
+    _tickersState = LookupState.loading;
+    _tickersError = null;
+    _notify();
+    try {
+      _agentTickers = List.unmodifiable(await _agentApi.tickers());
+      _tickersState = LookupState.ready;
+    } on MizanApiFailure catch (e) {
+      _tickersError = e;
+      _tickersState = LookupState.error;
+    }
+    _notify();
+  }
+
+  LookupState _healthState = LookupState.idle;
+  BackendHealth? _health;
+  MizanApiFailure? _healthError;
+  DateTime? _healthCheckedAt;
+
+  LookupState get agentHealthState => _healthState;
+  BackendHealth? get agentHealth => _health;
+  MizanApiFailure? get agentHealthError => _healthError;
+  DateTime? get agentHealthCheckedAt => _healthCheckedAt;
+
+  /// Calls `GET /health`, so the page can say whether the backend is up
+  /// before anyone waits 40 seconds to find out.
+  Future<void> checkAgentBackend() async {
+    if (_healthState == LookupState.loading) return;
+    _healthState = LookupState.loading;
+    _healthError = null;
+    _notify();
+    try {
+      _health = await _agentApi.health();
+      _healthState = LookupState.ready;
+    } on MizanApiFailure catch (e) {
+      _health = null;
+      _healthError = e;
+      _healthState = LookupState.error;
+    }
+    _healthCheckedAt = _clock();
+    _notify();
+  }
+
+  AskStatus _askStatus = AskStatus.idle;
+  AskRequest? _askRequest;
+  AskResult? _askResult;
+  MizanApiFailure? _askFailure;
+  DateTime? _askStartedAt;
+  DateTime? _askFinishedAt;
+  Completer<void>? _askCancel;
+  int _askRun = 0;
+
+  AskStatus get askStatus => _askStatus;
+  bool get isAsking => _askStatus == AskStatus.running;
+
+  /// The question being run, or the last one run.
+  AskRequest? get askRequest => _askRequest;
+
+  /// Set when [askStatus] is [AskStatus.answered].
+  AskResult? get askResult => _askResult;
+
+  /// Set when [askStatus] is [AskStatus.failed].
+  MizanApiFailure? get askFailure => _askFailure;
+
+  /// When the request was sent and when its reply (or failure) came back.
+  DateTime? get askStartedAt => _askStartedAt;
+  DateTime? get askFinishedAt => _askFinishedAt;
+
+  /// Sends [request] to the backend. Ignored while another ask runs. A
+  /// request with a [AskRequest.problem] is not sent; the problem becomes
+  /// [askFailure]. Every backend failure is caught and shown, never thrown.
+  Future<void> ask(AskRequest request) async {
+    if (isAsking) return;
+    final run = ++_askRun;
+    _askRequest = request;
+    _askResult = null;
+    _askFailure = null;
+    _askStartedAt = _clock();
+    _askFinishedAt = null;
+    final problem = request.problem;
+    if (problem != null) {
+      _finishAsk(run, failure: MizanApiFailure(
+          MizanFailureKind.badRequest, 'Question not sent', problem));
+      return;
+    }
+    final cancel = _askCancel = Completer<void>();
+    _askStatus = AskStatus.running;
+    _notify();
+    try {
+      final result = await _agentApi.ask(request, cancel: cancel.future);
+      _finishAsk(run, result: result);
+    } on MizanApiFailure catch (e) {
+      _finishAsk(run, failure: e);
+    } catch (e) {
+      // Not expected from MizanApi; still shown rather than lost.
+      _finishAsk(run, failure: MizanApiFailure(
+          MizanFailureKind.server, 'Something went wrong', 'The question failed.', detail: '$e'));
+    }
+  }
+
+  /// Stops the running ask at once; a reply that still arrives is dropped.
+  void cancelAsk() {
+    if (!isAsking) return;
+    final cancel = _askCancel;
+    _finishAsk(_askRun, failure: MizanApiFailure.cancelled());
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
+  }
+
+  /// Back to the empty state (keeps nothing of the last ask).
+  void clearAsk() {
+    if (isAsking) return;
+    _askStatus = AskStatus.idle;
+    _askRequest = null;
+    _askResult = null;
+    _askFailure = null;
+    _askStartedAt = null;
+    _askFinishedAt = null;
+    _notify();
+  }
+
+  /// Records how [run] ended, unless a cancel or a newer ask has replaced it.
+  void _finishAsk(int run, {AskResult? result, MizanApiFailure? failure}) {
+    if (run != _askRun || _disposed) return;
+    if (_askStatus != AskStatus.running && _askFinishedAt != null) return;
+    _askCancel = null;
+    _askResult = result;
+    _askFailure = failure;
+    _askFinishedAt = _clock();
+    _askStatus = result != null ? AskStatus.answered : AskStatus.failed;
+    _notify();
   }
 
   // --- totals -------------------------------------------------------------
