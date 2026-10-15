@@ -60,3 +60,11 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
   only. History starts the day the user first loads with holdings; there is no backfill. There is no delete
   policy, so snapshots stay until the account is deleted.
 - **Enforced by:** `supabase/migrations/20261015000004_net_worth_snapshots.sql`, `SupabaseRepository.saveTodaySnapshot`.
+
+## D12. The backend API contract lives in the backend repo; the app only mirrors it (Shahzeb, 2026-10-15)
+- **Decision:** the contract for the live agent session is owned by the backend repo (`docs/api-guide.md` and
+  `docs/api-plan.md` in Muhammadisam-13/Multi_Agent_Portfolio_Management_Backend). The app mirrors it in one client file,
+  `lib/services/mizan_api.dart`, with the base URL from the `MIZAN_API_URL` `--dart-define` (default
+  `http://localhost:8000`). The app never calls Ollama directly.
+- **Reason:** one owner of the contract; the model can move machines without an app change; the model stays out of the app.
+- **Status:** `POST /ask` is proposed, not built [to confirm its final shape in the backend repo]. Those two backend docs were not read in this repo.
