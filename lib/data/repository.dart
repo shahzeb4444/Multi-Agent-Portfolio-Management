@@ -2,12 +2,26 @@ import '../models/models.dart';
 import '../models/profile.dart';
 import 'demo_data.dart';
 
+/// A repository failure with a message that can be shown to the user as it
+/// is. [code] keeps the underlying error code (for example a Postgres
+/// SQLSTATE) for tests and logs.
+class RepositoryException implements Exception {
+  const RepositoryException(this.message, {this.code});
+
+  final String message;
+  final String? code;
+
+  @override
+  String toString() => message;
+}
+
 /// Where `AppState` loads from and saves to. Pages never talk to this
 /// directly (CLAUDE.md rule 4): they read `AppState`, and `AppState` calls the
 /// repository.
 ///
 /// Every write returns a Future so a networked implementation can fail; the
 /// caller is expected to roll back its optimistic change when it does.
+/// Implementations throw [RepositoryException] with a readable message.
 abstract class PortfolioRepository {
   Future<UserProfile> loadProfile();
   Future<void> saveProfile(UserProfile profile);
@@ -17,26 +31,50 @@ abstract class PortfolioRepository {
   /// Inserts the holding, or replaces the one with the same id.
   Future<void> saveHolding(Holding holding);
 
+  /// Inserts a new holding and returns it as stored. The stored id may differ
+  /// from [holding]'s (a database assigns its own), so use the returned one.
+  Future<Holding> addHolding(Holding holding);
+
+  /// Replaces the stored holding with the same id and returns it as stored.
+  /// Throws if there is no such holding.
+  Future<Holding> updateHolding(Holding holding);
+
+  /// Throws if there is no holding with [id].
+  Future<void> deleteHolding(String id);
+
   Future<List<Liability>> loadLiabilities();
 
   /// Inserts the liability, or replaces the one with the same id.
   Future<void> saveLiability(Liability liability);
+  Future<Liability> addLiability(Liability liability);
+  Future<Liability> updateLiability(Liability liability);
+  Future<void> deleteLiability(String id);
 
   Future<List<Goal>> loadGoals();
 
   /// Inserts the goal, or replaces the one with the same id.
   Future<void> saveGoal(Goal goal);
+  Future<Goal> addGoal(Goal goal);
+  Future<Goal> updateGoal(Goal goal);
+  Future<void> deleteGoal(String id);
 
   Future<List<Committee>> loadCommittees();
 
   /// Inserts the committee, or replaces the one with the same id.
   Future<void> saveCommittee(Committee committee);
+  Future<Committee> addCommittee(Committee committee);
+  Future<Committee> updateCommittee(Committee committee);
+  Future<void> deleteCommittee(String id);
 
   /// Newest first.
   Future<List<ActivityEntry>> loadActivity();
 
   /// Append-only: entries are never edited or deleted.
   Future<void> addActivity(ActivityEntry entry);
+
+  /// Copies the demo portfolio into the account when it has no holdings yet.
+  /// Returns whether anything was added (false when holdings already exist).
+  Future<bool> seedDemoPortfolio();
 }
 
 /// Everything `AppState` loads in one go.
@@ -63,6 +101,9 @@ class PortfolioSnapshot {
 /// The demo dataset held in memory. Lists are copied from `demo_data.dart`, so
 /// writes here never touch the global demo lists. Nothing survives a restart,
 /// which is the point of demo mode.
+///
+/// The add and update methods go through the save methods, so a test that
+/// overrides a save method to fail also makes add and update fail.
 class DemoRepository implements PortfolioRepository {
   DemoRepository() {
     resetPortfolio();
@@ -105,12 +146,35 @@ class DemoRepository implements PortfolioRepository {
   @override
   Future<void> saveProfile(UserProfile profile) async => _profile = profile;
 
+  // --- holdings -------------------------------------------------------------
+
   @override
   Future<List<Holding>> loadHoldings() async => List.of(_holdings);
 
   @override
   Future<void> saveHolding(Holding holding) async =>
       _holdings = _upsert(_holdings, holding, (h) => h.id == holding.id);
+
+  @override
+  Future<Holding> addHolding(Holding holding) async {
+    await saveHolding(holding);
+    return holding;
+  }
+
+  @override
+  Future<Holding> updateHolding(Holding holding) async {
+    _requireId(_holdings.any((h) => h.id == holding.id), 'holding');
+    await saveHolding(holding);
+    return holding;
+  }
+
+  @override
+  Future<void> deleteHolding(String id) async {
+    _requireId(_holdings.any((h) => h.id == id), 'holding');
+    _holdings = [for (final h in _holdings) if (h.id != id) h];
+  }
+
+  // --- liabilities ----------------------------------------------------------
 
   @override
   Future<List<Liability>> loadLiabilities() async => List.of(_liabilities);
@@ -120,10 +184,52 @@ class DemoRepository implements PortfolioRepository {
       _liabilities = _upsert(_liabilities, liability, (l) => l.id == liability.id);
 
   @override
+  Future<Liability> addLiability(Liability liability) async {
+    await saveLiability(liability);
+    return liability;
+  }
+
+  @override
+  Future<Liability> updateLiability(Liability liability) async {
+    _requireId(_liabilities.any((l) => l.id == liability.id), 'liability');
+    await saveLiability(liability);
+    return liability;
+  }
+
+  @override
+  Future<void> deleteLiability(String id) async {
+    _requireId(_liabilities.any((l) => l.id == id), 'liability');
+    _liabilities = [for (final l in _liabilities) if (l.id != id) l];
+  }
+
+  // --- goals ----------------------------------------------------------------
+
+  @override
   Future<List<Goal>> loadGoals() async => List.of(_goals);
 
   @override
   Future<void> saveGoal(Goal goal) async => _goals = _upsert(_goals, goal, (g) => g.id == goal.id);
+
+  @override
+  Future<Goal> addGoal(Goal goal) async {
+    await saveGoal(goal);
+    return goal;
+  }
+
+  @override
+  Future<Goal> updateGoal(Goal goal) async {
+    _requireId(_goals.any((g) => g.id == goal.id), 'goal');
+    await saveGoal(goal);
+    return goal;
+  }
+
+  @override
+  Future<void> deleteGoal(String id) async {
+    _requireId(_goals.any((g) => g.id == id), 'goal');
+    _goals = [for (final g in _goals) if (g.id != id) g];
+  }
+
+  // --- committees -----------------------------------------------------------
 
   @override
   Future<List<Committee>> loadCommittees() async => List.of(_committees);
@@ -133,10 +239,52 @@ class DemoRepository implements PortfolioRepository {
       _committees = _upsert(_committees, committee, (c) => c.id == committee.id);
 
   @override
+  Future<Committee> addCommittee(Committee committee) async {
+    await saveCommittee(committee);
+    return committee;
+  }
+
+  @override
+  Future<Committee> updateCommittee(Committee committee) async {
+    _requireId(_committees.any((c) => c.id == committee.id), 'committee');
+    await saveCommittee(committee);
+    return committee;
+  }
+
+  @override
+  Future<void> deleteCommittee(String id) async {
+    _requireId(_committees.any((c) => c.id == id), 'committee');
+    _committees = [for (final c in _committees) if (c.id != id) c];
+  }
+
+  // --- activity and seed ----------------------------------------------------
+
+  @override
   Future<List<ActivityEntry>> loadActivity() async => List.of(_activity);
 
   @override
   Future<void> addActivity(ActivityEntry entry) async => _activity = [entry, ..._activity];
+
+  /// Mirrors `seed_demo_portfolio()`: only when there are no holdings, adds
+  /// the demo holdings, liabilities, goals and committee next to whatever is
+  /// there, plus one activity entry.
+  @override
+  Future<bool> seedDemoPortfolio() async {
+    if (_holdings.isNotEmpty) return false;
+    _holdings = List.of(demoHoldings);
+    _liabilities = [..._liabilities, ...demoLiabilities];
+    _goals = [..._goals, ...demoGoals];
+    _committees = [..._committees, demoCommittee];
+    await addActivity(ActivityEntry(message: 'Loaded the demo portfolio', createdAt: DateTime.now()));
+    return true;
+  }
+
+  static void _requireId(bool found, String what) {
+    if (!found) {
+      throw RepositoryException('This $what no longer exists. Reload and try again.',
+          code: 'not_found');
+    }
+  }
 
   static List<T> _upsert<T>(List<T> list, T item, bool Function(T) sameId) {
     final i = list.indexWhere(sameId);

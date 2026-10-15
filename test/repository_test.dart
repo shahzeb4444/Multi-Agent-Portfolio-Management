@@ -61,6 +61,70 @@ class _FakeRepository implements PortfolioRepository {
   Future<void> saveCommittee(Committee committee) => _source.saveCommittee(committee);
   @override
   Future<void> addActivity(ActivityEntry entry) => _source.addActivity(entry);
+
+  @override
+  Future<Holding> addHolding(Holding holding) => _source.addHolding(holding);
+  @override
+  Future<Holding> updateHolding(Holding holding) => _source.updateHolding(holding);
+  @override
+  Future<void> deleteHolding(String id) => _source.deleteHolding(id);
+  @override
+  Future<Liability> addLiability(Liability liability) => _source.addLiability(liability);
+  @override
+  Future<Liability> updateLiability(Liability liability) => _source.updateLiability(liability);
+  @override
+  Future<void> deleteLiability(String id) => _source.deleteLiability(id);
+  @override
+  Future<Goal> addGoal(Goal goal) => _source.addGoal(goal);
+  @override
+  Future<Goal> updateGoal(Goal goal) => _source.updateGoal(goal);
+  @override
+  Future<void> deleteGoal(String id) => _source.deleteGoal(id);
+  @override
+  Future<Committee> addCommittee(Committee committee) => _source.addCommittee(committee);
+  @override
+  Future<Committee> updateCommittee(Committee committee) => _source.updateCommittee(committee);
+  @override
+  Future<void> deleteCommittee(String id) => _source.deleteCommittee(id);
+  bool failSeed = false;
+
+  @override
+  Future<bool> seedDemoPortfolio() async {
+    if (failSeed) throw const RepositoryException('seed rejected');
+    return _source.seedDemoPortfolio();
+  }
+}
+
+/// Stores added holdings under a new id, as a database would.
+class _RenamingRepository extends _FakeRepository {
+  var _next = 0;
+
+  @override
+  Future<Holding> addHolding(Holding holding) async {
+    final stored = Holding(
+      id: 'db-${++_next}',
+      name: holding.name,
+      subtitle: holding.subtitle,
+      assetClass: holding.assetClass,
+      value: holding.value,
+      invested: holding.invested,
+      valuationSource: holding.valuationSource,
+      liquidity: holding.liquidity,
+      lastPriced: holding.lastPriced,
+    );
+    await _source.saveHolding(stored);
+    return stored;
+  }
+}
+
+class _CountingProfileRepository extends _FakeRepository {
+  int profileSaves = 0;
+
+  @override
+  Future<void> saveProfile(UserProfile profile) {
+    profileSaves++;
+    return super.saveProfile(profile);
+  }
 }
 
 /// Demo data, but every write throws (or only the activity log write does).
@@ -194,6 +258,103 @@ void main() {
     });
   });
 
+  group('DemoRepository add, update and delete', () {
+    Liability liability(String id, {double outstanding = 1}) => Liability(
+          id: id,
+          name: 'Test loan',
+          institution: 'Test bank',
+          outstanding: outstanding,
+          monthlyPayment: 1,
+          ratePct: 1,
+          endsOn: DateTime(2030),
+        );
+    Goal goal(String id, {double saved = 0}) => Goal(
+          id: id,
+          name: 'Test goal',
+          icon: '•',
+          targetToday: 1,
+          saved: saved,
+          targetDate: DateTime(2030),
+          monthly: 0,
+          inflationPct: 0,
+        );
+    Committee committee(String id, {int currentMonth = 1}) => Committee(
+          id: id,
+          name: 'Test committee',
+          monthlyAmount: 1000,
+          members: 10,
+          currentMonth: currentMonth,
+          myPayoutMonth: 5,
+          organiser: 'Test',
+          startedOn: DateTime(2026),
+        );
+
+    test('holdings: add returns the stored copy, update replaces, delete removes', () async {
+      final r = DemoRepository();
+      final added = await r.addHolding(_manualHolding());
+      expect(added.id, 'manual-test');
+      expect((await r.loadHoldings()).where((h) => h.id == 'manual-test'), hasLength(1));
+
+      final updated = await r.updateHolding(added.copyWith(value: 5));
+      expect(updated.value, 5);
+      expect((await r.loadHoldings()).singleWhere((h) => h.id == 'manual-test').value, 5);
+
+      await r.deleteHolding('manual-test');
+      expect((await r.loadHoldings()).any((h) => h.id == 'manual-test'), isFalse);
+      expect((await r.loadHoldings()).length, demoHoldings.length);
+    });
+
+    test('liabilities, goals and committees: add, update, delete', () async {
+      final r = DemoRepository();
+
+      await r.addLiability(liability('lia-test'));
+      await r.updateLiability(liability('lia-test', outstanding: 9));
+      expect((await r.loadLiabilities()).singleWhere((l) => l.id == 'lia-test').outstanding, 9);
+      await r.deleteLiability('lia-test');
+      expect((await r.loadLiabilities()).length, demoLiabilities.length);
+
+      await r.addGoal(goal('goal-test'));
+      await r.updateGoal(goal('goal-test', saved: 7));
+      expect((await r.loadGoals()).singleWhere((g) => g.id == 'goal-test').saved, 7);
+      await r.deleteGoal('goal-test');
+      expect((await r.loadGoals()).length, demoGoals.length);
+
+      await r.addCommittee(committee('bc-test'));
+      await r.updateCommittee(committee('bc-test', currentMonth: 3));
+      expect((await r.loadCommittees()).singleWhere((c) => c.id == 'bc-test').currentMonth, 3);
+      await r.deleteCommittee('bc-test');
+      expect((await r.loadCommittees()).single.id, demoCommittee.id);
+    });
+
+    test('update and delete of a missing id fail with a readable message', () async {
+      final r = DemoRepository();
+      await expectLater(
+          r.updateHolding(_manualHolding()),
+          throwsA(isA<RepositoryException>()
+              .having((e) => e.message, 'message', contains('no longer exists'))));
+      await expectLater(r.deleteHolding('nope'), throwsA(isA<RepositoryException>()));
+      await expectLater(r.updateLiability(liability('nope')), throwsA(isA<RepositoryException>()));
+      await expectLater(r.deleteLiability('nope'), throwsA(isA<RepositoryException>()));
+      await expectLater(r.updateGoal(goal('nope')), throwsA(isA<RepositoryException>()));
+      await expectLater(r.deleteGoal('nope'), throwsA(isA<RepositoryException>()));
+      await expectLater(r.updateCommittee(committee('nope')), throwsA(isA<RepositoryException>()));
+      await expectLater(r.deleteCommittee('nope'), throwsA(isA<RepositoryException>()));
+    });
+
+    test('seed only fills an empty portfolio', () async {
+      final r = DemoRepository();
+      expect(await r.seedDemoPortfolio(), isFalse);
+
+      for (final h in await r.loadHoldings()) {
+        await r.deleteHolding(h.id);
+      }
+      expect(await r.seedDemoPortfolio(), isTrue);
+      expect((await r.loadHoldings()).length, demoHoldings.length);
+      expect((await r.loadActivity()).first.message, 'Loaded the demo portfolio');
+      expect(await r.seedDemoPortfolio(), isFalse);
+    });
+  });
+
   group('AppState.load', () {
     test('the default demo repository is ready without awaiting', () {
       final s = AppState();
@@ -261,6 +422,76 @@ void main() {
       expect(s.nisabBasis, NisabBasis.gold);
       expect(s.holdingById('manual-test'), isNotNull);
       expect(s.activity.first, contains('Test savings account'));
+    });
+
+    test('an added holding is swapped for the stored copy with its new id', () async {
+      final repo = _RenamingRepository();
+      final s = AppState(repository: repo);
+      await s.load();
+
+      await s.addManualHolding(_manualHolding());
+
+      expect(s.holdingById('manual-test'), isNull);
+      expect(s.holdingById('db-1')?.name, 'Test savings account');
+      expect(s.saveError, isNull);
+    });
+
+    test('a revaluation outside demo mode is stamped with the real clock', () async {
+      final repo = _FakeRepository();
+      final s = AppState(repository: repo);
+      await s.load();
+      final before = DateTime.now();
+
+      await s.revalue('prop-gulberg', 1);
+
+      expect(s.holdingById('prop-gulberg')!.lastPriced.isBefore(before), isFalse);
+      expect((await repo.loadHoldings()).singleWhere((h) => h.id == 'prop-gulberg').value, 1);
+    });
+
+    test('onboarding saves the risk profile and the Shariah choice in one write', () async {
+      final repo = _CountingProfileRepository();
+      final s = AppState(repository: repo);
+      await s.completeOnboarding(RiskProfile.growth, islamicOnly: false);
+
+      expect(repo.profileSaves, 1);
+      final saved = await repo.loadProfile();
+      expect(saved.riskProfile, RiskProfile.growth);
+      expect(saved.islamicOnly, isFalse);
+    });
+
+    test('loading the demo portfolio seeds and shows it without a loading screen', () async {
+      final repo = _FakeRepository();
+      final s = AppState(repository: repo);
+      await s.load();
+      for (final h in s.holdings) {
+        await repo.deleteHolding(h.id);
+      }
+      await s.load();
+      expect(s.holdings, isEmpty);
+
+      final states = <LoadState>[];
+      s.addListener(() => states.add(s.loadState));
+      final pending = s.loadDemoPortfolio();
+      expect(s.isSeeding, isTrue);
+      expect(await pending, isTrue);
+
+      expect(states, everyElement(LoadState.ready));
+      expect(s.isSeeding, isFalse);
+      expect(s.seedError, isNull);
+      expect(s.holdings.length, demoHoldings.length);
+      expect(s.activity.first, 'Loaded the demo portfolio');
+    });
+
+    test('a failed seed is reported and changes nothing', () async {
+      final repo = _FakeRepository()..failSeed = true;
+      final s = AppState(repository: repo);
+      await s.load();
+
+      expect(await s.loadDemoPortfolio(), isFalse);
+      expect(s.seedError, contains('Could not load the demo portfolio'));
+      expect(s.seedError, contains('seed rejected'));
+      expect(s.isSeeding, isFalse);
+      expect(s.loadState, LoadState.ready);
     });
 
     test('reset is ignored outside demo mode', () async {

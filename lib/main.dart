@@ -171,8 +171,7 @@ class _MizanAppState extends State<MizanApp> {
 
   Widget _onboarding() => RiskOnboardingFlow(
         onComplete: (profile, islamicOnly) {
-          _state.completeOnboarding(profile);
-          _state.setIslamicOnly(islamicOnly);
+          _state.completeOnboarding(profile, islamicOnly: islamicOnly);
           setState(() => _stage = _Stage.home);
         },
       );

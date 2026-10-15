@@ -97,29 +97,74 @@ class AppState extends ChangeNotifier {
     _loadError = null;
     notifyListeners();
     try {
-      final r = _repository;
-      final results = await Future.wait<Object>([
-        r.loadProfile(),
-        r.loadHoldings(),
-        r.loadLiabilities(),
-        r.loadGoals(),
-        r.loadCommittees(),
-        r.loadActivity(),
-      ], eagerError: true);
-      _apply(PortfolioSnapshot(
-        profile: results[0] as UserProfile,
-        holdings: results[1] as List<Holding>,
-        liabilities: results[2] as List<Liability>,
-        goals: results[3] as List<Goal>,
-        committees: results[4] as List<Committee>,
-        activity: results[5] as List<ActivityEntry>,
-      ));
+      _apply(await _fetch());
       _loadState = LoadState.ready;
     } catch (e) {
       _loadError = e.toString();
       _loadState = LoadState.error;
     }
     notifyListeners();
+  }
+
+  Future<PortfolioSnapshot> _fetch() async {
+    final r = _repository;
+    final results = await Future.wait<Object>([
+      r.loadProfile(),
+      r.loadHoldings(),
+      r.loadLiabilities(),
+      r.loadGoals(),
+      r.loadCommittees(),
+      r.loadActivity(),
+    ], eagerError: true);
+    return PortfolioSnapshot(
+      profile: results[0] as UserProfile,
+      holdings: results[1] as List<Holding>,
+      liabilities: results[2] as List<Liability>,
+      goals: results[3] as List<Goal>,
+      committees: results[4] as List<Committee>,
+      activity: results[5] as List<ActivityEntry>,
+    );
+  }
+
+  // --- demo portfolio seed --------------------------------------------------
+
+  bool _seeding = false;
+  String? _seedError;
+
+  /// True while [loadDemoPortfolio] runs.
+  bool get isSeeding => _seeding;
+
+  /// Why the last [loadDemoPortfolio] failed, for the empty state to show.
+  String? get seedError => _seedError;
+
+  /// Copies the demo portfolio into an empty account (`seed_demo_portfolio()`
+  /// in Supabase mode), then fetches everything again. The screen stays as it
+  /// is while this runs; [isSeeding] drives the button's busy state. Returns
+  /// whether anything was added: false when the account already had holdings
+  /// (the fresh data is still shown) or when it failed ([seedError]).
+  Future<bool> loadDemoPortfolio() async {
+    if (_seeding) return false;
+    _seeding = true;
+    _seedError = null;
+    notifyListeners();
+    var seeded = false;
+    try {
+      seeded = await _repository.seedDemoPortfolio();
+    } catch (e) {
+      _seedError = 'Could not load the demo portfolio. $e';
+    }
+    if (_seedError == null) {
+      try {
+        _apply(await _fetch());
+      } catch (e) {
+        _seedError = seeded
+            ? 'The demo portfolio was added but could not be shown. Reload to see it. ($e)'
+            : 'Could not reload your portfolio. $e';
+      }
+    }
+    _seeding = false;
+    notifyListeners();
+    return seeded;
   }
 
   void _apply(PortfolioSnapshot s) {
@@ -155,6 +200,11 @@ class AppState extends ChangeNotifier {
 
   ActivityEntry _entry(String message) =>
       ActivityEntry(message: message, createdAt: DateTime.now());
+
+  /// The time stamped on a value the user changes. Demo mode keeps the fixed
+  /// demo date so staleness reads as it always has; saved data gets the real
+  /// clock, so nothing in the database carries an invented date.
+  DateTime get _priceTime => isDemoMode ? kToday : DateTime.now();
 
   /// Appends to the audit trail after the change it describes has been saved.
   /// If only the log write fails, the change stays (it is saved) and the
@@ -380,21 +430,29 @@ class AppState extends ChangeNotifier {
   /// SMS access must still be able to run their whole financial life here.
   ///
   /// Optimistic: the holding appears at once and is removed again, with
-  /// [saveError] set, if the save fails.
+  /// [saveError] set, if the save fails. Once saved it is swapped for the
+  /// stored copy, whose id is the one the database assigned.
   Future<void> addManualHolding(Holding h) async {
     final entry = _entry('${Persona.initials} added "${h.name}" manually');
     _holdings = [..._holdings, h];
     _activity.insert(0, entry);
     notifyListeners();
+    Holding? stored;
     final saved = await _persist(
-      () => _repository.saveHolding(h),
+      () async => stored = await _repository.addHolding(h),
       rollback: () {
         _holdings = [for (final x in _holdings) if (!identical(x, h)) x];
         _activity.remove(entry);
       },
       failure: 'Could not save "${h.name}".',
     );
-    if (saved) await _persistActivity(entry);
+    if (!saved) return;
+    final s = stored;
+    if (s != null && !identical(s, h)) {
+      _holdings = [for (final x in _holdings) identical(x, h) ? s : x];
+      notifyListeners();
+    }
+    await _persistActivity(entry);
   }
 
   Future<void> revalue(String holdingId, double newValue) async {
@@ -403,7 +461,7 @@ class AppState extends ChangeNotifier {
     final previous = _holdings[i];
     final next = previous.copyWith(
       value: newValue,
-      lastPriced: kToday,
+      lastPriced: _priceTime,
       valuationSource: ValuationSource.manual,
     );
     final entry = _entry('${Persona.initials} revalued "${previous.name}"');
@@ -411,7 +469,7 @@ class AppState extends ChangeNotifier {
     _activity.insert(0, entry);
     notifyListeners();
     final saved = await _persist(
-      () => _repository.saveHolding(next),
+      () => _repository.updateHolding(next),
       rollback: () {
         final j = _holdings.indexWhere((h) => identical(h, next));
         if (j != -1) _holdings[j] = previous;
@@ -447,9 +505,15 @@ class AppState extends ChangeNotifier {
   /// Called once onboarding (or a retake) finishes. The auto-log prompt only
   /// arms on the *first* completion — a retake shouldn't re-surface a popup
   /// for signals the user has likely already dealt with.
-  Future<void> completeOnboarding(RiskProfile profile) {
+  ///
+  /// [islamicOnly] is the onboarding Shariah answer; passing it here saves
+  /// both in one profile write, so two writes cannot land out of order.
+  Future<void> completeOnboarding(RiskProfile profile, {bool? islamicOnly}) {
     if (_profile.riskProfile == null) _autoLogPromptPending = true;
-    return _saveProfile(_profile.copyWith(riskProfile: profile), 'your risk profile');
+    return _saveProfile(
+      _profile.copyWith(riskProfile: profile, islamicOnly: islamicOnly),
+      'your risk profile',
+    );
   }
 
   /// Consumes the one-shot flag that tells the dashboard to show the auto-log
