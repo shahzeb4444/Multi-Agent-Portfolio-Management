@@ -21,8 +21,10 @@ Future<void> _start(WidgetTester tester, FakeAuthService auth) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-Future<void> _enter(WidgetTester tester) async {
-  await tester.tap(find.text('Open the demo').first);
+/// With sign-in the landing button says "Get started"; the demo keeps
+/// "Open the demo".
+Future<void> _enter(WidgetTester tester, {String label = 'Get started'}) async {
+  await tester.tap(find.text(label).first);
   await tester.pump(const Duration(milliseconds: 600));
 }
 
@@ -213,7 +215,8 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(const MizanApp());
       await tester.pump(const Duration(milliseconds: 600));
-      await _enter(tester);
+      expect(find.text('Get started'), findsNothing);
+      await _enter(tester, label: 'Open the demo');
       // Demo mode still goes through the fake MFA.
       expect(find.textContaining('Sending a verification code'), findsOneWidget);
       expect(_onSignIn, findsNothing);

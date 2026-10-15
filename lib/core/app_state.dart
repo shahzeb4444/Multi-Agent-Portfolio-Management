@@ -508,8 +508,11 @@ class AppState extends ChangeNotifier {
   ///
   /// [islamicOnly] is the onboarding Shariah answer; passing it here saves
   /// both in one profile write, so two writes cannot land out of order.
+  ///
+  /// The prompts offer demo Inbox signals (D2), so they only arm in demo
+  /// mode: on saved data they would claim to add entries that are not saved.
   Future<void> completeOnboarding(RiskProfile profile, {bool? islamicOnly}) {
-    if (_profile.riskProfile == null) _autoLogPromptPending = true;
+    if (_profile.riskProfile == null && isDemoMode) _autoLogPromptPending = true;
     return _saveProfile(
       _profile.copyWith(riskProfile: profile, islamicOnly: islamicOnly),
       'your risk profile',

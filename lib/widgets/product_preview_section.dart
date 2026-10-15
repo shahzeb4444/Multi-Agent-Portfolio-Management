@@ -11,10 +11,14 @@ class LandingNav extends StatelessWidget {
     super.key,
     required this.onEnter,
     required this.onJump,
+    this.enterLabel = 'Open the demo',
+    this.enterLabelCompact = 'Demo',
   });
 
   final VoidCallback onEnter;
   final ValueChanged<String> onJump;
+  final String enterLabel;
+  final String enterLabelCompact;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +81,7 @@ class LandingNav extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           AppButton(
-            label: compact ? 'Demo' : 'Open the demo',
+            label: compact ? enterLabelCompact : enterLabel,
             tone: ButtonTone.primary,
             dense: true,
             icon: Icons.arrow_forward_rounded,

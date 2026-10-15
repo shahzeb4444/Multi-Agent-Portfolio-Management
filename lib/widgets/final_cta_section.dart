@@ -6,9 +6,10 @@ import 'security_section.dart';
 
 /// Closing band: the trust strip, then one CTA. No newsletter, no logo wall.
 class FinalCtaBand extends StatelessWidget {
-  const FinalCtaBand({super.key, required this.onEnter});
+  const FinalCtaBand({super.key, required this.onEnter, this.enterLabel = 'Open the demo'});
 
   final VoidCallback onEnter;
+  final String enterLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +56,7 @@ class FinalCtaBand extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AppButton(
-                    label: 'Open the demo',
+                    label: enterLabel,
                     tone: ButtonTone.primary,
                     icon: Icons.arrow_forward_rounded,
                     expand: true,

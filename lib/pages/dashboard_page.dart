@@ -111,6 +111,10 @@ class _DashboardPageState extends State<DashboardPage> {
     final compact = Breakpoints.isCompact(context);
     final simple = app.viewDensity == ViewDensity.simple;
 
+    // Totals of nothing would read as a real net worth of zero; say what is
+    // missing and what to do instead.
+    if (app.holdings.isEmpty) return const _EmptyOverview();
+
     return ListView(
       padding: EdgeInsets.fromLTRB(
         Insets.page(context).left,
@@ -1082,6 +1086,80 @@ class _AutoLogDialog extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The Overview for an account with no holdings yet: copy in the demo
+/// portfolio (`seed_demo_portfolio()` in Supabase mode), or add entries by
+/// hand once manual entry exists.
+class _EmptyOverview extends StatelessWidget {
+  const _EmptyOverview();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final seeding = app.isSeeding;
+    final error = app.seedError;
+
+    return ListView(
+      key: const ValueKey('empty-overview'),
+      padding: EdgeInsets.fromLTRB(
+        Insets.page(context).left,
+        Insets.lg,
+        Insets.page(context).right,
+        Insets.xxl,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  EmptyState(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'Your portfolio is empty',
+                    body: 'Nothing has been added to this account yet, so there is no net worth '
+                        'to show. Load the demo portfolio to explore Mizan with sample holdings, '
+                        'liabilities, goals and a committee; it is copied into your account and saved.',
+                    action: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        AppButton(
+                          key: const ValueKey('load-demo-portfolio'),
+                          label: seeding ? 'Loading the demo portfolio…' : 'Load demo portfolio',
+                          tone: ButtonTone.primary,
+                          icon: seeding ? Icons.hourglass_top_rounded : Icons.download_rounded,
+                          onPressed: seeding ? null : app.loadDemoPortfolio,
+                        ),
+                        // Manual entry forms are plan step 5.
+                        const AppButton(
+                          key: ValueKey('add-manually'),
+                          label: 'Add manually',
+                          icon: Icons.add_rounded,
+                          tooltip: 'Coming in the next update',
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (error != null) ...[
+                    Callout(
+                      key: const ValueKey('seed-error'),
+                      tone: CalloutTone.danger,
+                      title: 'Not loaded',
+                      text: error,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

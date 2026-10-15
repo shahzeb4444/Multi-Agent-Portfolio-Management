@@ -7,6 +7,8 @@ import 'app/app_shell.dart';
 import 'core/app_state.dart';
 import 'core/auth_service.dart';
 import 'core/config.dart';
+import 'data/repository.dart';
+import 'data/supabase_repository.dart';
 import 'pages/landing_page.dart';
 import 'pages/mfa_page.dart';
 import 'pages/onboarding_page.dart';
@@ -29,7 +31,12 @@ Future<void> main() async {
   }
   // Supabase restores a saved session inside `initialize`, so a browser
   // refresh comes back signed in.
-  runApp(MizanApp(auth: config.isConfigured ? SupabaseAuthService() : null));
+  runApp(config.isConfigured
+      ? MizanApp(
+          auth: SupabaseAuthService(),
+          repository: () => SupabaseRepository(SupabaseClientGateway()),
+        )
+      : const MizanApp());
 }
 
 /// Shown instead of a crash when Supabase is configured but cannot start.
@@ -76,12 +83,16 @@ class StartupErrorApp extends StatelessWidget {
 /// Proof of concept: demo data throughout. With no [auth] (no dart-define
 /// keys) it is the demo: landing, fake MFA, onboarding, app. With [auth] it is
 /// the Supabase flow (D5): landing, email sign-in when there is no session,
-/// then onboarding or the app.
+/// then onboarding or the app, on the signed-in user's saved data.
 class MizanApp extends StatefulWidget {
-  const MizanApp({super.key, this.auth});
+  const MizanApp({super.key, this.auth, this.repository});
 
   /// Null means demo mode.
   final AuthService? auth;
+
+  /// Builds the repository for a signed-in user's data; called again for
+  /// every new sign-in. Null means the in-memory demo data.
+  final PortfolioRepository Function()? repository;
 
   @override
   State<MizanApp> createState() => _MizanAppState();
@@ -92,7 +103,11 @@ class MizanApp extends StatefulWidget {
 enum _Stage { landing, mfa, signIn, home, onboarding }
 
 class _MizanAppState extends State<MizanApp> {
-  AppState _state = AppState();
+  late AppState _state = _newState();
+
+  /// The user whose data [_state] holds (Supabase mode); null before the
+  /// first load and after sign-out.
+  String? _loadedFor;
   AppPrefs _prefs = const AppPrefs();
   _Stage _stage = _Stage.landing;
   StreamSubscription<AuthSession?>? _sessionSub;
@@ -106,10 +121,31 @@ class _MizanAppState extends State<MizanApp> {
   @override
   void initState() {
     super.initState();
-    // Demo data is already in memory; a real repository fetches here. The
-    // landing page needs no data, so it shows while this runs.
-    _state.load();
+    // Demo data is already in memory. With sign-in, a restored session starts
+    // fetching that user's data here; the landing page needs no data, so it
+    // shows while this runs.
+    final session = _auth?.currentSession;
+    if (_auth == null) {
+      _state.load();
+    } else if (session != null) {
+      _startFor(session.userId);
+    }
     _sessionSub = _auth?.sessionChanges.listen(_onSessionChanged);
+  }
+
+  AppState _newState() => AppState(repository: widget.repository?.call());
+
+  /// Makes [_state] hold [userId]'s data: loads it the first time, and swaps
+  /// in a fresh state if another user's data is loaded.
+  void _startFor(String userId) {
+    if (_loadedFor == userId) return;
+    if (_loadedFor != null) {
+      final old = _state;
+      _state = _newState();
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+    _loadedFor = userId;
+    _state.load();
   }
 
   @override
@@ -127,17 +163,28 @@ class _MizanAppState extends State<MizanApp> {
       // Signed out here or elsewhere, or the session expired: nothing past
       // the landing page may stay on screen.
       if (_stage != _Stage.landing && _stage != _Stage.signIn) _toLandingSignedOut();
+    } else if (_loadedFor != null && session.userId != _loadedFor) {
+      // A different account signed in elsewhere in this browser: drop the
+      // last one's data rather than show it under the new session.
+      _toLandingSignedOut();
     } else if (_stage == _Stage.signIn) {
-      setState(() => _stage = _Stage.home);
+      _goHome(session);
     }
   }
+
+  void _goHome(AuthSession session) => setState(() {
+        _startFor(session.userId);
+        _stage = _Stage.home;
+      });
 
   /// Back to the landing page with a fresh [AppState], so whatever the last
   /// account had in memory is gone before anyone else signs in.
   void _toLandingSignedOut() {
     final old = _state;
     setState(() {
-      _state = AppState()..load();
+      _state = _newState();
+      if (_auth == null) _state.load();
+      _loadedFor = null;
       _stage = _Stage.landing;
       // A hard cut rather than a fade: nothing of the last account stays on
       // screen, and its pages are gone before the dialogs below are closed.
@@ -162,6 +209,8 @@ class _MizanAppState extends State<MizanApp> {
   void _onEnter() => setState(() {
         // A session that is still valid (same tab, or restored after a
         // refresh) skips the login.
+        final session = _auth?.currentSession;
+        if (session != null) _startFor(session.userId);
         if (_signedIn) {
           _stage = _Stage.home;
         } else {
@@ -216,7 +265,13 @@ class _MizanAppState extends State<MizanApp> {
             key: ValueKey(_generation),
             duration: _prefs.reduceMotion ? Duration.zero : Motion.standard,
             child: switch (_stage) {
-              _Stage.landing => LandingPage(key: const ValueKey('landing'), onEnter: _onEnter),
+              _Stage.landing => LandingPage(
+                  key: const ValueKey('landing'),
+                  onEnter: _onEnter,
+                  // With sign-in the button leads to an account, not the demo.
+                  enterLabel: _auth == null ? 'Open the demo' : 'Get started',
+                  enterLabelCompact: _auth == null ? 'Demo' : 'Start',
+                ),
               _Stage.mfa => MfaVerification(
                   key: const ValueKey('mfa'),
                   onVerified: () {
@@ -228,7 +283,8 @@ class _MizanAppState extends State<MizanApp> {
                   key: const ValueKey('sign-in'),
                   auth: _auth!,
                   onSignedIn: () {
-                    if (_stage == _Stage.signIn) setState(() => _stage = _Stage.home);
+                    final session = _auth?.currentSession;
+                    if (_stage == _Stage.signIn && session != null) _goHome(session);
                   },
                   onBack: () => setState(() => _stage = _Stage.landing),
                 ),

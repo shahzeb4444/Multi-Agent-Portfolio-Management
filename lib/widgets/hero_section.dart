@@ -6,9 +6,15 @@ import 'live_intelligence_section.dart';
 
 /// The hero. One screen, one claim, one demo — then straight into the product.
 class LandingHero extends StatelessWidget {
-  const LandingHero({super.key, required this.onEnter, required this.onHow});
+  const LandingHero({
+    super.key,
+    required this.onEnter,
+    required this.onHow,
+    this.enterLabel = 'Open the demo',
+  });
 
   final VoidCallback onEnter;
+  final String enterLabel;
   final VoidCallback onHow;
 
   @override
@@ -76,7 +82,7 @@ class LandingHero extends StatelessWidget {
           runSpacing: 12,
           children: [
             AppButton(
-              label: 'Open the demo',
+              label: enterLabel,
               tone: ButtonTone.primary,
               icon: Icons.arrow_forward_rounded,
               onPressed: onEnter,
