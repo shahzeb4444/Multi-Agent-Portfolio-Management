@@ -20,6 +20,7 @@ class Persona {
   static const String occupation = 'Product lead · salaried + IT export freelancing';
   static const bool isFiler = true;
   static const String cnicMasked = '35202-•••••••-4';
+  static const String phoneMasked = '+92 301-•••-8820';
   static const String zakatDateNote = '12 Ramadan (locked to the lunar year)';
 }
 

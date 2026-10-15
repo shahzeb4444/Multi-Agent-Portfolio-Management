@@ -15,10 +15,16 @@ import '../widgets/nav_bar.dart';
 /// The signed-in application. One shell, seven destinations, and a keyboard
 /// model that works without ever touching the mouse.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.initial = Destination.overview, this.onExit});
+  const AppShell({
+    super.key,
+    this.initial = Destination.overview,
+    this.onExit,
+    this.onRetakeRiskQuiz,
+  });
 
   final Destination initial;
   final VoidCallback? onExit;
+  final VoidCallback? onRetakeRiskQuiz;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -122,7 +128,8 @@ class _AppShellState extends State<AppShell> {
         Destination.agents => AgentsPage(initialSessionId: _agentSessionId),
         Destination.zakat => ZakatPage(onNavigate: _go),
         Destination.goals => const GoalsPage(),
-        Destination.settings => SettingsPage(onExit: widget.onExit),
+        Destination.settings =>
+          SettingsPage(onExit: widget.onExit, onRetakeRiskQuiz: widget.onRetakeRiskQuiz),
       };
 
   ({String title, String subtitle}) get _heading => switch (_current) {
@@ -162,6 +169,8 @@ class _AppShellState extends State<AppShell> {
     final app = context.app;
     final width = MediaQuery.sizeOf(context).width;
     final compact = width < Breakpoints.compact;
+    // A first-time user gets labelled nav sooner — an icon-only rail asks
+    // someone who has never seen the product to guess what each glyph means.
     final railExpanded = width >= Breakpoints.wide;
     final h = _heading;
 

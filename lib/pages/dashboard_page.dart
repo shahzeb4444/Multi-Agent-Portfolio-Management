@@ -25,6 +25,64 @@ enum _Range { m6, y1, y2 }
 
 class _DashboardPageState extends State<DashboardPage> {
   _Range _range = _Range.y2;
+  bool _showAllInsights = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowAutoLogPrompts());
+  }
+
+  void _maybeShowAutoLogPrompts() {
+    if (!mounted) return;
+    final app = AppScope.read(context);
+    if (!app.consumeAutoLogPrompt()) return;
+    final queue = ([...app.pendingSignals]..sort((a, b) => b.confidence.compareTo(a.confidence)))
+        .where((s) => s.kind != SignalKind.expense)
+        .take(2)
+        .toList();
+    if (queue.isEmpty) return;
+    _showAutoLogQueue(queue, 0);
+  }
+
+  void _showAutoLogQueue(List<Signal> queue, int index) {
+    if (index >= queue.length || !mounted) return;
+    final app = AppScope.read(context);
+    final s = queue[index];
+    showDialog<void>(
+      context: context,
+      barrierColor: context.palette.overlay,
+      builder: (_) => _AutoLogDialog(
+        signal: s,
+        onAccept: () {
+          app.confirmSignal(s.id);
+          _feedback(
+            'Added to ${s.targetAssetClass?.label ?? 'your portfolio'}. '
+            'Undo anytime from the Inbox.',
+          );
+        },
+        onDecline: () {
+          app.logAsMiscellaneous(s.id);
+          _feedback('Filed under Miscellaneous — find it in Inbox anytime.');
+        },
+      ),
+    ).then((_) => _showAutoLogQueue(queue, index + 1));
+  }
+
+  void _feedback(String message) {
+    if (!mounted) return;
+    final c = context.palette;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          width: 460,
+          backgroundColor: c.surfaceRaised,
+          content: Text(message, style: AppType.body(c.ink, size: 13)),
+        ),
+      );
+  }
 
   List<double> get _series {
     final all = demoNetWorthHistory;
@@ -51,6 +109,7 @@ class _DashboardPageState extends State<DashboardPage> {
   Widget build(BuildContext context) {
     final app = context.app;
     final compact = Breakpoints.isCompact(context);
+    final simple = app.viewDensity == ViewDensity.simple;
 
     return ListView(
       padding: EdgeInsets.fromLTRB(
@@ -60,6 +119,18 @@ class _DashboardPageState extends State<DashboardPage> {
         Insets.xxl,
       ),
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: Segmented<ViewDensity>(
+            value: app.viewDensity,
+            options: ViewDensity.values,
+            dense: true,
+            labels: (d) => d.label,
+            tooltips: (d) => d.blurb,
+            onChanged: app.setViewDensity,
+          ),
+        ),
+        const SizedBox(height: Insets.sm),
         FadeIn(child: _NetWorthBlock(
           series: _series,
           labels: _labels,
@@ -67,8 +138,10 @@ class _DashboardPageState extends State<DashboardPage> {
           onRange: (r) => setState(() => _range = r),
           onNavigate: widget.onNavigate,
         )),
-        const SizedBox(height: Insets.md),
-        FadeIn(delayMs: 40, child: const MarketRail()),
+        if (!simple) ...[
+          const SizedBox(height: Insets.md),
+          FadeIn(delayMs: 40, child: const MarketRail()),
+        ],
         const SizedBox(height: Insets.lg),
         FadeIn(
           delayMs: 80,
@@ -79,8 +152,10 @@ class _DashboardPageState extends State<DashboardPage> {
               _AllocationPanel(onNavigate: widget.onNavigate),
               Column(
                 children: [
-                  _LiquidityPanel(onNavigate: widget.onNavigate),
-                  const SizedBox(height: Insets.md),
+                  if (!simple) ...[
+                    _LiquidityPanel(onNavigate: widget.onNavigate),
+                    const SizedBox(height: Insets.md),
+                  ],
                   _ZakatMini(onNavigate: widget.onNavigate),
                 ],
               ),
@@ -88,10 +163,18 @@ class _DashboardPageState extends State<DashboardPage> {
           ),
         ),
         const SizedBox(height: Insets.lg),
-        FadeIn(delayMs: 120, child: _InsightsSection(onNavigate: widget.onNavigate, compact: compact)),
+        FadeIn(
+          delayMs: 120,
+          child: _InsightsSection(
+            onNavigate: widget.onNavigate,
+            compact: compact,
+            limit: simple && !_showAllInsights ? 2 : null,
+            onShowAll: () => setState(() => _showAllInsights = true),
+          ),
+        ),
         const SizedBox(height: Insets.lg),
         FadeIn(delayMs: 160, child: _AgentBrief(onNavigate: widget.onNavigate)),
-        if (app.activity.isNotEmpty) ...[
+        if (!simple && app.activity.isNotEmpty) ...[
           const SizedBox(height: Insets.lg),
           FadeIn(child: _ActivityLog(entries: app.activity)),
         ],
@@ -510,14 +593,26 @@ class _ZakatMini extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 class _InsightsSection extends StatelessWidget {
-  const _InsightsSection({required this.onNavigate, required this.compact});
+  const _InsightsSection({
+    required this.onNavigate,
+    required this.compact,
+    this.limit,
+    this.onShowAll,
+  });
 
   final NavigateTo onNavigate;
   final bool compact;
 
+  /// Caps how many cards render, in Simple mode. Null shows everything.
+  final int? limit;
+  final VoidCallback? onShowAll;
+
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
+    final shown = limit == null ? demoInsights : demoInsights.take(limit!).toList();
+    final hiddenCount = demoInsights.length - shown.length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -541,12 +636,22 @@ class _InsightsSection extends StatelessWidget {
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (final i in demoInsights)
+                for (final i in shown)
                   SizedBox(width: w, child: _InsightCard(insight: i, onNavigate: onNavigate)),
               ],
             );
           },
         ),
+        if (hiddenCount > 0) ...[
+          const SizedBox(height: Insets.md),
+          AppButton(
+            label: 'Show all $hiddenCount more',
+            tone: ButtonTone.ghost,
+            dense: true,
+            icon: Icons.expand_more_rounded,
+            onPressed: onShowAll,
+          ),
+        ],
       ],
     );
   }
@@ -655,6 +760,16 @@ class _AgentBrief extends StatelessWidget {
               onPressed: () => onNavigate(Destination.agents, sessionId: s.id),
             ),
           ),
+          if (app.riskProfile != null) ...[
+            const SizedBox(height: 10),
+            Tag(
+              'Weighed for a ${app.riskProfile!.label} profile',
+              color: c.lapis,
+              icon: Icons.tune_rounded,
+              dense: true,
+              tooltip: app.riskProfile!.blurb,
+            ),
+          ],
           const SizedBox(height: Insets.lg),
           Responsive(
             flexes: const [4, 8],
@@ -863,6 +978,109 @@ class _ActivityLog extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+
+/// Shown at most twice, the first time a new user reaches the dashboard. Not
+/// asking to auto-capture everything forever — asking about the one or two
+/// things already sitting in the inbox, so the answer means something.
+class _AutoLogDialog extends StatelessWidget {
+  const _AutoLogDialog({required this.signal, required this.onAccept, required this.onDecline});
+
+  final Signal signal;
+  final VoidCallback onAccept;
+  final VoidCallback onDecline;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final compactNums = context.prefs.compactNumbers;
+    final s = signal;
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            margin: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(Insets.lg),
+            decoration: BoxDecoration(
+              color: c.surfaceRaised,
+              borderRadius: BorderRadius.circular(Corners.xl),
+              border: Border.all(color: c.borderStrong),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.bolt_outlined, size: 15, color: c.lapis),
+                    const SizedBox(width: 8),
+                    const Eyebrow('Found in your messages'),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(s.title, style: AppType.title(c.ink, size: 19)),
+                const SizedBox(height: 6),
+                Text(
+                  '${s.channel.label} · ${s.sender} · ${Money.pkr(s.amount, compactStyle: compactNums)}',
+                  style: AppType.body(c.inkFaint, size: 12),
+                ),
+                const SizedBox(height: Insets.md),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: c.jadeSoft,
+                    borderRadius: BorderRadius.circular(Corners.md),
+                    border: Border.all(color: c.jade.withValues(alpha: 0.28)),
+                  ),
+                  child: Text(s.proposal, style: AppType.body(c.ink, size: 12.5, height: 1.5)),
+                ),
+                const SizedBox(height: Insets.md),
+                Text(
+                  'Log it automatically, or leave it under Miscellaneous and sort it out later — '
+                  'either way nothing else changes without you.',
+                  style: AppType.body(c.inkMuted, size: 11.5, height: 1.5),
+                ),
+                const SizedBox(height: Insets.lg),
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppButton(
+                        label: 'Not now',
+                        tone: ButtonTone.secondary,
+                        expand: true,
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          onDecline();
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: AppButton(
+                        label: 'Log it',
+                        tone: ButtonTone.primary,
+                        expand: true,
+                        icon: Icons.check_rounded,
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          onAccept();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

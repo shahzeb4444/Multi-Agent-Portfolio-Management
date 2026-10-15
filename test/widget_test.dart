@@ -110,6 +110,24 @@ void main() {
     expect(find.textContaining('not just the part with an API'), findsOneWidget);
 
     await tester.tap(find.text('Open the demo').first);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // MFA gates entry first — a "sending" beat, then the 6-digit entry.
+    expect(find.textContaining('Sending a verification code'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Enter the code we sent'), findsOneWidget);
+
+    final code = '123456'.split('');
+    for (var i = 0; i < code.length; i++) {
+      await tester.enterText(find.byType(TextField).at(i), code[i]);
+    }
+    await tester.pump(const Duration(milliseconds: 900));
+
+    // The risk-assessment quiz opens next, for a first-time user.
+    expect(find.textContaining('drops 20%'), findsOneWidget);
+
+    await tester.tap(find.text('Skip for now').first);
     await tester.pumpAndSettle(const Duration(seconds: 1));
 
     // We are in the app shell now.

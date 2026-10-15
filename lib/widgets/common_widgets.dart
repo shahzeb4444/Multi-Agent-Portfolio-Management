@@ -752,11 +752,15 @@ class ConfidenceMeter extends StatelessWidget {
           ),
           if (showLabel) ...[
             const SizedBox(width: 8),
-            Text(
-              compact
-                  ? '${(value * 100).toStringAsFixed(0)}%'
-                  : '${(value * 100).toStringAsFixed(0)}% · ${band(value)}',
-              style: AppType.mono(tint, size: 11.5, weight: FontWeight.w600),
+            Flexible(
+              child: Text(
+                compact
+                    ? '${(value * 100).toStringAsFixed(0)}%'
+                    : '${(value * 100).toStringAsFixed(0)}% · ${band(value)}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.mono(tint, size: 11.5, weight: FontWeight.w600),
+              ),
             ),
           ],
         ],

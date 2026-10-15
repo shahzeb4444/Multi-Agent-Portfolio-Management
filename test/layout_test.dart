@@ -128,8 +128,18 @@ void main() {
         size: const Size(1440, 900),
       );
 
-      await tester.tap(find.text('Faithfulness lab').first);
-      await tester.pump(const Duration(milliseconds: 300));
+      // Faithfulness lives behind Technical mode now, not as a top-level tab.
+      final technical = find.text('Technical').first;
+      await tester.ensureVisible(technical);
+      await tester.pump();
+      await tester.tap(technical);
+      await tester.pumpAndSettle();
+
+      final faithfulnessTab = find.text('Faithfulness lab').first;
+      await tester.ensureVisible(faithfulnessTab);
+      await tester.pump();
+      await tester.tap(faithfulnessTab);
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
       // The scoreboard withholds its own number until the harness has been
@@ -152,11 +162,36 @@ void main() {
         size: const Size(1280, 900),
       );
 
-      for (final tab in ['Transcript', 'Evidence', 'Answer']) {
-        await tester.tap(find.text(tab).first);
-        await tester.pump(const Duration(milliseconds: 400));
+      final technical = find.text('Technical').first;
+      await tester.ensureVisible(technical);
+      await tester.pump();
+      await tester.tap(technical);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'switching to Technical failed');
+
+      for (final tab in ['Debate', 'Evidence', 'Faithfulness lab']) {
+        final finder = find.text(tab).first;
+        await tester.ensureVisible(finder);
+        await tester.pump();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: '$tab view failed');
       }
+
+      // The hero's mode toggle is now scrolled well out of the cache range
+      // after paging through a long faithfulness lab — a plain ensureVisible
+      // can't target an element that isn't mounted, so drag back to the top
+      // in bounded steps first.
+      final pageScroll = find.byKey(const Key('agents-page-scroll'));
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(pageScroll, const Offset(0, 3000));
+        await tester.pump();
+      }
+      final simple = find.text('Simple').first;
+      await tester.pump();
+      await tester.tap(simple);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'returning to Simple failed');
     });
 
     testWidgets('portfolio filters by asset class and opens a holding', (tester) async {

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'app/app_shell.dart';
 import 'core/app_state.dart';
 import 'pages/landing_page.dart';
+import 'pages/mfa_page.dart';
+import 'pages/onboarding_page.dart';
 import 'theme/app_theme.dart';
 
 void main() => runApp(const MizanApp());
@@ -19,16 +21,22 @@ class MizanApp extends StatefulWidget {
   State<MizanApp> createState() => _MizanAppState();
 }
 
+enum _Stage { landing, mfa, onboarding, app }
+
 class _MizanAppState extends State<MizanApp> {
   final AppState _state = AppState();
   AppPrefs _prefs = const AppPrefs();
-  bool _inApp = false;
+  _Stage _stage = _Stage.landing;
 
   @override
   void dispose() {
     _state.dispose();
     super.dispose();
   }
+
+  /// Where to land once authentication is out of the way — the risk quiz on
+  /// a first-time session, straight into the app on a repeat one.
+  _Stage get _postAuthStage => _state.riskProfile == null ? _Stage.onboarding : _Stage.app;
 
   @override
   Widget build(BuildContext context) {
@@ -57,15 +65,35 @@ class _MizanAppState extends State<MizanApp> {
           },
           home: AnimatedSwitcher(
             duration: _prefs.reduceMotion ? Duration.zero : Motion.standard,
-            child: _inApp
-                ? AppShell(
-                    key: const ValueKey('app'),
-                    onExit: () => setState(() => _inApp = false),
-                  )
-                : LandingPage(
-                    key: const ValueKey('landing'),
-                    onEnter: () => setState(() => _inApp = true),
+            child: switch (_stage) {
+              _Stage.landing => LandingPage(
+                  key: const ValueKey('landing'),
+                  // A same-session return skips a login already cleared.
+                  onEnter: () => setState(
+                    () => _stage = _state.isAuthenticated ? _postAuthStage : _Stage.mfa,
                   ),
+                ),
+              _Stage.mfa => MfaVerification(
+                  key: const ValueKey('mfa'),
+                  onVerified: () {
+                    _state.completeAuthentication();
+                    setState(() => _stage = _postAuthStage);
+                  },
+                ),
+              _Stage.onboarding => RiskOnboardingFlow(
+                  key: const ValueKey('onboarding'),
+                  onComplete: (profile, islamicOnly) {
+                    _state.completeOnboarding(profile);
+                    _state.setIslamicOnly(islamicOnly);
+                    setState(() => _stage = _Stage.app);
+                  },
+                ),
+              _Stage.app => AppShell(
+                  key: const ValueKey('app'),
+                  onExit: () => setState(() => _stage = _Stage.landing),
+                  onRetakeRiskQuiz: () => setState(() => _stage = _Stage.onboarding),
+                ),
+            },
           ),
         ),
       ),
