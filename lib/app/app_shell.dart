@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/app_state.dart';
+import '../core/auth_service.dart';
 import '../pages/agents_page.dart';
 import '../pages/dashboard_page.dart';
 import '../pages/goals_page.dart';
@@ -21,11 +22,17 @@ class AppShell extends StatefulWidget {
     this.initial = Destination.overview,
     this.onExit,
     this.onRetakeRiskQuiz,
+    this.account,
+    this.onSignOut,
   });
 
   final Destination initial;
   final VoidCallback? onExit;
   final VoidCallback? onRetakeRiskQuiz;
+
+  /// Supabase mode only; both null in demo mode.
+  final AuthSession? account;
+  final Future<AuthResult> Function()? onSignOut;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -131,7 +138,12 @@ class _AppShellState extends State<AppShell> {
         Destination.zakat => ZakatPage(onNavigate: _go),
         Destination.goals => const GoalsPage(),
         Destination.settings =>
-          SettingsPage(onExit: widget.onExit, onRetakeRiskQuiz: widget.onRetakeRiskQuiz),
+          SettingsPage(
+            onExit: widget.onExit,
+            onRetakeRiskQuiz: widget.onRetakeRiskQuiz,
+            account: widget.account,
+            onSignOut: widget.onSignOut,
+          ),
       };
 
   ({String title, String subtitle}) get _heading => switch (_current) {

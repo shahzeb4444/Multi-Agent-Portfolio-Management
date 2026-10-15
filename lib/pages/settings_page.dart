@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/auth_service.dart';
 import '../data/agents.dart';
 import '../data/demo_data.dart';
 import '../models/models.dart';
@@ -15,10 +16,21 @@ import '../widgets/common_widgets.dart';
 /// balances, the lot. If the product cannot explain exactly what it reads and
 /// where the reading happens, it does not deserve the permission.
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, this.onExit, this.onRetakeRiskQuiz});
+  const SettingsPage({
+    super.key,
+    this.onExit,
+    this.onRetakeRiskQuiz,
+    this.account,
+    this.onSignOut,
+  });
 
   final VoidCallback? onExit;
   final VoidCallback? onRetakeRiskQuiz;
+
+  /// Supabase mode only: who is signed in, and how to sign out. With no
+  /// [onSignOut] (demo mode) the account panel is not shown.
+  final AuthSession? account;
+  final Future<AuthResult> Function()? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +48,10 @@ class SettingsPage extends StatelessWidget {
           children: [
             Column(
               children: [
+                if (onSignOut != null) ...[
+                  _AccountPanel(account: account, onSignOut: onSignOut!),
+                  const SizedBox(height: Insets.md),
+                ],
                 _RiskProfilePanel(onRetake: onRetakeRiskQuiz),
                 const SizedBox(height: Insets.md),
                 const _Sources(),
@@ -53,6 +69,86 @@ class SettingsPage extends StatelessWidget {
         const SizedBox(height: Insets.lg),
         const _Roster(),
       ],
+    );
+  }
+}
+
+/// Who is signed in, a way out, and (until the Supabase repository lands in
+/// plan step 4) a plain statement that nothing is being saved.
+class _AccountPanel extends StatefulWidget {
+  const _AccountPanel({required this.account, required this.onSignOut});
+
+  final AuthSession? account;
+  final Future<AuthResult> Function() onSignOut;
+
+  @override
+  State<_AccountPanel> createState() => _AccountPanelState();
+}
+
+class _AccountPanelState extends State<_AccountPanel> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _signOut() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await widget.onSignOut();
+    // On success the gate has already moved to the landing page.
+    if (!mounted || result.isSuccess) return;
+    setState(() {
+      _busy = false;
+      _error = result.message;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeading(
+            title: widget.account?.email ?? 'Signed in',
+            eyebrow: 'Account',
+            subtitle: 'Signed in with email and password.',
+            size: 19,
+            trailing: AppButton(
+              label: _busy ? 'Signing out…' : 'Sign out',
+              tone: ButtonTone.secondary,
+              dense: true,
+              icon: Icons.logout_rounded,
+              onPressed: _busy ? null : _signOut,
+            ),
+          ),
+          // The data still comes from the demo repository: say so rather than
+          // let a signed-in user assume their changes are kept.
+          if (app.isDemoMode) ...[
+            const SizedBox(height: Insets.md),
+            const Callout(
+              key: ValueKey('data-not-saved-note'),
+              tone: CalloutTone.warn,
+              title: 'Your data is not saved yet',
+              text: 'You are signed in, but the portfolio shown is the demo data and '
+                  'changes are lost when you sign out or refresh. Saving to your '
+                  'account comes in the next step.',
+              dense: true,
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: Insets.md),
+            Callout(
+              tone: CalloutTone.danger,
+              title: 'Could not sign out',
+              text: _error!,
+              dense: true,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
