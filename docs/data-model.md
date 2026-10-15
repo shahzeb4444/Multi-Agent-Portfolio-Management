@@ -1,6 +1,6 @@
 # Data model
 
-Matches the schema applied to the Supabase project on 2026-10-15. The source of truth is the SQL in
+Matches the schema applied to the Supabase project on 2026-10-15, and was re-read against the four migration files in step 7. The source of truth is the SQL in
 `supabase/migrations/` (`20261015000001_core_tables.sql`, `20261015000002_seed_demo_portfolio.sql`,
 `20261015000003_profile_rates.sql`, `20261015000004_net_worth_snapshots.sql`); if the two
 disagree, the SQL wins and this file must be fixed. The Dart side is `lib/models/models.dart` and `lib/models/profile.dart`.
@@ -22,7 +22,7 @@ disagree, the SQL wins and this file must be fixed. The Dart side is `lib/models
 
 ## Row-level security
 RLS is enabled on every table, and every policy is `to authenticated` with `(select auth.uid()) = user_id`.
-The anon key alone reads nothing.
+The anon key alone reads nothing. `seed_demo_portfolio()` is `security invoker`, so the same policies apply inside it.
 
 | Table | select | insert | update | delete |
 |---|---|---|---|---|

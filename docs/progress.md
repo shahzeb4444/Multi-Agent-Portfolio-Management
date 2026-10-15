@@ -3,7 +3,7 @@
 Update this file at the end of every task, then commit. A new Claude Code session should read it first.
 Be honest: "done" means it was run and checked, and the check is written here.
 
-Last updated: 2026-10-15 by Shahzeb (with Claude Code), after step 6b
+Last updated: 2026-10-15 by Shahzeb (with Claude Code), after step 7
 
 ## Status by plan step
 | # | Step | Status | How it was checked / notes |
@@ -16,11 +16,32 @@ Last updated: 2026-10-15 by Shahzeb (with Claude Code), after step 6b
 | 5 | Manual-entry forms | done (checked with tests only, see notes) | 2026-10-15: `lib/data/validation.dart` (field validators mirroring the check constraints; `holdingProblem` etc. moved here from `supabase_mappers.dart`, which re-exports them). `AppState` gains add/update/delete for holdings, liabilities, goals and committees: optimistic, rolled back with the "Not saved" banner on failure, an invalid model refused before anything changes, and an activity entry for each add, edit and delete. Forms in `lib/widgets/` (`entry_form.dart` shared kit, `holding_form.dart` incl. revalue, `liability_form.dart`, `goal_form.dart`, `committee_form.dart`): dialogs in the app's style, inline errors, delete asks for confirmation. Holding form shows quantity/unit/unit price for equities, gold, funds and foreign; low/high range when "Estimated"; no income line for gold or a committee. Entry points: "Add manually" on the empty Overview (enabled), "Add holding" and "Add liability" on Portfolio, tap a liability to edit, new "Your committee" panel, "Edit" and a real "Revalue" form on the holding page (which now follows edits and shows the save banner), "Add goal" and tap a goal on Goals. `flutter analyze` no issues; `flutter test` 213 passed, 1 skipped (149 old + 64 new: 17 `validation_test.dart`, 16 `entry_state_test.dart`, 11 `entry_form_test.dart`, 20 in `layout_test.dart`; one step-4 test in `supabase_mode_test.dart` changed from "Add manually is disabled" to "opens the holding form"); `flutter build web` compiles. **Not checked:** nothing was opened in a browser, so real fonts, the date picker, keyboard Tab order, screen-reader output and touch on a phone were not seen (layout is only checked by widget tests, which use a test font); no write went to the real Supabase project. |
 | 6 | Failure and empty states | done (checked with tests only, see notes) | 2026-10-15: `AppState.today` (demo date in demo mode, clock otherwise, injectable for tests) replaces every `kToday` read outside `demo_data.dart`. Demo-only content in Supabase mode replaced or labelled (list below). Landing copy for Supabase mode. Timeouts on every `SupabaseRepository` call (15 s) and every `SupabaseAuthService` call (20 s) with a clear message; session errors (PGRST301/303, 401, "JWT expired", signed out) get one code, and `AppState.sessionExpired` makes the gate sign out and show sign-in with a message; a session ended elsewhere also goes to sign-in with a message; the user's own sign-out still goes to the landing page. Empty states with an Add action for Goals, Liabilities, Committee (panel and class view) and Portfolio (all and per class). `flutter analyze` no issues; `flutter test` 276 passed, 1 skipped (213 old + 63 new: 19 `failure_states_test.dart`, 16 `supabase_content_test.dart`, 4 `auth_test.dart`, 4 `supabase_mode_test.dart`, 20 `layout_test.dart`); one step-3 test changed on purpose (an expired session now expects sign-in with a message, not the landing page); `flutter build web` compiles. **Not checked in a browser:** nothing was opened in Chrome in either mode, so the new copy, labels and empty states were only seen by widget tests (test font); timeouts, a real expired or revoked token, real offline behaviour of supabase_flutter, and how `onAuthStateChange` reports a failed refresh were not observed against the real project. |
 | 6b | My rates and net-worth history | done (checked with tests only, see notes) | 2026-10-15: D10, D11, data-model and plan updated (commit 055e108). **My rates:** `UserProfile` gains `goldPerTola`, `silverPerTola`, `usdPkr`, `policyRate`, `ratesUpdatedAt`; `profileFromRow` reads the new columns (missing = not set); `ratesToRow` + `PortfolioRepository.saveRates` write only the rate columns (a settings write never sends them); `profileProblem`, `validateRatePrice`, `validatePolicyRate` mirror the SQL checks. `AppState.effectiveRates` (`lib/core/effective_rates.dart`): user value or the `Rates` sample, flagged per rate; nisab, zakat page, Overview nisab line, market rail (gold, USD/PKR, policy rate) and the Portfolio gold/savings/foreign tags read it and say "Your rate" or "Sample rate"; the zakat and Overview nisab lines say "Nisab from your silver rate" or "from a sample ... rate, not yours". Settings "My rates" panel (`lib/widgets/rates_panel.dart`, Supabase mode only): four inputs, inline validation, save through `AppState.saveRates` (optimistic, rolled back with the banner and an inline "Not saved" message), "Last updated", a label per rate. **Snapshots:** `loadSnapshots()` / `saveTodaySnapshot()` (upsert on `user_id,snapshot_date` in `SupabaseRepository`, in memory in `DemoRepository`); in Supabase mode `AppState` saves today's totals after a load (and after "Load demo portfolio") and after each saved holding or liability add/edit/delete/revalue, when there is a holding; a failed save goes to `debugPrint` only. Overview chart in Supabase mode: 2+ snapshots drawn with real dates, 1 = value and "History builds daily", 0 = placeholder, history load failed = message. `flutter analyze` no issues; `flutter test` 345 passed, 1 skipped (276 old + 69 new: 30 `my_rates_test.dart`, 19 `net_worth_history_test.dart`, 20 `layout_test.dart`); no existing test was changed (the test fakes gained the new methods, `upserts`, `upsertError`, `failingSelects`); `flutter build web` compiles. **Not checked in a browser:** nothing was opened in Chrome, so the panel, labels and chart were only seen by widget tests (test font). **Not checked against the real project:** no call reached Supabase, so the real upsert (PostgREST `on_conflict` with `user_id` left to its default, the update policy it needs), how the rate numerics and `rates_updated_at` come back, and the check constraints refusing a bad rate were not observed. |
-| 7 | Docs and AI log | not started | |
-| 8 | PR and review | not started | |
-| 9 | Live agent session | later | blocked on backend API |
+| 7 | Docs and AI log | done (docs only) | 2026-10-15: README (what works, both run modes, analyze/test/build, Known limitations), `docs/data-model.md` re-read against the four migration files, `supabase/README.md` lists all four migrations, plan and progress statuses set, D1 to D11 checked present, AI log row added. No change to `lib/` or `test/`. Re-ran `flutter analyze` (no issues) and `flutter test` (345 passed, 1 skipped). The docs describe the code and SQL as written; nothing in them was verified against the live project. |
+| 8 | PR and review | not started | Branch `feature/supabase-auth-db` has not been reviewed or merged. |
+| 9 | Live agent session | later | blocked on backend API; not started |
 
-Status values: not started, in progress, done (checked), blocked.
+Status values: not started, in progress, done (checked), blocked. Steps 1 to 6b are "done" on the strength of fakes, widget
+tests and `flutter build web`, as each row says; none was run in a browser or against the real Supabase project.
+
+## Known limitations
+- The Supabase calls, the error codes the real project returns, and the session-refresh restore were only tested
+  against fakes, not the live project. `SupabaseClientGateway`, `SupabaseAuthService`, the upserts, RLS from the app
+  and `seed_demo_portfolio()` have never been called from this app.
+- No browser run has been done (Chrome, demo or Supabase mode). The manual test checklist is still to be run; no
+  checklist file exists in the repo yet, so it has to be written first. Layout is checked by widget tests with a test font.
+- The Supabase advisor warning "Leaked Password Protection Disabled" is a dashboard setting we have not enabled.
+- Manual entry only; SMS and email auto-capture are out of scope (D2).
+- The AI/LLM features (Qwen3 via Ollama) are not built yet; that work lives in the backend repo (D4).
+
+## What is NOT dynamic (still demo or sample content)
+- Inbox auto-capture: demo data in demo mode, "coming later" in Supabase mode (D2).
+- Agents page and debate sessions: three pre-run sessions in `agents.dart`; no `debate_sessions` table, no live run (step 9).
+- Faithfulness lab scores: pre-run sample values.
+- KIBOR, CPI and KSE-100 values (and the demo-only "Real return" tag): sample values, labelled in Supabase mode.
+- Fake MFA: demo mode only (D5); Supabase mode uses real sign-in.
+- Settings "connected sources": demo content; replaced by "Auto-capture: coming later" in Supabase mode.
+- Gold, silver, USD/PKR and policy rate: entered by the user in "My rates" (D10), sample values until set; the
+  panel is hidden in demo mode.
 
 ## Baseline (before any change)
 - Commits on `main`: "Initial clean Flutter web skeleton", "initial structure of app".
@@ -40,27 +61,22 @@ Status values: not started, in progress, done (checked), blocked.
 | 2026-10-15 | Shahzeb + Claude Code | Step 5: validation module, `AppState` add/edit/delete with rollback for all four kinds, holding (incl. revalue), liability, goal and committee forms, entry points on Overview, Portfolio and Goals, tests and layout coverage. | analyze: no issues; test: 213 passed, 1 skipped; build web ok |
 
 ## Known issues and open questions
+Step 7 removed items that later steps resolved (delete methods, `kToday` outside demo mode, empty states, the expired-session message, landing copy, the README flow). What is left is still open or is a choice for the team to confirm.
 - `Supabase.initialize` takes the key as `publishableKey` because `anonKey` is deprecated in 2.18.3; the dart-define name stays `SUPABASE_ANON_KEY` per CLAUDE.md. Team to confirm.
 - Adding the plugin changed generated registrant files for linux, macos and windows (committed; normal for a new plugin).
 - `CLAUDE.md` pointed to `docs/decisions.md.md`; the file is `docs/decisions.md`. Reference corrected in step 0.
 - `pubspec` has 5 packages with newer incompatible versions (cupertino_icons, material_color_utilities, meta, test_api, vector_math). Not acted on.
-- README was not re-read for the onboarding/MFA flow; it may still describe the pre-MFA flow (not checked).
 - Step 2 choices for the team to confirm:
   - The settings enums (`ExplanationMode`, `CaptureMode`, `NisabBasis`, `RiskProfile`, `ViewDensity`) moved to `lib/models/profile.dart` with a new `UserProfile` and `ActivityEntry`; `app_state.dart` re-exports them, so imports did not change.
   - Inbox signal actions (confirm, dismiss, file as miscellaneous) still change holdings and the activity list in memory only; they are not saved, since the Inbox is demo data (D2). Only manual entries, revaluations and settings are saved.
-  - The repository has no delete methods yet; step 5 (delete holdings, liabilities, goals) needs them.
-  - `revalue` still stamps `lastPriced` with the fixed demo `kToday` in all modes; activity `createdAt` uses the real clock. Survey risk 6 (`kToday` outside demo mode) is still open.
   - `_postAuthStage` reads `riskProfile` before a non-demo load may have finished; step 3 must decide onboarding vs shell after load. (Resolved in step 3, see below.)
   - If a save fails after a later setting change, only the newest change wins (each setter saves the whole profile).
-  - With no committee, the committee schedule draws nothing; a proper empty state is step 6.
 - Step 3 choices for the team to confirm:
   - The `_postAuthStage` open point is resolved: onboarding vs shell is now decided inside the `LoadGate`, after load. The explicit onboarding stage is only used for "Retake" from Settings.
   - Until step 4, Supabase mode still uses `DemoRepository`, so the risk profile is not saved: every refresh or new sign-in shows the quiz again, and "Reset the demo" is still visible (D8 hides it once the repository is not the demo one).
   - On sign-out the gate replaces `AppState` with a fresh one, so the next account in the same tab does not see the last one's in-memory state. Step 4 should load per user on sign-in.
-  - An expired session goes straight to landing with no message; a visible "session expired" message is step 6.
   - Sign-up validation is only "at least 6 characters" (Supabase's default minimum); a stricter project rule comes back as the server's weak-password message.
   - `FakeAuthService` lives in `lib/core/auth_service.dart` (as asked), so it ships in the app bundle; it is small and unused outside tests. Could move to `test/` if the team prefers.
-  - Landing page buttons still say "Open the demo" in Supabase mode (landing copy not changed).
   - Fixed on the way: a dialog open when the user leaves (auto-log prompt, palette) would have stayed on top of the landing page; the gate now closes them.
   - Step 4 status of these: risk profile is now saved (refresh skips the quiz); "Reset the demo" and the "not saved yet" note are hidden on `SupabaseRepository`; data loads per user on sign-in, and a different user gets a fresh `AppState`; `FakeAuthService` moved to `test/support/fake_auth_service.dart` (it used only public types, so the move was simple); the landing button says "Get started" in Supabase mode.
 - Step 4 choices and open points for the team to confirm:
@@ -71,11 +87,8 @@ Status values: not started, in progress, done (checked), blocked.
   - Not validated before sending: numeric precision and range (`numeric(6,2)` rate and inflation, `numeric(18,2)` money). Postgres rounds extra decimals; an out-of-range number comes back as "A number is too large to save."
   - Profile writes are queued in `SupabaseRepository` so they reach the server in order.
   - A missing `profiles` row is an error with a retry (the sign-up trigger should always create it); it is not created by the app, since there is no insert policy.
-  - `revalue` now stamps `lastPriced` with the real clock outside demo mode, so the database never stores the fixed demo date. Display code still measures staleness and zakat days from `kToday` (survey risk 6), so in Supabase mode seeded and revalued items may not show as stale. Not fixed here.
-  - The Overview net worth chart, market rail and insights still use demo series (`demoNetWorthHistory` etc.) once a real account has holdings. Not changed in this step.
-  - Landing copy still says "No sign-up, nothing connected to a real bank" and "Proof of concept · front end only" in Supabase mode; only the button labels changed. On a phone the nav button says "Start" (short label), the hero and final buttons say "Get started".
-  - The empty state only covers the Overview. Other pages with no holdings, goals or committee were not checked (step 6).
-  - `docs/data-model.md` keeps the earlier rule "`kToday` is used only in demo mode"; that is still the intent, not yet the behaviour (see above).
+  - `revalue` stamps `lastPriced` with the real clock outside demo mode. (Staleness and zakat days use `AppState.today` since step 6.)
+  - Landing copy for Supabase mode was rewritten in step 6. On a phone the nav button says "Start" (short label), the hero and final buttons say "Get started".
 - Step 5 choices and open points for the team to confirm:
   - Forms are centred dialogs (like the existing manual-entry and auto-log dialogs) at every width, not side panels or bottom sheets.
   - Forms are optimistic: Save closes the dialog at once; a failed save removes or restores the item and shows the "Not saved" banner (in the shell, and now also on the holding page, which covers the shell).
@@ -119,7 +132,6 @@ Status values: not started, in progress, done (checked), blocked.
   - Failures: load failure = error screen with retry (now also tested with a timeout); save failure = rolled back with the "Not saved" banner for every holding, liability, goal, committee, revalue, setting and activity write (tested offline per kind). Seeding failure is shown in the empty Overview callout next to the button, which stays usable for a retry (not in the banner, so the message is next to the retry). Timeouts: 15 s per repository call, 20 s per auth call; the timeout message says a change may still have been saved and to reload to check. A timed-out write is rolled back on screen even if the server did save it.
   - Session: a refused session during a load or save (or the gateway's "signed out") sets `AppState.sessionExpired`; the gate signs out and shows sign-in with "Your session has expired... a change you were making just then was not saved." If that happens while the landing page shows (restored session), the message waits for the sign-in page. A session ended elsewhere shows "You were signed out because your session expired or was ended on another device."
   - Found and fixed on the way: `test/layout_test.dart` "every destination" only ever laid out the Overview (AppShell kept its state between pumps); with that fixed it found pre-existing phone overflows on Agents (the composer flexed inside the scroll view; a heading row) and a `Tag` that could not wrap (Inbox at tablet width, an empty gold class view at 340 px). `Tag` labels now wrap.
-  - `docs/data-model.md` says `kToday` is used only in demo mode; that is now the behaviour. Not edited here (step 7).
   - Not done: the Inbox "Add manually" stub dialog in demo mode is unchanged; the onboarding quiz and the MFA page were not reviewed for demo-only text (MFA is demo-only by D5).
 
 - Step 6b choices and open points for the team to confirm:

@@ -3,8 +3,22 @@
 A portfolio manager for a **Pakistani** financial life, and the product surface for an FYP on
 **faithfulness of explanations in multi-agent financial debate systems**.
 
-This repository is a **front-end proof of concept**: Flutter web, demo data throughout, no backend
-and nothing connected to a real bank.
+This repository is the **Flutter web app**. It runs in two modes: **demo mode** (hard-coded demo data, no
+keys, no network) and **Supabase mode** (sign-in and saved data, with everything entered by hand). Nothing is
+connected to a real bank, and no AI model runs yet.
+
+## What works now
+
+- **Demo mode** (no keys): the full proof of concept on demo data, including the fake MFA screen.
+- **Supabase mode:** email and password sign-up and sign-in; a risk quiz on first visit; holdings (all 8 asset
+  classes), liabilities, goals and a committee that you add, edit, delete and revalue by hand, each validated
+  and logged in `activity_log`; "Load demo portfolio" for an empty account; "My rates" in Settings (gold, silver,
+  USD/PKR, policy rate) with labelled sample-rate fallback; a daily net-worth snapshot that draws the Overview
+  chart; loading, empty and error states, save errors rolled back with a visible message, and a return to
+  sign-in when the session expires.
+- **Not dynamic** (still demo or sample content): Inbox auto-capture, the Agents page and debate sessions, the
+  faithfulness lab scores, KIBOR, CPI and KSE-100 values, the fake MFA (demo mode only) and Settings "connected
+  sources". See `docs/progress.md` for the full list.
 
 ---
 
@@ -57,38 +71,70 @@ should. The score sits next to the advice.
 
 ## Running it
 
-```bash
+Requires Flutter (Dart `^3.13.2`). Commands are for Windows PowerShell.
+
+**Demo mode** (no keys, demo data, nothing saved):
+
+```
 flutter pub get
-flutter run -d chrome          # demo mode: no keys, hard-coded demo data
-flutter build web --release    # ~830 KB gzipped app bundle
+flutter run -d chrome
 ```
 
-Supabase mode: pass the project URL and anon key at run time. Never put real keys in any file.
+**Supabase mode:** pass the project URL and anon key at run time with `--dart-define`. They are never written
+into any file and must not be committed. The service-role key is never used by this app.
 
-```bash
+```
 flutter run -d chrome --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
 ```
 
-With either key missing the app runs in demo mode. If Supabase is configured but fails to initialise, an error screen shows the message.
+With either key missing the app runs in demo mode. If Supabase is configured but fails to initialise, an error
+screen shows the message. In Supabase mode the flow is landing, sign-in (or create account), the risk quiz on a
+first visit, then the app; the fake MFA screen is demo mode only (D5). Email confirmation is on by default in
+Supabase Auth, so a new account must click the email link before signing in. Settings has "Sign out".
 
-In Supabase mode the entry flow is landing, email and password sign-in (or create account), then the risk quiz on a first visit, then the app. The fake MFA screen is demo mode only (D5). The session is kept in the browser, so a refresh stays signed in; Settings has a "Sign out" button. Until the Supabase repository lands (plan step 4) the signed-in app still shows demo data and saves nothing, and Settings says so.
+**Checks and build:**
+
+```
+flutter analyze
+flutter test                      # golden tests are skipped by default
+flutter build web --release
+```
+
+At the last run (2026-10-15): `flutter analyze` reported no issues and `flutter test` reported 345 passed, 1 skipped
+(the golden suite).
 
 ## Tests
 
-```bash
-flutter test                                  # 32 tests: formatting, state, layout, journeys
+```
 flutter test --tags golden --update-goldens   # regenerate the reference renders
 ```
 
-`test/layout_test.dart` pumps every page at five widths in both themes and fails on any overflow or
-unbounded-constraint error — the class of bug otherwise only found by resizing a browser by hand.
-`test/goldens/` holds reference renders for looking at; they are excluded from the default run
-because they depend on the local Flutter version and fonts.
+The tests cover formatting, state, repositories, validation, auth, the sign-in gate, failure states and
+journeys. Supabase-mode tests use in-memory fakes, not the live project (see Known limitations).
+`test/layout_test.dart` lays out every page at five widths in both themes and fails on any overflow or
+unbounded-constraint error. `test/goldens/` holds reference renders for looking at; they are excluded from the
+default run because they depend on the local Flutter version and fonts.
+
+## More documentation
+
+- `docs/` : `plan.md` (steps), `progress.md` (status, how each step was checked, open points),
+  `data-model.md` (tables, RLS, seed function), `decisions.md` (D1 to D11 with reasons), `ai_usage_log.md`.
+- `supabase/README.md` and `supabase/migrations/`: the Supabase project notes and the SQL schema.
+
+## Known limitations
+
+- The Supabase calls, the error codes the real project returns, and restoring a session after a browser refresh
+  were only tested against fakes, not the live project.
+- The app has not been run in a browser yet (no Chrome run in either mode); the manual test checklist is still to
+  be run. Layout was checked by widget tests with a test font only.
+- The Supabase advisor warning "Leaked Password Protection Disabled" is a dashboard setting we have not enabled.
+- Manual entry only. SMS and email auto-capture are out of scope.
+- The AI/LLM features (Qwen3 via Ollama) are not built yet. The Agents page shows pre-run examples only.
 
 ## Not built (deliberately)
 
-Live agent sessions, the manual-entry form body, field editing before commit, and any backend. The
-three debate sessions are pre-run with their full transcripts and harness results.
+Live agent sessions, SMS and email capture, and any model or backend API (those belong to the separate backend
+repo and plan step 9). The three debate sessions are pre-run with their full transcripts and harness results.
 
 The choice between hosted LLMs and local models is still open. The agents talk to one provider
 interface so it stays a swap rather than a rewrite — and the faithfulness harness is how that

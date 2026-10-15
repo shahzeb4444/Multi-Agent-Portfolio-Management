@@ -3,11 +3,15 @@
 - Project URL: https://fstougvgnzkmbrhkuuhm.supabase.co (region ap-south-1, Mumbai, free plan)
 - The anon key is passed with `--dart-define=SUPABASE_ANON_KEY=...` and is not committed. Copy it from
   the dashboard: Project Settings > API Keys.
-- Migrations in `migrations/` were applied to the project on 2026-10-15 in this order:
+- Migrations in `migrations/` were applied to the project on 2026-10-15 in this order (3 and 4 from the project chat):
   1. `20261015000001_core_tables.sql`: profiles, holdings, liabilities, goals, committees, activity_log,
      row-level security (each user sees only rows where `user_id = auth.uid()`), `updated_at` triggers,
      and a sign-up trigger that creates the user's `profiles` row.
   2. `20261015000002_seed_demo_portfolio.sql`: `seed_demo_portfolio()`, callable by signed-in users only.
+  3. `20261015000003_profile_rates.sql`: optional rate columns on `profiles` (`gold_per_tola`, `silver_per_tola`,
+     `usd_pkr`, `policy_rate`, `rates_updated_at`), D10.
+  4. `20261015000004_net_worth_snapshots.sql`: `net_worth_snapshots` with `unique (user_id, snapshot_date)` and RLS
+     (select, insert, update own; no delete), D11.
 
 ## Notes for the app
 - Inserts can omit `user_id`; it defaults to `auth.uid()`.
@@ -25,3 +29,7 @@
 - In a rolled-back transaction on the live project: seeding gave 28 holdings, 2 liabilities, 1 committee,
   4 goals; a second call returned `seeded: false`; a second user saw 0 of the first user's holdings; the anon
   key saw 0 rows. The same checks pass on a local Postgres 16 with a stub `auth` schema.
+
+## Open items
+- The advisor warning "Leaked Password Protection Disabled" is a dashboard setting (Authentication) that has not been enabled.
+- The app has not yet been run against this project; see "Known limitations" in the root README.
