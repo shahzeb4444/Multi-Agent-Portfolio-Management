@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
-import '../data/demo_data.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import 'common_widgets.dart';
+import 'entry_form.dart';
+import 'holding_form.dart';
+import 'load_gate.dart';
 
 /// The holdings table and the per-holding detail sheet.
 ///
@@ -85,7 +87,7 @@ class _Row extends StatelessWidget {
     final c = context.palette;
     final h = holding;
     final tint = c.assetColor(h.assetClass.key);
-    final stale = h.stalenessDays(kToday);
+    final stale = h.stalenessDays(context.app.today);
     final isStale = (h.valuationSource == ValuationSource.manual ||
             h.valuationSource == ValuationSource.estimated) &&
         stale >= 60;
@@ -171,7 +173,7 @@ class _Row extends StatelessWidget {
         ),
         const SizedBox(height: 5),
         Text(
-          isStale ? '$stale days old' : Dates.relative(h.lastPriced, now: kToday),
+          isStale ? '$stale days old' : Dates.relative(h.lastPriced, now: context.app.today),
           style: AppType.body(isStale ? c.caution : c.inkFaint, size: 10.5),
         ),
       ],
@@ -229,19 +231,21 @@ class _Row extends StatelessWidget {
 /// somewhere that isn't already a page with its own back arrow — the
 /// full-screen `HoldingDetailPage` below leaves it null.
 class HoldingDetail extends StatelessWidget {
-  const HoldingDetail({super.key, required this.holding, this.onClose});
+  const HoldingDetail({super.key, required this.holding, this.onClose, this.onDeleted});
 
   final Holding holding;
   final VoidCallback? onClose;
 
+  /// Called after the holding was deleted from its edit form.
+  final VoidCallback? onDeleted;
+
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    final app = context.app;
     final h = holding;
     final compactNums = context.prefs.compactNumbers;
     final tint = c.assetColor(h.assetClass.key);
-    final stale = h.stalenessDays(kToday);
+    final stale = h.stalenessDays(context.app.today);
     final isStale = (h.valuationSource == ValuationSource.manual ||
             h.valuationSource == ValuationSource.estimated) &&
         stale >= 60;
@@ -428,12 +432,24 @@ class HoldingDetail extends StatelessWidget {
               if (h.valuationSource == ValuationSource.manual ||
                   h.valuationSource == ValuationSource.estimated)
                 AppButton(
+                  key: const ValueKey('holding-revalue'),
                   label: 'Revalue',
                   tone: ButtonTone.primary,
                   dense: true,
                   icon: Icons.published_with_changes_rounded,
-                  onPressed: () => app.revalue(h.id, h.value * 1.038),
+                  onPressed: () => showRevalueForm(context, h),
                 ),
+              AppButton(
+                key: const ValueKey('holding-edit'),
+                label: 'Edit',
+                tone: ButtonTone.secondary,
+                dense: true,
+                icon: Icons.edit_outlined,
+                onPressed: () async {
+                  final result = await showHoldingForm(context, holding: h);
+                  if (result == EntryResult.deleted) onDeleted?.call();
+                },
+              ),
               AppButton(
                 label: 'History',
                 tone: ButtonTone.secondary,
@@ -468,6 +484,8 @@ class HoldingDetailPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
+    // Follow edits and revaluations; fall back to the snapshot if it is gone.
+    final live = context.app.holdingById(holding.id) ?? holding;
     return Scaffold(
       backgroundColor: c.canvas,
       body: SafeArea(
@@ -488,6 +506,8 @@ class HoldingDetailPage extends StatelessWidget {
                 ],
               ),
             ),
+            // This page covers the shell, so it shows its own save failures.
+            const SaveErrorBanner(),
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
@@ -496,7 +516,10 @@ class HoldingDetailPage extends StatelessWidget {
                   Insets.page(context).right,
                   Insets.xxl,
                 ),
-                child: HoldingDetail(holding: holding),
+                child: HoldingDetail(
+                  holding: live,
+                  onDeleted: () => Navigator.of(context).pop(),
+                ),
               ),
             ),
           ],

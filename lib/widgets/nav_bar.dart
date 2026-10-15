@@ -5,6 +5,7 @@ import '../core/app_state.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import '../data/demo_data.dart';
+import '../models/models.dart';
 import 'common_widgets.dart';
 
 /// Navigation callback shared by every page. The optional arguments let one
@@ -104,7 +105,9 @@ class NavRail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
               child: Text(
-                'Demo data. Nothing here is connected to a real bank.',
+                context.app.isDemoMode
+                    ? 'Demo data. Nothing here is connected to a real bank.'
+                    : 'Saved to your account. Nothing here is connected to a real bank.',
                 style: AppType.body(c.inkFaint, size: 10.5, height: 1.45),
               ),
             ),
@@ -509,6 +512,24 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
+    // The persona is the demo's; a real account shows no invented name.
+    if (!context.app.isDemoMode) {
+      return Tooltip(
+        message: 'Signed in. Your account is in Sources & settings.',
+        child: Container(
+          key: const ValueKey('account-avatar'),
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: c.jadeSoft,
+            shape: BoxShape.circle,
+            border: Border.all(color: c.jade.withValues(alpha: 0.4)),
+          ),
+          alignment: Alignment.center,
+          child: Icon(Icons.person_outline_rounded, size: 17, color: c.jade),
+        ),
+      );
+    }
     return Tooltip(
       message: '${Persona.name} · ${Persona.city}\n${Persona.occupation}',
       child: Container(
@@ -857,6 +878,20 @@ class MarketRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
+    final rates = context.app.effectiveRates;
+    // Fixed demo quotes. Outside demo mode the Overview labels them "Sample
+    // data" above the rail. Gold, USD/PKR and the policy rate show the
+    // user's own rate when set (D10), marked "yours" instead of a change.
+    EffectiveRate? mine(MarketQuote q) {
+      final r = switch (q.symbol) {
+        'GOLD' => rates.goldPerTola,
+        'USD/PKR' => rates.usdPkr,
+        'SBP RATE' => rates.policyRate,
+        _ => null,
+      };
+      return r == null || r.isSample ? null : r;
+    }
+
     return SizedBox(
       height: 58,
       child: ListView.separated(
@@ -866,6 +901,8 @@ class MarketRail extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(width: 10),
         itemBuilder: (context, i) {
           final q = demoQuotes[i];
+          final own = mine(q);
+          final value = own?.value ?? q.value;
           final up = q.changePct >= 0;
           final tint = q.changePct == 0 ? c.inkMuted : (up ? c.positive : c.negative);
           return Container(
@@ -887,15 +924,20 @@ class MarketRail extends StatelessWidget {
                       children: [
                         Text(
                           q.unit == '%'
-                              ? '${q.value.toStringAsFixed(2)}%'
-                              : Money.bare(q.value, compactStyle: q.value > 100000),
+                              ? '${value.toStringAsFixed(2)}%'
+                              : Money.bare(value, compactStyle: value > 100000),
                           style: AppType.mono(c.ink, size: 12.5, weight: FontWeight.w600),
                         ),
                         const SizedBox(width: 7),
-                        Text(
-                          q.changePct == 0 ? '—' : Money.pct(q.changePct, decimals: 2),
-                          style: AppType.mono(tint, size: 11),
-                        ),
+                        if (own != null)
+                          Text('yours',
+                              key: ValueKey('rail-mine-${q.symbol}'),
+                              style: AppType.mono(c.jade, size: 11))
+                        else
+                          Text(
+                            q.changePct == 0 ? '—' : Money.pct(q.changePct, decimals: 2),
+                            style: AppType.mono(tint, size: 11),
+                          ),
                       ],
                     ),
                   ],

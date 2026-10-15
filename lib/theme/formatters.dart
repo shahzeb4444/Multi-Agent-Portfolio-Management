@@ -112,6 +112,20 @@ class Dates {
   static String short(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')} ${_months[d.month - 1]}';
 
+  static const List<String> _monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  static const List<String> _weekdays = [
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday',
+  ];
+
+  /// "Wednesday, 09 September 2026"
+  static String full(DateTime d) =>
+      '${_weekdays[d.weekday - 1]}, ${d.day.toString().padLeft(2, '0')} '
+      '${_monthNames[d.month - 1]} ${d.year}';
+
   /// "05 Sep, 14:32"
   static String stamp(DateTime d) =>
       '${short(d)}, ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';

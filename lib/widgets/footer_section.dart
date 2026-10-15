@@ -6,7 +6,11 @@ import 'nav_bar.dart' show Wordmark;
 
 /// One line of footer. Anything more on a page this short would be filler.
 class LandingFooter extends StatelessWidget {
-  const LandingFooter({super.key});
+  const LandingFooter({super.key, this.accounts = false});
+
+  /// True when the app runs with sign-in and saved data (Supabase mode):
+  /// the copy then says what is true there, not what the demo shows.
+  final bool accounts;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +33,10 @@ class LandingFooter extends StatelessWidget {
               style: AppType.body(c.inkFaint, size: 11.5, height: 1.5),
             ),
             Text(
-              'Demo data throughout. Not financial advice.',
+              accounts
+                  ? 'Your entries are yours; rates and agent debates are samples. '
+                      'Not financial advice.'
+                  : 'Demo data throughout. Not financial advice.',
               style: AppType.body(c.inkFaint, size: 11.5),
             ),
           ],

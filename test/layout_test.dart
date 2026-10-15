@@ -3,9 +3,25 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:portfolio_app/app/app_shell.dart';
 import 'package:portfolio_app/core/app_state.dart';
+import 'package:portfolio_app/data/demo_data.dart';
+import 'package:portfolio_app/data/supabase_mappers.dart';
+import 'package:portfolio_app/data/supabase_repository.dart';
+import 'package:portfolio_app/main.dart' show sessionRefusedNotice;
+import 'package:portfolio_app/models/models.dart';
 import 'package:portfolio_app/pages/landing_page.dart';
+import 'package:portfolio_app/pages/portfolio_page.dart';
+import 'package:portfolio_app/pages/sign_in_page.dart';
 import 'package:portfolio_app/theme/app_theme.dart';
+import 'package:portfolio_app/widgets/committee_form.dart';
+import 'package:portfolio_app/widgets/goal_form.dart';
+import 'package:portfolio_app/widgets/holding_form.dart';
+import 'package:portfolio_app/widgets/liability_form.dart';
+import 'package:portfolio_app/widgets/load_gate.dart';
 import 'package:portfolio_app/widgets/nav_bar.dart';
+import 'package:portfolio_app/widgets/rates_panel.dart';
+
+import 'support/fake_auth_service.dart';
+import 'support/fake_supabase_gateway.dart';
 
 /// Layout smoke tests.
 ///
@@ -57,12 +73,37 @@ Future<void> _pumpApp(
   await tester.pump(const Duration(milliseconds: 700));
 }
 
+/// pumpAndSettle can spin on a blinking cursor; a few fixed pumps cannot.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// A blank page with one button that opens a form.
+class _Opener extends StatelessWidget {
+  const _Opener(this.show);
+
+  final void Function(BuildContext) show;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: TextButton(onPressed: () => show(context), child: const Text('open')),
+        ),
+      );
+}
+
 void main() {
   group('every destination lays out cleanly', () {
     for (final entry in _sizes.entries) {
       for (final brightness in AppBrightness.values) {
         testWidgets('${entry.key} · ${brightness.name}', (tester) async {
           for (final destination in Destination.values) {
+            // A fresh tree each time: otherwise AppShell keeps its state and
+            // ignores `initial`, so only the Overview was ever laid out
+            // (found and fixed in step 6).
+            await tester.pumpWidget(const SizedBox());
             await _pumpApp(
               tester,
               AppShell(initial: destination, onExit: () {}),
@@ -75,6 +116,322 @@ void main() {
               reason: '${destination.label} overflowed at ${entry.key} (${brightness.name})',
             );
           }
+        });
+      }
+    }
+  });
+
+  group('entry forms lay out cleanly', () {
+    // Each form is opened over a plain page, walked through the states that
+    // change its layout (every asset class, the estimated range, every
+    // validation message, the delete confirmation), and checked for errors.
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          Future<void> open(String what, void Function(BuildContext) show) async {
+            // A fresh tree, so the previous form's dialog is gone.
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, _Opener(show), size: entry.value, brightness: brightness);
+            await tester.tap(find.text('open'));
+            await _settle(tester);
+            expect(tester.takeException(), isNull,
+                reason: '$what overflowed at ${entry.key} (${brightness.name})');
+          }
+
+          Future<void> tapKey(String key, String what) async {
+            final f = find.byKey(ValueKey(key));
+            await tester.ensureVisible(f);
+            await tester.pump();
+            await tester.tap(f);
+            await _settle(tester);
+            expect(tester.takeException(), isNull,
+                reason: '$what ($key) overflowed at ${entry.key} (${brightness.name})');
+          }
+
+          final demo = AppState();
+
+          await open('holding form', (c) => showHoldingForm(c));
+          for (final ac in AssetClass.values) {
+            await tapKey('holding-class-${ac.name}', 'holding form');
+          }
+          await tapKey('holding-source-estimated', 'holding form');
+          await tapKey('entry-save', 'holding form errors');
+
+          await open('holding edit', (c) => showHoldingForm(c, holding: demo.holdings.first));
+          await tapKey('entry-delete', 'delete confirmation');
+
+          await open('revalue', (c) => showRevalueForm(c, demo.holdingById('prop-gulberg')!));
+          await open('liability form', (c) => showLiabilityForm(c));
+          await tapKey('entry-save', 'liability form errors');
+          await open('liability edit', (c) => showLiabilityForm(c, liability: demo.liabilities.first));
+          await open('goal form', (c) => showGoalForm(c));
+          await tapKey('entry-save', 'goal form errors');
+          await open('goal edit', (c) => showGoalForm(c, goal: demo.goals.first));
+          await open('committee form', (c) => showCommitteeForm(c));
+          await tapKey('entry-save', 'committee form errors');
+          await open('committee edit', (c) => showCommitteeForm(c, committee: demo.committees.first));
+        });
+      }
+    }
+  });
+
+  group('pages with nothing entered lay out cleanly', () {
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          // Some holdings, but no liabilities, goals or committee.
+          final state = AppState();
+          for (final l in state.liabilities) {
+            await state.deleteLiability(l.id);
+          }
+          for (final g in state.goals) {
+            await state.deleteGoal(g.id);
+          }
+          await state.deleteCommittee(state.committees.single.id);
+
+          for (final destination in [Destination.portfolio, Destination.goals]) {
+            await _pumpApp(
+              tester,
+              AppShell(initial: destination, onExit: () {}),
+              size: entry.value,
+              brightness: brightness,
+              state: state,
+            );
+            expect(tester.takeException(), isNull,
+                reason: '${destination.label} overflowed at ${entry.key} (${brightness.name})');
+          }
+        });
+      }
+    }
+  });
+
+  // Step 6: the states that only appear on a real (Supabase) account, and
+  // the failure and empty states, on the in-memory gateway.
+  group('account states lay out cleanly', () {
+    Future<AppState> account({bool seeded = false}) async {
+      final db = FakeSupabaseGateway()
+        ..profile!['risk_profile'] = 'balanced'
+        ..profile!['view_density'] = 'detailed';
+      if (seeded) {
+        for (final h in demoHoldings) {
+          db.store('holdings', holdingToRow(h));
+        }
+        for (final l in demoLiabilities) {
+          db.store('liabilities', liabilityToRow(l));
+        }
+        for (final g in demoGoals) {
+          db.store('goals', goalToRow(g));
+        }
+        db.store('committees', committeeToRow(demoCommittee));
+      }
+      final s = AppState(repository: SupabaseRepository(db), clock: () => DateTime(2026, 10, 15, 10));
+      await s.load();
+      return s;
+    }
+
+    void noop(Destination d, {String? sessionId, String? classKey}) {}
+
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          Future<void> check(String what, Widget page, AppState state) async {
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, page, size: entry.value, brightness: brightness, state: state);
+            expect(tester.takeException(), isNull,
+                reason: '$what overflowed at ${entry.key} (${brightness.name})');
+          }
+
+          // Sample labels, coming-later notices, pre-run examples.
+          final seeded = await account(seeded: true);
+          for (final d in Destination.values) {
+            await check('seeded ${d.label}', AppShell(initial: d, onExit: () {}), seeded);
+          }
+
+          // Nothing entered: every empty state, including class views.
+          final empty = await account();
+          for (final d in Destination.values) {
+            await check('empty ${d.label}', AppShell(initial: d, onExit: () {}), empty);
+          }
+          for (final key in ['gold', 'committee', 'property']) {
+            await check('empty class $key',
+                Scaffold(body: PortfolioPage(initialClassKey: key, onNavigate: noop)), empty);
+          }
+
+          // A failed save: the banner over the Overview.
+          final failing = FakeSupabaseGateway()..store('holdings', holdingToRow(demoHoldings.first));
+          final saving = AppState(repository: SupabaseRepository(failing));
+          await saving.load();
+          failing.nextError = Exception('XMLHttpRequest error');
+          await saving.setFiler(true);
+          expect(saving.saveError, isNotNull);
+          await check('save banner', AppShell(onExit: () {}), saving);
+
+          // A load that timed out: the error screen with its retry.
+          final slow = AppState(
+            repository: SupabaseRepository(FakeSupabaseGateway()..nextError = Exception('x')),
+          );
+          await slow.load();
+          expect(slow.loadState, LoadState.error);
+          await check('load error', const LoadGate(child: SizedBox()), slow);
+
+          // Sign-in after the session ended.
+          final auth = FakeAuthService();
+          addTearDown(auth.dispose);
+          await check(
+            'sign-in notice',
+            SignInPage(auth: auth, onSignedIn: () {}, notice: sessionRefusedNotice),
+            empty,
+          );
+        });
+      }
+    }
+  });
+
+  // Step 6b: "My rates" in Settings, and the pages that show which rates
+  // they use, with sample rates, with the user's own, and with the panel's
+  // validation and save-failure messages showing.
+  group('My rates lay out cleanly', () {
+    Future<(AppState, FakeSupabaseGateway)> account({DbRow rates = const {}}) async {
+      final db = FakeSupabaseGateway()
+        ..profile!['risk_profile'] = 'balanced'
+        ..profile!['view_density'] = 'detailed'
+        ..profile!.addAll(rates);
+      for (final h in demoHoldings) {
+        db.store('holdings', holdingToRow(h));
+      }
+      final s = AppState(repository: SupabaseRepository(db), clock: () => DateTime(2026, 10, 15, 10));
+      await s.load();
+      return (s, db);
+    }
+
+    const mine = {
+      'gold_per_tola': 250000,
+      'silver_per_tola': 3000,
+      'usd_pkr': 280.5,
+      'policy_rate': 10.5,
+      'rates_updated_at': '2026-10-14T05:00:00+00:00',
+    };
+
+    void noop(Destination d, {String? sessionId, String? classKey}) {}
+
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          Future<void> check(String what, Widget page, AppState state) async {
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, page, size: entry.value, brightness: brightness, state: state);
+            expect(tester.takeException(), isNull,
+                reason: '$what overflowed at ${entry.key} (${brightness.name})');
+          }
+
+          final (sample, _) = await account();
+          final (own, _) = await account(rates: mine);
+          for (final (label, state) in [('sample', sample), ('own', own)]) {
+            await check('$label Settings', AppShell(initial: Destination.settings, onExit: () {}), state);
+            await check('$label Zakat', AppShell(initial: Destination.zakat, onExit: () {}), state);
+            await check('$label Overview', AppShell(onExit: () {}), state);
+            for (final key in ['gold', 'savings', 'foreign']) {
+              await check('$label class $key',
+                  Scaffold(body: PortfolioPage(initialClassKey: key, onNavigate: noop)), state);
+            }
+          }
+
+          // The panel with every validation message, then after a failed save.
+          final (failing, db) = await account();
+          await check('rates panel', Scaffold(body: ListView(children: const [MyRatesPanel()])), failing);
+          Finder field(String k) =>
+              find.descendant(of: find.byKey(ValueKey('rate-$k')), matching: find.byType(TextFormField));
+          await tester.enterText(field('gold'), '0');
+          await tester.enterText(field('silver'), 'abc');
+          await tester.enterText(field('usd'), '-1');
+          await tester.enterText(field('policy'), '150');
+          await tester.ensureVisible(find.byKey(const ValueKey('rates-save')));
+          await tester.tap(find.byKey(const ValueKey('rates-save')));
+          await _settle(tester);
+          expect(find.text('Must be more than zero.'), findsNWidgets(2));
+          expect(tester.takeException(), isNull,
+              reason: 'rates panel errors overflowed at ${entry.key} (${brightness.name})');
+
+          await tester.enterText(field('gold'), '250000');
+          await tester.enterText(field('silver'), '');
+          await tester.enterText(field('usd'), '');
+          await tester.enterText(field('policy'), '');
+          db.nextError = Exception('XMLHttpRequest error');
+          await tester.ensureVisible(find.byKey(const ValueKey('rates-save')));
+          await tester.tap(find.byKey(const ValueKey('rates-save')));
+          await _settle(tester);
+          expect(find.byKey(const ValueKey('rates-error')), findsOneWidget);
+          expect(tester.takeException(), isNull,
+              reason: 'rates save failure overflowed at ${entry.key} (${brightness.name})');
+        });
+      }
+    }
+  });
+
+  // Step 6b: the Overview net worth chart from saved snapshots, in each of
+  // its states (none, one day, several days, history failed to load).
+  group('net worth history lays out cleanly', () {
+    Future<AppState> account({int days = 0, bool failSave = false, bool failLoad = false}) async {
+      final db = FakeSupabaseGateway()
+        ..profile!['risk_profile'] = 'balanced'
+        ..profile!['view_density'] = 'detailed';
+      for (final h in demoHoldings) {
+        db.store('holdings', holdingToRow(h));
+      }
+      for (var i = days; i > 0; i--) {
+        db.store('net_worth_snapshots', snapshotToRow(NetWorthSnapshot(
+          date: DateTime(2026, 10, 15 - i),
+          totalAssets: 50000000.0 + i * 100000,
+          totalLiabilities: 2000000,
+          netWorth: 48000000.0 + i * 100000,
+        )));
+      }
+      if (failSave) db.upsertError = Exception('XMLHttpRequest error');
+      if (failLoad) db.failingSelects.add('net_worth_snapshots');
+      final s = AppState(repository: SupabaseRepository(db), clock: () => DateTime(2026, 10, 15, 10));
+      await s.load();
+      await s.pendingSnapshotSaves;
+      return s;
+    }
+
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          final states = {
+            'no points': await account(failSave: true),
+            'one point': await account(),
+            'thirty points': await account(days: 29),
+            'load failed': await account(failLoad: true, failSave: true),
+          };
+          for (final MapEntry(key: what, value: state) in states.entries) {
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, AppShell(onExit: () {}),
+                size: entry.value, brightness: brightness, state: state);
+            expect(tester.takeException(), isNull,
+                reason: 'Overview with $what overflowed at ${entry.key} (${brightness.name})');
+            final shown = switch (what) {
+              'one point' => 'history-one-point',
+              'thirty points' => 'history-chart',
+              'load failed' => 'history-error',
+              _ => 'history-building',
+            };
+            expect(find.byKey(ValueKey(shown)), findsOneWidget, reason: what);
+          }
+        });
+      }
+    }
+  });
+
+  group('landing page with accounts lays out cleanly', () {
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          await _pumpApp(tester, LandingPage(onEnter: () {}, accounts: true),
+              size: entry.value, brightness: brightness);
+          expect(tester.takeException(), isNull);
+          await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -2400));
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(tester.takeException(), isNull);
         });
       }
     }

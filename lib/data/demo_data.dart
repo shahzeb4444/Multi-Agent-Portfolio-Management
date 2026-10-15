@@ -39,8 +39,12 @@ class Rates {
   /// Nisab thresholds. 87.48 g gold / 612.36 g silver, converted to tola then
   /// to rupees. The silver nisab is far lower, so it captures more people —
   /// the cautious and more commonly recommended basis.
-  static double get nisabGold => goldPerTola * (87.48 / 11.6638);
-  static double get nisabSilver => silverPerTola * (612.36 / 11.6638);
+  static double get nisabGold => goldPerTola * nisabGoldTola;
+  static double get nisabSilver => silverPerTola * nisabSilverTola;
+
+  /// The nisab weights in tola, so a price per tola gives the threshold.
+  static const double nisabGoldTola = 87.48 / 11.6638;
+  static const double nisabSilverTola = 612.36 / 11.6638;
 }
 
 // ---------------------------------------------------------------------------

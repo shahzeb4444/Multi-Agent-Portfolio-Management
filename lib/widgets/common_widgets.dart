@@ -311,9 +311,12 @@ class Tag extends StatelessWidget {
             Icon(icon, size: dense ? 10 : 12, color: tint),
             const SizedBox(width: 5),
           ],
-          Text(
-            label,
-            style: AppType.body(tint, size: dense ? 10.5 : 11.5, weight: FontWeight.w600, height: 1.2),
+          // Wraps rather than overflows when a label is wider than its line.
+          Flexible(
+            child: Text(
+              label,
+              style: AppType.body(tint, size: dense ? 10.5 : 11.5, weight: FontWeight.w600, height: 1.2),
+            ),
           ),
         ],
       ),
@@ -1166,6 +1169,100 @@ class EmptyState extends StatelessWidget {
           if (action != null) ...[const SizedBox(height: 18), action!],
         ],
       ),
+    );
+  }
+}
+
+/// Marks figures or examples that ship with the app rather than come from the
+/// user's account: reference rates, illustrative tax totals, pre-run agent
+/// sessions. Shown outside demo mode, where everything else is the user's own.
+class SampleLabel extends StatelessWidget {
+  const SampleLabel({super.key, this.label = 'Sample data', this.tooltip});
+
+  final String label;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    return Tag(
+      label,
+      color: c.caution,
+      icon: Icons.science_outlined,
+      dense: true,
+      tooltip: tooltip ??
+          'Fixed reference figures that ship with the app. They are not live and do not '
+              'come from your account.',
+    );
+  }
+}
+
+/// Says where a rate came from (D10): the amber "Sample rate" label for a
+/// built-in figure, or a jade "Your rate" tag, dated, for one the user
+/// entered in Settings › My rates.
+class RateSourceLabel extends StatelessWidget {
+  const RateSourceLabel({
+    super.key,
+    required this.sample,
+    this.updatedAt,
+    this.sampleLabel = 'Sample rate',
+    this.mineLabel = 'Your rate',
+  });
+
+  final bool sample;
+  final DateTime? updatedAt;
+  final String sampleLabel;
+  final String mineLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    if (sample) {
+      return SampleLabel(
+        label: sampleLabel,
+        tooltip: 'A fixed reference figure that ships with the app, not a live quote. '
+            'Enter your own in Settings › My rates.',
+      );
+    }
+    final when = updatedAt;
+    return Tag(
+      mineLabel,
+      color: context.palette.jade,
+      icon: Icons.edit_note_rounded,
+      dense: true,
+      tooltip: when == null
+          ? 'You entered this in Settings › My rates.'
+          : 'You entered this in Settings › My rates on ${Dates.long(when)}.',
+    );
+  }
+}
+
+/// Reading bank SMS, email and notifications is out of scope for now (D2).
+/// Outside demo mode this replaces anything that would show detected
+/// messages, so nothing demo-made acts on the user's holdings.
+class AutoCaptureComingLater extends StatelessWidget {
+  const AutoCaptureComingLater({super.key, this.action, this.dense = false});
+
+  final Widget? action;
+  final bool dense;
+
+  static const String title = 'Auto-capture: coming later';
+  static const String text = 'Reading bank SMS, email and notifications is not part of this '
+      'version, so nothing is read from your phone or inbox. Add and update your holdings by '
+      'hand; every entry is saved to your account.';
+
+  @override
+  Widget build(BuildContext context) {
+    final callout = Callout(
+      key: const ValueKey('auto-capture-coming-later'),
+      tone: CalloutTone.info,
+      title: title,
+      text: text,
+      dense: dense,
+    );
+    if (action == null) return callout;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [callout, const SizedBox(height: Insets.md), action!],
     );
   }
 }

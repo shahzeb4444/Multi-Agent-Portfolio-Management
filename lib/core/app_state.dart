@@ -1,115 +1,354 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/demo_data.dart';
+import '../data/repository.dart';
+import '../data/validation.dart';
 import '../models/models.dart';
+import '../models/profile.dart';
+import '../theme/formatters.dart';
+import 'effective_rates.dart';
 
-/// How much of the machinery the user wants to see.
-///
-/// This is the product answer to the faithfulness question. Most people want an
-/// answer. Some people — and every auditor — want to see what produced it. We
-/// refuse to make that a hidden developer setting: it is a first-class toggle
-/// that persists across the whole app.
-enum ExplanationMode {
-  answer('Answer', 'Just the decision and the reasons behind it'),
-  reasoning('Show working', 'Full agent transcript, evidence and the audit trail');
+export 'effective_rates.dart';
 
-  const ExplanationMode(this.label, this.blurb);
+// The settings enums moved to models/profile.dart; re-exported so every file
+// that imports this one keeps compiling.
+export '../models/profile.dart';
 
-  final String label;
-  final String blurb;
-}
-
-enum CaptureMode {
-  manual('Manual only', 'Nothing is read automatically. You enter every entry yourself.'),
-  review('Auto-capture, always review', 'We parse and propose; nothing changes until you confirm.'),
-  trusted('Auto-confirm trusted sources', 'High-confidence entries from senders you have '
-      'confirmed before are applied automatically.');
-
-  const CaptureMode(this.label, this.blurb);
-
-  final String label;
-  final String blurb;
-}
-
-/// Nisab basis — silver captures more people, gold is the more lenient reading.
-enum NisabBasis { silver, gold }
-
-/// How much risk a person can actually stomach, set once at onboarding and
-/// retakeable from Settings. This is a framing lens for the agents' reasoning,
-/// not a rewrite of it — the demo debate content stays what it is, but the
-/// app is honest with the user about which lens it was written from.
-enum RiskProfile {
-  conservative(
-    'Conservative',
-    'Capital protection first. Expect the agents to lean toward hold and trim, '
-        'and to flag concentration and illiquidity harder than they would for '
-        'someone chasing growth.',
-  ),
-  balanced(
-    'Balanced',
-    'Growth with guardrails — the default lens most of this demo is written from.',
-  ),
-  growth(
-    'Growth-seeking',
-    'Comfortable riding out volatility for a higher expected return. The agents '
-        'will still flag real risk — Shariah, liquidity, zakat — but won\'t soften '
-        'a buy call just because it\'s a big swing.',
-  );
-
-  const RiskProfile(this.label, this.blurb);
-
-  final String label;
-  final String blurb;
-}
-
-/// How much of the dashboard shows up unasked. Simple is the right default for
-/// someone who just met the product; Detailed is one tap away and nothing is
-/// ever deleted, only deferred.
-enum ViewDensity {
-  simple('Simple', 'Just what needs a decision — net worth, allocation, the top few things to look at.'),
-  detailed('Detailed', 'Every panel: liquidity, the market rail, the full insight grid, session activity.');
-
-  const ViewDensity(this.label, this.blurb);
-
-  final String label;
-  final String blurb;
-}
+/// Whether the data behind [AppState] has arrived.
+enum LoadState { loading, ready, error }
 
 class AppState extends ChangeNotifier {
-  AppState()
-      : _holdings = List.of(demoHoldings),
-        _signals = List.of(demoSignals);
+  /// [repository] defaults to [DemoRepository], so `AppState()` behaves as it
+  /// always has (D9). The demo repository is in memory, so its data is copied
+  /// in synchronously and the state starts [LoadState.ready]; any other
+  /// repository starts [LoadState.loading] until [load] completes.
+  ///
+  /// [clock] is the real time outside demo mode (see [today]); tests pass a
+  /// fixed one.
+  AppState({PortfolioRepository? repository, DateTime Function()? clock})
+      : _repository = repository ?? DemoRepository(),
+        _clock = clock ?? DateTime.now {
+    final repo = _repository;
+    if (repo is DemoRepository) {
+      _apply(repo.snapshot);
+      _loadState = LoadState.ready;
+      // The Inbox's detected messages are demo content (D2). On saved data
+      // they would act on holdings the user never had, so there are none.
+      _signals = List.of(demoSignals);
+    }
+  }
 
-  List<Holding> _holdings;
-  List<Signal> _signals;
+  final PortfolioRepository _repository;
+  final DateTime Function() _clock;
 
-  ExplanationMode _explanationMode = ExplanationMode.answer;
-  CaptureMode _captureMode = CaptureMode.review;
-  NisabBasis _nisabBasis = NisabBasis.silver;
-  bool _islamicOnly = true;
-  bool _isFiler = Persona.isFiler;
+  List<Holding> _holdings = [];
+  List<Liability> _liabilities = [];
+  List<Goal> _goals = [];
+  List<Committee> _committees = [];
+  List<Signal> _signals = [];
+  UserProfile _profile = const UserProfile();
 
-  RiskProfile? _riskProfile;
-  ViewDensity _viewDensity = ViewDensity.simple;
+  /// Newest first.
+  List<ActivityEntry> _activity = [];
+
+  /// Oldest first. Loaded and written outside demo mode only (D11).
+  List<NetWorthSnapshot> _snapshots = [];
+  String? _snapshotsError;
+
   bool _autoLogPromptPending = false;
   bool _authenticated = false;
 
-  final List<String> _activity = [];
+  LoadState _loadState = LoadState.loading;
+  String? _loadError;
+  String? _saveError;
+  Future<void>? _inFlightLoad;
 
   List<Holding> get holdings => List.unmodifiable(_holdings);
   List<Signal> get signals => List.unmodifiable(_signals);
-  List<Liability> get liabilities => demoLiabilities;
+  List<Liability> get liabilities => List.unmodifiable(_liabilities);
+  List<Goal> get goals => List.unmodifiable(_goals);
+  List<Committee> get committees => List.unmodifiable(_committees);
 
-  ExplanationMode get explanationMode => _explanationMode;
-  CaptureMode get captureMode => _captureMode;
-  NisabBasis get nisabBasis => _nisabBasis;
-  bool get islamicOnly => _islamicOnly;
-  bool get isFiler => _isFiler;
-  List<String> get activity => List.unmodifiable(_activity);
+  ExplanationMode get explanationMode => _profile.explanationMode;
+  CaptureMode get captureMode => _profile.captureMode;
+  NisabBasis get nisabBasis => _profile.nisabBasis;
+  bool get islamicOnly => _profile.islamicOnly;
+  bool get isFiler => _profile.isFiler;
 
-  /// Null until onboarding (or a retake) has run at least once this session.
-  RiskProfile? get riskProfile => _riskProfile;
-  ViewDensity get viewDensity => _viewDensity;
+  /// Activity messages, newest first.
+  List<String> get activity => List.unmodifiable(_activity.map((e) => e.message));
+  List<ActivityEntry> get activityEntries => List.unmodifiable(_activity);
+
+  /// The rates every page uses: the user's own from "My rates" where set,
+  /// otherwise the sample in `Rates`, each flagged (D10). Demo mode has no
+  /// user rates, so it uses the samples exactly as before.
+  EffectiveRates get effectiveRates => EffectiveRates.of(_profile);
+
+  /// Daily net-worth readings, oldest first (D11). Always empty in demo
+  /// mode, which draws the demo series instead.
+  List<NetWorthSnapshot> get netWorthHistory => List.unmodifiable(_snapshots);
+
+  /// Why the history could not be loaded, or null. The rest of the app
+  /// still loads when only this fails.
+  String? get netWorthHistoryError => _snapshotsError;
+
+  /// Null until onboarding (or a retake) has run at least once.
+  RiskProfile? get riskProfile => _profile.riskProfile;
+  ViewDensity get viewDensity => _profile.viewDensity;
+
+  /// True when running on the in-memory demo data. Demo-only controls such as
+  /// "Reset the demo" are hidden otherwise (D8).
+  bool get isDemoMode => _repository is DemoRepository;
+
+  /// "Now" for everything measured against the present: staleness, the zakat
+  /// countdown, goal projections, the date in the heading, revalue and form
+  /// defaults. Demo mode keeps the fixed date the demo data is written
+  /// around; saved data uses the real clock.
+  DateTime get today => isDemoMode ? kToday : _clock();
+
+  /// Who the activity log says made a change: the demo persona's initials in
+  /// demo mode, and "You" on a real account.
+  String get _who => isDemoMode ? Persona.initials : 'You';
+
+  /// Set when the server refused the session (expired or revoked) during a
+  /// load or a save. The gate in main.dart then signs out and asks for a
+  /// fresh sign-in, with a message.
+  bool get sessionExpired => _sessionExpired;
+  bool _sessionExpired = false;
+
+  void _noteFailure(Object e) {
+    if (e is RepositoryException && e.isSessionExpired) _sessionExpired = true;
+  }
+
+  LoadState get loadState => _loadState;
+
+  /// Set when [loadState] is [LoadState.error].
+  String? get loadError => _loadError;
+
+  /// The last write that failed and was rolled back, for the UI to show.
+  String? get saveError => _saveError;
+
+  void clearSaveError() {
+    if (_saveError == null) return;
+    _saveError = null;
+    notifyListeners();
+  }
+
+  // --- loading ------------------------------------------------------------
+
+  /// Fetches everything from the repository. On failure the previous data is
+  /// kept, [loadState] becomes [LoadState.error] and [loadError] says why;
+  /// calling [load] again retries. Concurrent calls share one fetch.
+  Future<void> load() => _inFlightLoad ??= _load().whenComplete(() => _inFlightLoad = null);
+
+  Future<void> _load() async {
+    _loadState = LoadState.loading;
+    _loadError = null;
+    notifyListeners();
+    try {
+      final fetch = _fetch();
+      final history = _fetchHistory();
+      _apply(await fetch);
+      await history;
+      _loadState = LoadState.ready;
+      _saveSnapshotSoon();
+    } catch (e) {
+      _noteFailure(e);
+      _loadError = e.toString();
+      _loadState = LoadState.error;
+    }
+    notifyListeners();
+  }
+
+  Future<PortfolioSnapshot> _fetch() async {
+    final r = _repository;
+    final results = await Future.wait<Object>([
+      r.loadProfile(),
+      r.loadHoldings(),
+      r.loadLiabilities(),
+      r.loadGoals(),
+      r.loadCommittees(),
+      r.loadActivity(),
+    ], eagerError: true);
+    return PortfolioSnapshot(
+      profile: results[0] as UserProfile,
+      holdings: results[1] as List<Holding>,
+      liabilities: results[2] as List<Liability>,
+      goals: results[3] as List<Goal>,
+      committees: results[4] as List<Committee>,
+      activity: results[5] as List<ActivityEntry>,
+    );
+  }
+
+  /// Loads the snapshots alongside everything else. A failure here only
+  /// sets [netWorthHistoryError]: the chart says so, the rest still loads.
+  Future<void> _fetchHistory() async {
+    if (isDemoMode) return;
+    try {
+      _snapshots = List.of(await _repository.loadSnapshots());
+      _snapshotsError = null;
+    } catch (e) {
+      _snapshotsError = e.toString();
+    }
+  }
+
+  // --- net-worth snapshots (D11) ---------------------------------------------
+
+  Future<void>? _snapshotRun;
+  bool _snapshotAgain = false;
+
+  /// Finishes once every snapshot save asked for so far has run (for tests).
+  @visibleForTesting
+  Future<void> get pendingSnapshotSaves => _snapshotRun ?? Future<void>.value();
+
+  /// Outside demo mode, saves today's totals after a load or a saved holding
+  /// or liability change, when there is at least one holding. Saves run one
+  /// after another and read the totals when they run, so the last one of
+  /// the day holds the latest totals. A failure never touches the user's
+  /// change or [saveError]: it only goes to the debug log.
+  void _saveSnapshotSoon() {
+    if (isDemoMode) return;
+    if (_snapshotRun != null) {
+      _snapshotAgain = true;
+      return;
+    }
+    // Started at once (not on a later tick), so the request goes out in the
+    // same order as the change that asked for it.
+    _snapshotRun = _runSnapshotSaves();
+  }
+
+  Future<void> _runSnapshotSaves() async {
+    do {
+      _snapshotAgain = false;
+      await _saveSnapshot();
+    } while (_snapshotAgain);
+    _snapshotRun = null;
+  }
+
+  Future<void> _saveSnapshot() async {
+    if (_holdings.isEmpty) return;
+    final assets = totalAssets, owed = totalLiabilities;
+    try {
+      final s = await _repository.saveTodaySnapshot(assets, owed, assets - owed, today: today);
+      _snapshots = [for (final x in _snapshots) if (x.date != s.date) x, s]
+        ..sort((a, b) => a.date.compareTo(b.date));
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Net-worth snapshot not saved: $e');
+    }
+  }
+
+  // --- demo portfolio seed --------------------------------------------------
+
+  bool _seeding = false;
+  String? _seedError;
+
+  /// True while [loadDemoPortfolio] runs.
+  bool get isSeeding => _seeding;
+
+  /// Why the last [loadDemoPortfolio] failed, for the empty state to show.
+  String? get seedError => _seedError;
+
+  /// Copies the demo portfolio into an empty account (`seed_demo_portfolio()`
+  /// in Supabase mode), then fetches everything again. The screen stays as it
+  /// is while this runs; [isSeeding] drives the button's busy state. Returns
+  /// whether anything was added: false when the account already had holdings
+  /// (the fresh data is still shown) or when it failed ([seedError]).
+  Future<bool> loadDemoPortfolio() async {
+    if (_seeding) return false;
+    _seeding = true;
+    _seedError = null;
+    notifyListeners();
+    var seeded = false;
+    try {
+      seeded = await _repository.seedDemoPortfolio();
+    } catch (e) {
+      _noteFailure(e);
+      _seedError = 'Could not load the demo portfolio. $e';
+    }
+    if (_seedError == null) {
+      try {
+        final fetch = _fetch();
+        final history = _fetchHistory();
+        _apply(await fetch);
+        await history;
+        _saveSnapshotSoon();
+      } catch (e) {
+        _noteFailure(e);
+        _seedError = seeded
+            ? 'The demo portfolio was added but could not be shown. Reload to see it. ($e)'
+            : 'Could not reload your portfolio. $e';
+      }
+    }
+    _seeding = false;
+    notifyListeners();
+    return seeded;
+  }
+
+  void _apply(PortfolioSnapshot s) {
+    _profile = s.profile;
+    _holdings = List.of(s.holdings);
+    _liabilities = List.of(s.liabilities);
+    _goals = List.of(s.goals);
+    _committees = List.of(s.committees);
+    _activity = List.of(s.activity);
+  }
+
+  // --- saving -------------------------------------------------------------
+
+  /// The second half of an optimistic write: the caller has already changed
+  /// state and notified. If [write] throws, [rollback] undoes the change, the
+  /// failure becomes [saveError], and listeners hear about both. Returns
+  /// whether the write succeeded.
+  Future<bool> _persist(
+    Future<void> Function() write, {
+    required VoidCallback rollback,
+    required String failure,
+  }) async {
+    try {
+      await write();
+      return true;
+    } catch (e) {
+      rollback();
+      _noteFailure(e);
+      _saveError = '$failure The change was undone. ($e)';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  ActivityEntry _entry(String message) =>
+      ActivityEntry(message: message, createdAt: DateTime.now());
+
+  /// Appends to the audit trail after the change it describes has been saved.
+  /// If only the log write fails, the change stays (it is saved) and the
+  /// missing entry is reported rather than silently dropped.
+  Future<void> _persistActivity(ActivityEntry entry) async {
+    try {
+      await _repository.addActivity(entry);
+    } catch (e) {
+      _noteFailure(e);
+      _activity.remove(entry);
+      _saveError = 'The change was saved, but its activity log entry was not. ($e)';
+      notifyListeners();
+    }
+  }
+
+  Future<bool> _saveProfile(UserProfile next, String what) async {
+    final previous = _profile;
+    if (next == previous) return true;
+    _profile = next;
+    notifyListeners();
+    return _persist(
+      () => _repository.saveProfile(next),
+      // A later setting change may already have replaced this one; that write
+      // carries this field too, so only undo if nothing has moved since.
+      rollback: () {
+        if (identical(_profile, next)) _profile = previous;
+      },
+      failure: 'Could not save $what.',
+    );
+  }
 
   /// False until the MFA step has been cleared once this session.
   bool get isAuthenticated => _authenticated;
@@ -167,9 +406,9 @@ class AppState extends ChangeNotifier {
       .where((h) =>
           (h.valuationSource == ValuationSource.manual ||
               h.valuationSource == ValuationSource.estimated) &&
-          h.stalenessDays(kToday) >= days)
+          h.stalenessDays(today) >= days)
       .toList()
-    ..sort((a, b) => b.stalenessDays(kToday).compareTo(a.stalenessDays(kToday)));
+    ..sort((a, b) => b.stalenessDays(today).compareTo(a.stalenessDays(today)));
 
   List<Holding> get screenFailures => _holdings
       .where((h) =>
@@ -178,7 +417,22 @@ class AppState extends ChangeNotifier {
 
   // --- zakat --------------------------------------------------------------
 
-  double get nisab => _nisabBasis == NisabBasis.silver ? Rates.nisabSilver : Rates.nisabGold;
+  double get nisab {
+    final r = effectiveRates;
+    return nisabBasis == NisabBasis.silver ? r.nisabSilver : r.nisabGold;
+  }
+
+  /// Whether [nisab] comes from a sample metal price rather than the user's.
+  bool get nisabIsSample => effectiveRates.metalFor(nisabBasis).isSample;
+
+  /// One sentence on whose price [nisab] uses, for the zakat page and the
+  /// Overview outside demo mode.
+  String get nisabSourceNote {
+    final metal = nisabBasis == NisabBasis.silver ? 'silver' : 'gold';
+    if (nisabIsSample) return 'Nisab from a sample $metal rate, not yours.';
+    final when = effectiveRates.updatedAt;
+    return 'Nisab from your $metal rate${when == null ? '' : ' of ${Dates.long(when)}'}.';
+  }
 
   /// Zakatable assets less debts falling due inside the year.
   double get zakatBase {
@@ -193,8 +447,30 @@ class AppState extends ChangeNotifier {
 
   /// Zakat is owed on a lunar year, so the Gregorian date drifts ~11 days
   /// earlier each year. Hard-coded for the demo.
-  DateTime get zakatDate => DateTime(2026, 10, 21);
-  int get daysToZakat => zakatDate.difference(kToday).inDays;
+  ///
+  /// The user's own hawl date cannot be entered yet, so outside demo mode
+  /// this is the demo date carried forward a lunar year (354 days) at a time
+  /// until it is not in the past, and pages label it a sample date
+  /// ([zakatDateIsSample]).
+  DateTime get zakatDate {
+    var d = DateTime(2026, 10, 21);
+    if (isDemoMode) return d;
+    final t = today;
+    final start = DateTime(t.year, t.month, t.day);
+    while (d.isBefore(start)) {
+      d = d.add(const Duration(days: 354));
+    }
+    return d;
+  }
+
+  bool get zakatDateIsSample => !isDemoMode;
+
+  /// Demo mode counts from the demo clock exactly as before; saved data
+  /// counts whole days from the start of today.
+  int get daysToZakat {
+    final t = today;
+    return zakatDate.difference(isDemoMode ? t : DateTime(t.year, t.month, t.day)).inDays;
+  }
 
   // --- signals ------------------------------------------------------------
 
@@ -218,7 +494,7 @@ class AppState extends ChangeNotifier {
 
     _signals[i] = sig.copyWith(status: SignalStatus.confirmed);
     _applyToPortfolio(sig);
-    _activity.insert(0, '${Persona.initials} confirmed "${sig.title}" · ${sig.sender}');
+    _logSessionOnly('$_who confirmed "${sig.title}" · ${sig.sender}');
     notifyListeners();
   }
 
@@ -226,7 +502,7 @@ class AppState extends ChangeNotifier {
     final i = _signals.indexWhere((s) => s.id == id);
     if (i == -1) return;
     _signals[i] = _signals[i].copyWith(status: SignalStatus.ignored);
-    _activity.insert(0, '${Persona.initials} dismissed "${_signals[i].title}"');
+    _logSessionOnly('$_who dismissed "${_signals[i].title}"');
     notifyListeners();
   }
 
@@ -237,7 +513,7 @@ class AppState extends ChangeNotifier {
     final i = _signals.indexWhere((s) => s.id == id);
     if (i == -1) return;
     _signals[i] = _signals[i].copyWith(status: SignalStatus.miscellaneous);
-    _activity.insert(0, '${Persona.initials} filed "${_signals[i].title}" under Miscellaneous');
+    _logSessionOnly('$_who filed "${_signals[i].title}" under Miscellaneous');
     notifyListeners();
   }
 
@@ -272,14 +548,14 @@ class AppState extends ChangeNotifier {
       case SignalKind.contribution:
         _holdings[i] = h.copyWith(
           value: h.value + sig.amount * direction,
-          lastPriced: kToday,
+          lastPriced: today,
         );
       case SignalKind.valuation:
         // A valuation restates rather than adds, and it downgrades the holding
         // to an explicit estimate so the UI can keep saying so.
         _holdings[i] = h.copyWith(
           value: direction == 1 ? 17900000 : h.value,
-          lastPriced: direction == 1 ? kToday : h.lastPriced,
+          lastPriced: direction == 1 ? today : h.lastPriced,
           valuationSource: ValuationSource.estimated,
         );
       case SignalKind.income:
@@ -287,78 +563,401 @@ class AppState extends ChangeNotifier {
         // signals is the holding itself.
         _holdings[i] = h.copyWith(
           value: h.value + sig.amount * direction,
-          lastPriced: kToday,
+          lastPriced: today,
         );
       case SignalKind.sell:
-        _holdings[i] = h.copyWith(value: h.value - sig.amount * direction, lastPriced: kToday);
+        _holdings[i] = h.copyWith(value: h.value - sig.amount * direction, lastPriced: today);
       case SignalKind.transfer:
       case SignalKind.expense:
         break;
     }
   }
 
+  /// Inbox signals are demo data (D2), so what they do to the portfolio is
+  /// not saved, and neither is their audit line: the saved log should only
+  /// describe changes that were saved.
+  void _logSessionOnly(String message) => _activity.insert(0, _entry(message));
+
   /// Manual entry — the base option, not the fallback. A user who never grants
   /// SMS access must still be able to run their whole financial life here.
-  void addManualHolding(Holding h) {
-    _holdings = [..._holdings, h];
-    _activity.insert(0, '${Persona.initials} added "${h.name}" manually');
+  ///
+  /// Optimistic: the holding appears at once and is removed again, with
+  /// [saveError] set, if the save fails. Once saved it is swapped for the
+  /// stored copy, whose id is the one the database assigned. Returns whether
+  /// it was saved.
+  Future<bool> addManualHolding(Holding h) => _addItem(
+        item: h,
+        list: () => _holdings,
+        setList: (l) => _holdings = l,
+        save: _repository.addHolding,
+        affectsTotals: true,
+        problem: holdingProblem(h),
+        message: '$_who added "${h.name}" manually',
+        failure: 'Could not save "${h.name}".',
+      );
+
+  /// Replaces the holding with the same id (an edit from the holding form).
+  Future<bool> updateHolding(Holding h) => _updateItem(
+        next: h,
+        idOf: (x) => x.id,
+        list: () => _holdings,
+        setList: (l) => _holdings = l,
+        save: _repository.updateHolding,
+        affectsTotals: true,
+        problem: holdingProblem(h),
+        message: '$_who edited "${h.name}"',
+        failure: 'Could not save your changes to "${h.name}".',
+      );
+
+  Future<bool> deleteHolding(String id) => _deleteItem(
+        id: id,
+        idOf: (x) => x.id,
+        list: () => _holdings,
+        setList: (l) => _holdings = l,
+        delete: _repository.deleteHolding,
+        affectsTotals: true,
+        message: (h) => '$_who deleted "${h.name}"',
+        failure: (h) => 'Could not delete "${h.name}".',
+      );
+
+  Future<bool> addLiability(Liability l) => _addItem(
+        item: l,
+        list: () => _liabilities,
+        setList: (x) => _liabilities = x,
+        save: _repository.addLiability,
+        affectsTotals: true,
+        problem: liabilityProblem(l),
+        message: '$_who added the liability "${l.name}"',
+        failure: 'Could not save "${l.name}".',
+      );
+
+  Future<bool> updateLiability(Liability l) => _updateItem(
+        next: l,
+        idOf: (x) => x.id,
+        list: () => _liabilities,
+        setList: (x) => _liabilities = x,
+        save: _repository.updateLiability,
+        affectsTotals: true,
+        problem: liabilityProblem(l),
+        message: '$_who edited the liability "${l.name}"',
+        failure: 'Could not save your changes to "${l.name}".',
+      );
+
+  Future<bool> deleteLiability(String id) => _deleteItem(
+        id: id,
+        idOf: (x) => x.id,
+        list: () => _liabilities,
+        setList: (x) => _liabilities = x,
+        delete: _repository.deleteLiability,
+        affectsTotals: true,
+        message: (l) => '$_who deleted the liability "${l.name}"',
+        failure: (l) => 'Could not delete "${l.name}".',
+      );
+
+  Future<bool> addGoal(Goal g) => _addItem(
+        item: g,
+        list: () => _goals,
+        setList: (x) => _goals = x,
+        save: _repository.addGoal,
+        problem: goalProblem(g),
+        message: '$_who added the goal "${g.name}"',
+        failure: 'Could not save "${g.name}".',
+      );
+
+  Future<bool> updateGoal(Goal g) => _updateItem(
+        next: g,
+        idOf: (x) => x.id,
+        list: () => _goals,
+        setList: (x) => _goals = x,
+        save: _repository.updateGoal,
+        problem: goalProblem(g),
+        message: '$_who edited the goal "${g.name}"',
+        failure: 'Could not save your changes to "${g.name}".',
+      );
+
+  Future<bool> deleteGoal(String id) => _deleteItem(
+        id: id,
+        idOf: (x) => x.id,
+        list: () => _goals,
+        setList: (x) => _goals = x,
+        delete: _repository.deleteGoal,
+        message: (g) => '$_who deleted the goal "${g.name}"',
+        failure: (g) => 'Could not delete "${g.name}".',
+      );
+
+  Future<bool> addCommittee(Committee c) => _addItem(
+        item: c,
+        list: () => _committees,
+        setList: (x) => _committees = x,
+        save: _repository.addCommittee,
+        problem: committeeProblem(c),
+        message: '$_who added the committee "${c.name}"',
+        failure: 'Could not save "${c.name}".',
+      );
+
+  Future<bool> updateCommittee(Committee c) => _updateItem(
+        next: c,
+        idOf: (x) => x.id,
+        list: () => _committees,
+        setList: (x) => _committees = x,
+        save: _repository.updateCommittee,
+        problem: committeeProblem(c),
+        message: '$_who edited the committee "${c.name}"',
+        failure: 'Could not save your changes to "${c.name}".',
+      );
+
+  Future<bool> deleteCommittee(String id) => _deleteItem(
+        id: id,
+        idOf: (x) => x.id,
+        list: () => _committees,
+        setList: (x) => _committees = x,
+        delete: _repository.deleteCommittee,
+        message: (c) => '$_who deleted the committee "${c.name}"',
+        failure: (c) => 'Could not delete "${c.name}".',
+      );
+
+  // The three shapes of an optimistic list write. Each changes the list and
+  // the activity log at once, saves, and on failure undoes both and sets
+  // [saveError]. A model that breaks a database rule (`problem`) is refused
+  // before anything changes. The activity entry is saved after the change.
+
+  Future<bool> _addItem<T>({
+    required T item,
+    required List<T> Function() list,
+    required void Function(List<T>) setList,
+    required Future<T> Function(T) save,
+    required String? problem,
+    required String message,
+    required String failure,
+    bool affectsTotals = false,
+  }) async {
+    if (_refuse(problem, failure)) return false;
+    final entry = _entry(message);
+    setList([...list(), item]);
+    _activity.insert(0, entry);
+    notifyListeners();
+    late T stored;
+    final saved = await _persist(
+      () async => stored = await save(item),
+      rollback: () {
+        setList([for (final x in list()) if (!identical(x, item)) x]);
+        _activity.remove(entry);
+      },
+      failure: failure,
+    );
+    if (!saved) return false;
+    _swapStored(item, stored, list, setList);
+    if (affectsTotals) _saveSnapshotSoon();
+    await _persistActivity(entry);
+    return true;
+  }
+
+  Future<bool> _updateItem<T>({
+    required T next,
+    required String Function(T) idOf,
+    required List<T> Function() list,
+    required void Function(List<T>) setList,
+    required Future<T> Function(T) save,
+    required String? problem,
+    required String message,
+    required String failure,
+    bool affectsTotals = false,
+  }) async {
+    if (_refuse(problem, failure)) return false;
+    final i = list().indexWhere((x) => idOf(x) == idOf(next));
+    if (i == -1) {
+      _refuse('It is no longer in your portfolio.', failure);
+      return false;
+    }
+    final previous = list()[i];
+    final entry = _entry(message);
+    setList([...list()]..[i] = next);
+    _activity.insert(0, entry);
+    notifyListeners();
+    late T stored;
+    final saved = await _persist(
+      () async => stored = await save(next),
+      rollback: () {
+        final j = list().indexWhere((x) => identical(x, next));
+        if (j != -1) setList([...list()]..[j] = previous);
+        _activity.remove(entry);
+      },
+      failure: failure,
+    );
+    if (!saved) return false;
+    _swapStored(next, stored, list, setList);
+    if (affectsTotals) _saveSnapshotSoon();
+    await _persistActivity(entry);
+    return true;
+  }
+
+  Future<bool> _deleteItem<T>({
+    required String id,
+    required String Function(T) idOf,
+    required List<T> Function() list,
+    required void Function(List<T>) setList,
+    required Future<void> Function(String) delete,
+    required String Function(T) message,
+    required String Function(T) failure,
+    bool affectsTotals = false,
+  }) async {
+    final i = list().indexWhere((x) => idOf(x) == id);
+    if (i == -1) return false;
+    final removed = list()[i];
+    final entry = _entry(message(removed));
+    setList([for (final x in list()) if (!identical(x, removed)) x]);
+    _activity.insert(0, entry);
+    notifyListeners();
+    final saved = await _persist(
+      () => delete(id),
+      rollback: () {
+        // Back where it was, unless something already put it back.
+        if (!list().any((x) => idOf(x) == id)) {
+          setList([...list()]..insert(i.clamp(0, list().length), removed));
+        }
+        _activity.remove(entry);
+      },
+      failure: failure(removed),
+    );
+    if (saved) {
+      if (affectsTotals) _saveSnapshotSoon();
+      await _persistActivity(entry);
+    }
+    return saved;
+  }
+
+  /// Sets [saveError] for a change that cannot be saved; true when refused.
+  bool _refuse(String? problem, String failure) {
+    if (problem == null) return false;
+    _saveError = '$failure $problem';
+    notifyListeners();
+    return true;
+  }
+
+  /// After a save, shows the stored copy (with the database id) in place of
+  /// the optimistic one.
+  void _swapStored<T>(
+      T optimistic, T stored, List<T> Function() list, void Function(List<T>) setList) {
+    if (identical(stored, optimistic)) return;
+    setList([for (final x in list()) identical(x, optimistic) ? stored : x]);
     notifyListeners();
   }
 
-  void revalue(String holdingId, double newValue) {
+  Future<void> revalue(String holdingId, double newValue) async {
     final i = _holdings.indexWhere((h) => h.id == holdingId);
     if (i == -1) return;
-    _holdings[i] = _holdings[i].copyWith(
+    final previous = _holdings[i];
+    final next = previous.copyWith(
       value: newValue,
-      lastPriced: kToday,
+      lastPriced: today,
       valuationSource: ValuationSource.manual,
     );
-    _activity.insert(0, '${Persona.initials} revalued "${_holdings[i].name}"');
+    final entry = _entry('$_who revalued "${previous.name}"');
+    _holdings[i] = next;
+    _activity.insert(0, entry);
     notifyListeners();
+    final saved = await _persist(
+      () => _repository.updateHolding(next),
+      rollback: () {
+        final j = _holdings.indexWhere((h) => identical(h, next));
+        if (j != -1) _holdings[j] = previous;
+        _activity.remove(entry);
+      },
+      failure: 'Could not save the new value of "${previous.name}".',
+    );
+    if (saved) {
+      _saveSnapshotSoon();
+      await _persistActivity(entry);
+    }
   }
 
   // --- settings -----------------------------------------------------------
+  //
+  // Each setter changes state at once and saves the whole profile; a failed
+  // save puts the old value back and sets [saveError].
 
-  void setExplanationMode(ExplanationMode m) {
-    if (_explanationMode == m) return;
-    _explanationMode = m;
+  Future<void> setExplanationMode(ExplanationMode m) =>
+      _saveProfile(_profile.copyWith(explanationMode: m), 'the explanation setting');
+
+  Future<void> setCaptureMode(CaptureMode m) =>
+      _saveProfile(_profile.copyWith(captureMode: m), 'the capture setting');
+
+  Future<void> setNisabBasis(NisabBasis b) =>
+      _saveProfile(_profile.copyWith(nisabBasis: b), 'the nisab basis');
+
+  Future<void> setIslamicOnly(bool v) =>
+      _saveProfile(_profile.copyWith(islamicOnly: v), 'the Islamic-only setting');
+
+  Future<void> setFiler(bool v) => _saveProfile(_profile.copyWith(isFiler: v), 'your filer status');
+
+  Future<void> setViewDensity(ViewDensity d) =>
+      _saveProfile(_profile.copyWith(viewDensity: d), 'the view density');
+
+  /// Saves "My rates" (D10) as a whole: a null clears that rate, so the
+  /// sample is used again. Dated with [today] unless every rate is cleared.
+  /// Optimistic like the other settings: a failed save puts the previous
+  /// rates back and sets [saveError]. Refused (with [saveError]) when a rate
+  /// breaks the database rules. Returns whether it was saved.
+  Future<bool> saveRates({
+    required double? goldPerTola,
+    required double? silverPerTola,
+    required double? usdPkr,
+    required double? policyRate,
+  }) async {
+    const failure = 'Could not save your rates.';
+    final none = [goldPerTola, silverPerTola, usdPkr, policyRate].every((r) => r == null);
+    final next = _profile.withRates(
+      goldPerTola: goldPerTola,
+      silverPerTola: silverPerTola,
+      usdPkr: usdPkr,
+      policyRate: policyRate,
+      ratesUpdatedAt: none ? null : today,
+    );
+    if (_refuse(profileProblem(next), failure)) return false;
+    final previous = _profile;
+    _profile = next;
     notifyListeners();
+    return _persist(
+      () => _repository.saveRates(next),
+      // Put the old rates back without undoing a setting changed meanwhile,
+      // unless the rates have been changed again since.
+      rollback: () {
+        if (_sameRates(_profile, next)) {
+          _profile = _profile.withRates(
+            goldPerTola: previous.goldPerTola,
+            silverPerTola: previous.silverPerTola,
+            usdPkr: previous.usdPkr,
+            policyRate: previous.policyRate,
+            ratesUpdatedAt: previous.ratesUpdatedAt,
+          );
+        }
+      },
+      failure: failure,
+    );
   }
 
-  void setCaptureMode(CaptureMode m) {
-    _captureMode = m;
-    notifyListeners();
-  }
-
-  void setNisabBasis(NisabBasis b) {
-    _nisabBasis = b;
-    notifyListeners();
-  }
-
-  void setIslamicOnly(bool v) {
-    _islamicOnly = v;
-    notifyListeners();
-  }
-
-  void setFiler(bool v) {
-    _isFiler = v;
-    notifyListeners();
-  }
-
-  void setViewDensity(ViewDensity d) {
-    if (_viewDensity == d) return;
-    _viewDensity = d;
-    notifyListeners();
-  }
+  static bool _sameRates(UserProfile a, UserProfile b) =>
+      a.goldPerTola == b.goldPerTola &&
+      a.silverPerTola == b.silverPerTola &&
+      a.usdPkr == b.usdPkr &&
+      a.policyRate == b.policyRate &&
+      a.ratesUpdatedAt == b.ratesUpdatedAt;
 
   /// Called once onboarding (or a retake) finishes. The auto-log prompt only
   /// arms on the *first* completion — a retake shouldn't re-surface a popup
   /// for signals the user has likely already dealt with.
-  void completeOnboarding(RiskProfile profile) {
-    final first = _riskProfile == null;
-    _riskProfile = profile;
-    if (first) _autoLogPromptPending = true;
-    notifyListeners();
+  ///
+  /// [islamicOnly] is the onboarding Shariah answer; passing it here saves
+  /// both in one profile write, so two writes cannot land out of order.
+  ///
+  /// The prompts offer demo Inbox signals (D2), so they only arm in demo
+  /// mode: on saved data they would claim to add entries that are not saved.
+  Future<void> completeOnboarding(RiskProfile profile, {bool? islamicOnly}) {
+    if (_profile.riskProfile == null && isDemoMode) _autoLogPromptPending = true;
+    return _saveProfile(
+      _profile.copyWith(riskProfile: profile, islamicOnly: islamicOnly),
+      'your risk profile',
+    );
   }
 
   /// Consumes the one-shot flag that tells the dashboard to show the auto-log
@@ -369,10 +968,15 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// Demo mode only (D8): puts the portfolio back to the demo dataset and
+  /// every signal back in the inbox. Settings are kept. Does nothing against
+  /// a real repository.
   void resetDemo() {
-    _holdings = List.of(demoHoldings);
+    final repo = _repository;
+    if (repo is! DemoRepository) return;
+    repo.resetPortfolio();
+    _apply(repo.snapshot);
     _signals = List.of(demoSignals);
-    _activity.clear();
     notifyListeners();
   }
 }

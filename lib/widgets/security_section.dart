@@ -6,7 +6,19 @@ import '../theme/app_theme.dart';
 /// balances and salary alerts — the most sensitive stream on the phone. The
 /// answer to that has to be on the landing page, not buried in a policy.
 class TrustRow extends StatelessWidget {
-  const TrustRow({super.key});
+  const TrustRow({super.key, this.accounts = false});
+
+  /// True when the app runs with sign-in and saved data (Supabase mode):
+  /// the copy then says what is true there, not what the demo shows.
+  final bool accounts;
+
+  /// What is true with sign-in today: there is no SMS access to explain yet.
+  static const _accountPoints = [
+    (Icons.lock_outline_rounded, 'Email and password sign-in', 'Your data belongs to your account'),
+    (Icons.shield_outlined, 'Only you can read it', 'Each saved row is limited to its owner'),
+    (Icons.edit_note_rounded, 'Entered by hand', 'Nothing is read from your phone or inbox'),
+    (Icons.schedule_rounded, 'Auto-capture: coming later', 'SMS and email reading is not built yet'),
+  ];
 
   static const _points = [
     (Icons.phone_android_rounded, 'SMS parsed on device', 'Message bodies never leave your phone'),
@@ -34,7 +46,7 @@ class TrustRow extends StatelessWidget {
             spacing: gap,
             runSpacing: Insets.md,
             children: [
-              for (final p in _points)
+              for (final p in accounts ? _accountPoints : _points)
                 SizedBox(
                   width: w,
                   child: Row(

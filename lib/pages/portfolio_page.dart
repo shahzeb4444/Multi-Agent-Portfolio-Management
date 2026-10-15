@@ -6,6 +6,9 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/committee_form.dart';
+import '../widgets/holding_form.dart';
+import '../widgets/liability_form.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/portfolio_section.dart';
 
@@ -59,15 +62,66 @@ class _PortfolioPageState extends State<PortfolioPage> {
           _ClassContext(assetClass: _class!),
           const SizedBox(height: Insets.md),
         ],
-        HoldingsTable(
-          holdings: holdings,
-          onOpen: (h) => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => HoldingDetailPage(holding: h)),
+        Align(
+          alignment: Alignment.centerRight,
+          child: AppButton(
+            key: const ValueKey('add-holding'),
+            label: 'Add holding',
+            tone: ButtonTone.primary,
+            dense: true,
+            icon: Icons.add_rounded,
+            onPressed: () => showHoldingForm(context, initialClass: _class),
           ),
         ),
+        const SizedBox(height: Insets.sm),
+        if (holdings.isEmpty)
+          _NoHoldings(assetClass: _class)
+        else
+          HoldingsTable(
+            holdings: holdings,
+            onOpen: (h) => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => HoldingDetailPage(holding: h)),
+            ),
+          ),
         const SizedBox(height: Insets.lg),
-        if (_class == null) const _Liabilities(),
+        if (_class == null) ...[
+          const _Liabilities(),
+          const SizedBox(height: Insets.lg),
+          const _CommitteePanel(),
+        ],
       ],
+    );
+  }
+}
+
+/// The holdings list when there is nothing to list: the whole portfolio, or
+/// one asset class (reached from a link elsewhere, or after its last holding
+/// was deleted).
+class _NoHoldings extends StatelessWidget {
+  const _NoHoldings({required this.assetClass});
+
+  final AssetClass? assetClass;
+
+  @override
+  Widget build(BuildContext context) {
+    final ac = assetClass;
+    return Panel(
+      key: const ValueKey('holdings-empty'),
+      child: EmptyState(
+        icon: Icons.account_balance_wallet_outlined,
+        title: ac == null ? 'No holdings yet' : 'No ${ac.label.toLowerCase()} yet',
+        body: ac == null
+            ? 'Add what you own, one holding at a time. Each one is dated and says where '
+                'its value came from.'
+            : 'Nothing in this class has been added. ${ac.blurb}',
+        action: AppButton(
+          key: const ValueKey('empty-add-holding'),
+          label: ac == null ? 'Add a holding' : 'Add to ${ac.label.toLowerCase()}',
+          tone: ButtonTone.primary,
+          icon: Icons.add_rounded,
+          onPressed: () => showHoldingForm(context, initialClass: ac),
+        ),
+      ),
     );
   }
 }
@@ -116,14 +170,16 @@ class _Summary extends StatelessWidget {
                 label: 'Unrealised gain',
                 value: Money.bare(app.totalGain, compactStyle: n),
                 size: 22,
-                delta: app.totalGain / app.totalInvested * 100,
+                delta: app.totalInvested == 0 ? null : app.totalGain / app.totalInvested * 100,
                 valueColor: app.totalGain >= 0 ? c.positive : c.negative,
               ),
               StatBlock(
                 label: 'Reachable in a week',
                 value: Money.bare(app.liquidWithinAWeek, compactStyle: n),
                 size: 22,
-                deltaLabel: '${(app.liquidWithinAWeek / app.totalAssets * 100).toStringAsFixed(0)}% of assets',
+                deltaLabel: app.totalAssets == 0
+                    ? 'no assets yet'
+                    : '${(app.liquidWithinAWeek / app.totalAssets * 100).toStringAsFixed(0)}% of assets',
                 help: 'Instant and T+2 holdings only. Property, certificates and your '
                     'committee are excluded.',
               ),
@@ -136,7 +192,7 @@ class _Summary extends StatelessWidget {
               dense: true,
               title: '${staleList.length} valuation${staleList.length == 1 ? '' : 's'} need refreshing',
               text: staleList
-                  .map((h) => '${h.name} (${h.stalenessDays(kToday)} days)')
+                  .map((h) => '${h.name} (${h.stalenessDays(context.app.today)} days)')
                   .join(' · '),
             ),
           ],
@@ -302,6 +358,21 @@ class _ClassContext extends StatelessWidget {
   List<Widget> _extras(BuildContext context, AppPalette c) {
     final app = context.app;
     final n = context.prefs.compactNumbers;
+    // The rates are fixed reference figures; on a real account say so.
+    final sample = app.isDemoMode ? null : const SampleLabel(key: ValueKey('rates-sample'));
+    // Gold, USD/PKR and the policy rate can be the user's own (D10); each
+    // says which it is. Demo mode reads exactly as before.
+    final rates = app.effectiveRates;
+    // A sample rate is labelled "Sample rate" unless the panel's "Sample
+    // data" label already covers it.
+    Widget? source(EffectiveRate r, String key, {bool coveredBySample = false}) {
+      if (app.isDemoMode || (r.isSample && coveredBySample)) return null;
+      return RateSourceLabel(
+        key: ValueKey(r.isSample ? 'rates-sample' : key),
+        sample: r.isSample,
+        updatedAt: rates.updatedAt,
+      );
+    }
 
     switch (assetClass) {
       case AssetClass.committee:
@@ -318,7 +389,13 @@ class _ClassContext extends StatelessWidget {
             runSpacing: 8,
             children: [
               Tag('${tola.toStringAsFixed(2)} tola held', color: c.assetColor('gold'), icon: Icons.scale_outlined),
-              Tag('PKR ${Money.group(Rates.goldPerTola)}/tola today', color: c.inkMuted),
+              Tag(
+                rates.goldPerTola.isSample
+                    ? 'PKR ${Money.group(rates.goldPerTola.value)}/tola today'
+                    : 'PKR ${Money.group(rates.goldPerTola.value)}/tola',
+                color: c.inkMuted,
+              ),
+              ?source(rates.goldPerTola, 'gold-rate-source'),
               Tag('Zakatable in full', color: c.brass, icon: Icons.balance_rounded,
                   tooltip: 'Including jewellery held for personal use, on the Hanafi position.'),
             ],
@@ -344,8 +421,9 @@ class _ClassContext extends StatelessWidget {
             title: 'Property is ${app.propertyShare.toStringAsFixed(0)}% of what you own',
             text: 'It is also the only part with no price feed. Values here come from asking '
                 'prices and your own estimates, and Pakistani listings typically close 6–10% '
-                'below ask. Rent of ${Money.pkr(rent, compactStyle: n)} a month is the only '
-                'part of this we can verify from your bank messages. We don\'t project how '
+                'below ask. Rent of ${Money.pkr(rent, compactStyle: n)} a month '
+                '${app.isDemoMode ? 'is the only part of this we can verify from your bank messages' : 'is what you entered'}. '
+                'We don\'t project how '
                 'much this could appreciate — that needs rental and comparable-sale data we '
                 'aren\'t sourcing yet, so the number above is only what\'s been entered or '
                 'estimated today.',
@@ -359,9 +437,12 @@ class _ClassContext extends StatelessWidget {
             spacing: 10,
             runSpacing: 8,
             children: [
-              Tag('SBP policy rate ${Rates.policyRate}%', color: c.lapis),
+              Tag('SBP policy rate ${rates.policyRate.value}%', color: c.lapis),
+              ?source(rates.policyRate, 'policy-rate-source', coveredBySample: true),
               Tag('6M KIBOR ${Rates.kibor6m}%', color: c.lapis),
               Tag('CPI ${Rates.cpiYoY}%', color: c.inkMuted),
+              // KIBOR and CPI have no "My rates" field; they stay samples.
+              ?sample,
             ],
           ),
           const SizedBox(height: 12),
@@ -369,8 +450,10 @@ class _ClassContext extends StatelessWidget {
             tone: CalloutTone.info,
             dense: true,
             text: 'National Savings rates are set by CDNS and reprice on their own schedule, '
-                'not with the policy rate. Your Defence Savings Certificate at 10.24% is now '
-                'below 6-month KIBOR — the profit was locked when rates were different.',
+                'not with the policy rate.'
+                // The certificate named here is the demo's.
+                '${app.isDemoMode ? ' Your Defence Savings Certificate at 10.24% is now below '
+                    '6-month KIBOR — the profit was locked when rates were different.' : ''}',
           ),
         ];
 
@@ -392,8 +475,10 @@ class _ClassContext extends StatelessWidget {
           Callout(
             tone: CalloutTone.info,
             dense: true,
-            text: 'Capital gains are taxed on holding period and filer status. You are on the '
-                'Active Taxpayer List, so dividends withhold at 15% rather than 30%.',
+            text: 'Capital gains are taxed on holding period and filer status. '
+                '${app.isFiler ? 'You are on the Active Taxpayer List, so dividends withhold at '
+                    '15% rather than 30%.' : 'You are not on the Active Taxpayer List, so '
+                    'dividends withhold at 30% rather than 15%.'}',
           ),
         ];
 
@@ -404,10 +489,14 @@ class _ClassContext extends StatelessWidget {
             spacing: 10,
             runSpacing: 8,
             children: [
-              Tag('USD/PKR ${Rates.usdPkr}', color: c.lapis, icon: Icons.currency_exchange_rounded),
+              Tag('USD/PKR ${rates.usdPkr.value}', color: c.lapis,
+                  icon: Icons.currency_exchange_rounded),
+              ?source(rates.usdPkr, 'usd-rate-source'),
               Tag('Rupee hedge', color: c.positive),
-              Tag('1 holding flagged', color: c.caution, icon: Icons.gavel_rounded,
-                  tooltip: 'Crypto sits in a regulatory grey area in Pakistan.'),
+              // The flagged holding is the demo's crypto position.
+              if (app.isDemoMode)
+                Tag('1 holding flagged', color: c.caution, icon: Icons.gavel_rounded,
+                    tooltip: 'Crypto sits in a regulatory grey area in Pakistan.'),
             ],
           ),
         ];
@@ -428,7 +517,24 @@ class CommitteeSchedule extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
     final n = context.prefs.compactNumbers;
-    final bc = demoCommittee;
+    final committees = context.app.committees;
+    if (committees.isEmpty) {
+      return EmptyState(
+        key: const ValueKey('committee-schedule-empty'),
+        icon: Icons.groups_2_outlined,
+        title: 'No committee recorded',
+        body: 'Add the committee (BC) you are in to see what you have paid in, when your '
+            'payout comes, and the rate it implies.',
+        action: AppButton(
+          key: const ValueKey('schedule-add-committee'),
+          label: 'Add committee',
+          tone: ButtonTone.primary,
+          icon: Icons.add_rounded,
+          onPressed: () => showCommitteeForm(context),
+        ),
+      );
+    }
+    final bc = committees.first;
     final tint = c.assetColor('committee');
 
     return Column(
@@ -515,7 +621,8 @@ class CommitteeSchedule extends StatelessWidget {
         Callout(
           tone: CalloutTone.info,
           dense: true,
-          text: 'Organised by ${bc.organiser}. Committees are enforced socially, not legally — '
+          text: '${bc.organiser.isEmpty ? '' : 'Organised by ${bc.organiser}. '}'
+              'Committees are enforced socially, not legally — '
               'there is no registry and no recourse if the circle breaks. We track yours because '
               'about 41% of Pakistani savers use one, and leaving it out of a portfolio makes '
               'the portfolio wrong.',
@@ -542,6 +649,80 @@ class CommitteeSchedule extends StatelessWidget {
       );
 }
 
+/// The committee (BC / kameti) the user is in: add one, or edit or delete it.
+/// The schedule itself is drawn under the Committees filter.
+class _CommitteePanel extends StatelessWidget {
+  const _CommitteePanel();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final committees = context.app.committees;
+    final bc = committees.isEmpty ? null : committees.first;
+
+    return Panel(
+      accent: c.assetColor('committee'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeading(
+            title: 'Your committee',
+            eyebrow: 'BC / kameti',
+            subtitle: 'The monthly obligation and your payout slot.',
+            size: 19,
+          ),
+          const SizedBox(height: Insets.md),
+          if (bc == null)
+            EmptyState(
+              key: const ValueKey('committee-empty'),
+              icon: Icons.groups_2_outlined,
+              title: 'No committee recorded',
+              body: 'If you are in a committee (BC), add it: leaving it out makes your '
+                  'portfolio wrong.',
+              action: AppButton(
+                key: const ValueKey('add-committee'),
+                label: 'Add committee',
+                tone: ButtonTone.primary,
+                icon: Icons.add_rounded,
+                onPressed: () => showCommitteeForm(context),
+              ),
+            )
+          else
+            HoverCard(
+              onTap: () => showCommitteeForm(context, committee: bc),
+              semanticLabel: 'Edit ${bc.name}',
+              padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          bc.name,
+                          style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'PKR ${Money.group(bc.monthlyAmount)} a month · ${bc.members} members · '
+                          'month ${bc.currentMonth} · your payout in month ${bc.myPayoutMonth}',
+                          style: AppType.body(c.inkFaint, size: 11.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.edit_outlined, size: 16, color: c.inkFaint),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Liabilities extends StatelessWidget {
   const _Liabilities();
 
@@ -550,6 +731,12 @@ class _Liabilities extends StatelessWidget {
     final c = context.palette;
     final app = context.app;
     final n = context.prefs.compactNumbers;
+    // The debt with the highest rate, if any is still owed.
+    Liability? costliest;
+    for (final l in app.liabilities) {
+      if (l.outstanding <= 0 || l.ratePct <= 0) continue;
+      if (costliest == null || l.ratePct > costliest.ratePct) costliest = l;
+    }
 
     return Panel(
       child: Column(
@@ -566,10 +753,41 @@ class _Liabilities extends StatelessWidget {
             ),
           ),
           const SizedBox(height: Insets.md),
+          if (app.liabilities.isEmpty)
+            EmptyState(
+              key: const ValueKey('liabilities-empty'),
+              icon: Icons.credit_card_outlined,
+              title: 'No liabilities recorded',
+              body: 'Add a loan or card balance so net worth and zakat account for it. If you '
+                  'owe nothing, there is nothing to add.',
+              action: AppButton(
+                key: const ValueKey('add-liability'),
+                label: 'Add liability',
+                tone: ButtonTone.primary,
+                icon: Icons.add_rounded,
+                onPressed: () => showLiabilityForm(context),
+              ),
+            )
+          else ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppButton(
+                key: const ValueKey('add-liability'),
+                label: 'Add liability',
+                dense: true,
+                icon: Icons.add_rounded,
+                onPressed: () => showLiabilityForm(context),
+              ),
+            ),
+            const SizedBox(height: Insets.md),
+          ],
           for (final l in app.liabilities)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: HoverCard(
+                onTap: () => showLiabilityForm(context, liability: l),
+                semanticLabel: 'Edit ${l.name}, ${Money.bare(l.outstanding, compactStyle: false)} '
+                    'rupees outstanding.',
                 padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
                 child: Row(
                   children: [
@@ -624,14 +842,17 @@ class _Liabilities extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 4),
-          Callout(
-            tone: CalloutTone.warn,
-            dense: true,
-            text: 'The credit card at 43.5% is the highest-return "investment" available to you. '
-                'Clearing PKR ${Money.group(app.liabilities.last.outstanding)} beats anything in '
-                'the portfolio, risk-free and tax-free.',
-          ),
+          if (costliest != null) ...[
+            const SizedBox(height: 4),
+            Callout(
+              tone: CalloutTone.warn,
+              dense: true,
+              text: 'The ${costliest.name} at ${costliest.ratePct}% is the highest-return '
+                  '"investment" available to you. Clearing PKR '
+                  '${Money.group(costliest.outstanding)} beats anything in the portfolio, '
+                  'risk-free and tax-free.',
+            ),
+          ],
         ],
       ),
     );

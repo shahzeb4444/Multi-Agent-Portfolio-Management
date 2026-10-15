@@ -22,9 +22,24 @@ import '../widgets/product_preview_section.dart';
 /// ---------------------------------------------------------------------------
 
 class LandingPage extends StatefulWidget {
-  const LandingPage({super.key, required this.onEnter});
+  const LandingPage({
+    super.key,
+    required this.onEnter,
+    this.enterLabel = 'Open the demo',
+    this.enterLabelCompact = 'Demo',
+    this.accounts = false,
+  });
 
   final VoidCallback onEnter;
+
+  /// True when the app runs with sign-in and saved data (Supabase mode):
+  /// the copy then says what is true there, not what the demo shows.
+  final bool accounts;
+
+  /// The main button's text: the demo, or "Get started" when there is
+  /// sign-in. [enterLabelCompact] is the nav bar's on a phone.
+  final String enterLabel;
+  final String enterLabelCompact;
 
   @override
   State<LandingPage> createState() => _LandingPageState();
@@ -69,7 +84,12 @@ class _LandingPageState extends State<LandingPage> {
           const Positioned.fill(child: AmbientBackground()),
           Column(
             children: [
-              LandingNav(onEnter: widget.onEnter, onJump: _jump),
+              LandingNav(
+                onEnter: widget.onEnter,
+                onJump: _jump,
+                enterLabel: widget.enterLabel,
+                enterLabelCompact: widget.enterLabelCompact,
+              ),
               Expanded(
                 child: ScrollConfiguration(
                   behavior: const _WebScroll(),
@@ -86,19 +106,21 @@ class _LandingPageState extends State<LandingPage> {
                               LandingHero(
                                 onEnter: widget.onEnter,
                                 onHow: () => _jump('how'),
+                                enterLabel: widget.enterLabel,
+                                accounts: widget.accounts,
                               ),
                               SizedBox(height: bandGap),
                               FadeIn(
                                 child: Container(
                                   key: _keys['why'],
-                                  child: const BuiltForPakistanBand(),
+                                  child: BuiltForPakistanBand(accounts: widget.accounts),
                                 ),
                               ),
                               SizedBox(height: bandGap),
                               FadeIn(
                                 child: Container(
                                   key: _keys['how'],
-                                  child: const HowItWorksBand(),
+                                  child: HowItWorksBand(accounts: widget.accounts),
                                 ),
                               ),
                               SizedBox(height: bandGap),
@@ -109,9 +131,13 @@ class _LandingPageState extends State<LandingPage> {
                                 ),
                               ),
                               SizedBox(height: bandGap),
-                              FinalCtaBand(onEnter: widget.onEnter),
+                              FinalCtaBand(
+                                onEnter: widget.onEnter,
+                                enterLabel: widget.enterLabel,
+                                accounts: widget.accounts,
+                              ),
                               const SizedBox(height: Insets.xxl),
-                              const LandingFooter(),
+                              LandingFooter(accounts: widget.accounts),
                               const SizedBox(height: Insets.xl),
                             ],
                           ),

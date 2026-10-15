@@ -9,7 +9,11 @@ import 'common_widgets.dart';
 /// with what this product does instead. Short on purpose: the demo is one click
 /// away and does the arguing better than a landing page can.
 class BuiltForPakistanBand extends StatelessWidget {
-  const BuiltForPakistanBand({super.key});
+  const BuiltForPakistanBand({super.key, this.accounts = false});
+
+  /// True when the app runs with sign-in and saved data (Supabase mode):
+  /// the copy then says what is true there, not what the demo shows.
+  final bool accounts;
 
   static const _tiles = [
     (
@@ -66,7 +70,16 @@ class BuiltForPakistanBand extends StatelessWidget {
               spacing: gap,
               runSpacing: gap,
               children: [
-                for (final t in _tiles) SizedBox(width: w, child: _Tile(tile: t)),
+                for (final t in _tiles)
+                  SizedBox(
+                    width: w,
+                    child: _Tile(
+                      // The capture is not built yet when there are accounts.
+                      tile: accounts && identical(t, _tiles.first)
+                          ? (t.$1, t.$2, t.$3, 'SMS + email capture: coming later')
+                          : t,
+                    ),
+                  ),
               ],
             );
           },

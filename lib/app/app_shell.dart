@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/app_state.dart';
+import '../core/auth_service.dart';
 import '../pages/agents_page.dart';
 import '../pages/dashboard_page.dart';
 import '../pages/goals_page.dart';
@@ -10,6 +11,8 @@ import '../pages/portfolio_page.dart';
 import '../pages/settings_page.dart';
 import '../pages/zakat_page.dart';
 import '../theme/app_theme.dart';
+import '../theme/formatters.dart';
+import '../widgets/load_gate.dart';
 import '../widgets/nav_bar.dart';
 
 /// The signed-in application. One shell, seven destinations, and a keyboard
@@ -20,11 +23,17 @@ class AppShell extends StatefulWidget {
     this.initial = Destination.overview,
     this.onExit,
     this.onRetakeRiskQuiz,
+    this.account,
+    this.onSignOut,
   });
 
   final Destination initial;
   final VoidCallback? onExit;
   final VoidCallback? onRetakeRiskQuiz;
+
+  /// Supabase mode only; both null in demo mode.
+  final AuthSession? account;
+  final Future<AuthResult> Function()? onSignOut;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -62,12 +71,14 @@ class _AppShellState extends State<AppShell> {
         child: CommandPalette(
           onNavigate: _go,
           actions: [
-            PaletteAction(
-              label: 'Confirm all high-confidence entries',
-              hint: 'Applies every pending item above 90% confidence',
-              icon: Icons.done_all_rounded,
-              run: app.confirmAllHighConfidence,
-            ),
+            // Detected entries exist only in the demo (D2).
+            if (app.isDemoMode)
+              PaletteAction(
+                label: 'Confirm all high-confidence entries',
+                hint: 'Applies every pending item above 90% confidence',
+                icon: Icons.done_all_rounded,
+                run: app.confirmAllHighConfidence,
+              ),
             PaletteAction(
               label: app.explanationMode == ExplanationMode.answer
                   ? 'Show the agents\' working'
@@ -101,16 +112,17 @@ class _AppShellState extends State<AppShell> {
                 theme.prefs.copyWith(compactNumbers: !theme.prefs.compactNumbers),
               ),
             ),
-            PaletteAction(
-              label: 'Reset the demo',
-              hint: 'Puts every confirmed entry back in the inbox',
-              icon: Icons.restart_alt_rounded,
-              run: app.resetDemo,
-            ),
+            if (app.isDemoMode)
+              PaletteAction(
+                label: 'Reset the demo',
+                hint: 'Puts every confirmed entry back in the inbox',
+                icon: Icons.restart_alt_rounded,
+                run: app.resetDemo,
+              ),
             if (widget.onExit != null)
               PaletteAction(
                 label: 'Back to the landing page',
-                hint: 'Leaves the demo',
+                hint: app.isDemoMode ? 'Leaves the demo' : 'You stay signed in',
                 icon: Icons.logout_rounded,
                 run: widget.onExit!,
               ),
@@ -129,17 +141,24 @@ class _AppShellState extends State<AppShell> {
         Destination.zakat => ZakatPage(onNavigate: _go),
         Destination.goals => const GoalsPage(),
         Destination.settings =>
-          SettingsPage(onExit: widget.onExit, onRetakeRiskQuiz: widget.onRetakeRiskQuiz),
+          SettingsPage(
+            onExit: widget.onExit,
+            onRetakeRiskQuiz: widget.onRetakeRiskQuiz,
+            account: widget.account,
+            onSignOut: widget.onSignOut,
+          ),
       };
 
-  ({String title, String subtitle}) get _heading => switch (_current) {
+  ({String title, String subtitle}) _heading(AppState app) => switch (_current) {
         Destination.overview => (
             title: 'Overview',
-            subtitle: 'Tuesday, 09 September 2026 · everything in one place'
+            subtitle: '${Dates.full(app.today)} · everything in one place'
           ),
         Destination.inbox => (
             title: 'Inbox',
-            subtitle: 'Transactions found in your SMS and email, waiting for you to confirm'
+            subtitle: app.isDemoMode
+                ? 'Transactions found in your SMS and email, waiting for you to confirm'
+                : 'Auto-capture: coming later'
           ),
         Destination.portfolio => (
             title: 'Portfolio',
@@ -172,7 +191,7 @@ class _AppShellState extends State<AppShell> {
     // A first-time user gets labelled nav sooner — an icon-only rail asks
     // someone who has never seen the product to guess what each glyph means.
     final railExpanded = width >= Breakpoints.wide;
-    final h = _heading;
+    final h = _heading(app);
 
     final body = Column(
       children: [
@@ -183,6 +202,7 @@ class _AppShellState extends State<AppShell> {
           showWordmark: compact,
           onMenu: compact ? _openDrawer : null,
         ),
+        const SaveErrorBanner(),
         Expanded(
           child: Focus(
             autofocus: true,

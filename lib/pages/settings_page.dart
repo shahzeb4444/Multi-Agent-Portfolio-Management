@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/auth_service.dart';
 import '../data/agents.dart';
 import '../data/demo_data.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/agent_network.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/rates_panel.dart';
 
 /// Sources, privacy and display.
 ///
@@ -15,10 +17,21 @@ import '../widgets/common_widgets.dart';
 /// balances, the lot. If the product cannot explain exactly what it reads and
 /// where the reading happens, it does not deserve the permission.
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, this.onExit, this.onRetakeRiskQuiz});
+  const SettingsPage({
+    super.key,
+    this.onExit,
+    this.onRetakeRiskQuiz,
+    this.account,
+    this.onSignOut,
+  });
 
   final VoidCallback? onExit;
   final VoidCallback? onRetakeRiskQuiz;
+
+  /// Supabase mode only: who is signed in, and how to sign out. With no
+  /// [onSignOut] (demo mode) the account panel is not shown.
+  final AuthSession? account;
+  final Future<AuthResult> Function()? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -36,8 +49,18 @@ class SettingsPage extends StatelessWidget {
           children: [
             Column(
               children: [
+                if (onSignOut != null) ...[
+                  _AccountPanel(account: account, onSignOut: onSignOut!),
+                  const SizedBox(height: Insets.md),
+                ],
                 _RiskProfilePanel(onRetake: onRetakeRiskQuiz),
                 const SizedBox(height: Insets.md),
+                // Demo mode reads the sample rates the demo is written around
+                // and is unchanged; a saved account can set its own (D10).
+                if (!context.app.isDemoMode) ...[
+                  const MyRatesPanel(),
+                  const SizedBox(height: Insets.md),
+                ],
                 const _Sources(),
               ],
             ),
@@ -53,6 +76,86 @@ class SettingsPage extends StatelessWidget {
         const SizedBox(height: Insets.lg),
         const _Roster(),
       ],
+    );
+  }
+}
+
+/// Who is signed in, a way out, and, while the data is still the in-memory
+/// demo repository, a plain statement that nothing is being saved.
+class _AccountPanel extends StatefulWidget {
+  const _AccountPanel({required this.account, required this.onSignOut});
+
+  final AuthSession? account;
+  final Future<AuthResult> Function() onSignOut;
+
+  @override
+  State<_AccountPanel> createState() => _AccountPanelState();
+}
+
+class _AccountPanelState extends State<_AccountPanel> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _signOut() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await widget.onSignOut();
+    // On success the gate has already moved to the landing page.
+    if (!mounted || result.isSuccess) return;
+    setState(() {
+      _busy = false;
+      _error = result.message;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeading(
+            title: widget.account?.email ?? 'Signed in',
+            eyebrow: 'Account',
+            subtitle: 'Signed in with email and password.',
+            size: 19,
+            trailing: AppButton(
+              label: _busy ? 'Signing out…' : 'Sign out',
+              tone: ButtonTone.secondary,
+              dense: true,
+              icon: Icons.logout_rounded,
+              onPressed: _busy ? null : _signOut,
+            ),
+          ),
+          // The data still comes from the demo repository: say so rather than
+          // let a signed-in user assume their changes are kept.
+          if (app.isDemoMode) ...[
+            const SizedBox(height: Insets.md),
+            const Callout(
+              key: ValueKey('data-not-saved-note'),
+              tone: CalloutTone.warn,
+              title: 'Your data is not saved yet',
+              text: 'You are signed in, but the portfolio shown is the demo data and '
+                  'changes are lost when you sign out or refresh. Saving to your '
+                  'account comes in the next step.',
+              dense: true,
+            ),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: Insets.md),
+            Callout(
+              tone: CalloutTone.danger,
+              title: 'Could not sign out',
+              text: _error!,
+              dense: true,
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -99,6 +202,27 @@ class _Sources extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
     final app = context.app;
+
+    // The sources listed below are the demo's (D2). A real account has none,
+    // and nothing to connect yet.
+    if (!app.isDemoMode) {
+      return const Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionHeading(
+              title: 'Connected sources',
+              eyebrow: 'Auto-capture',
+              subtitle: 'Pakistan has no open-banking API, so there is nothing to plug into. '
+                  'The plan is to read the messages your institutions already send you.',
+              size: 19,
+            ),
+            SizedBox(height: Insets.md),
+            AutoCaptureComingLater(),
+          ],
+        ),
+      );
+    }
 
     return Panel(
       child: Column(
@@ -251,31 +375,9 @@ class _Privacy extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    const points = [
-      (
-        Icons.phone_android_rounded,
-        'SMS is parsed on the device',
-        'Message bodies never leave your phone. The parser runs locally and only the '
-            'fields you confirm are stored.'
-      ),
-      (
-        Icons.filter_alt_outlined,
-        'Only the senders you allow',
-        'We match against a list of bank, broker and AMC short codes. Personal messages '
-            'are never read, and OTP messages are discarded before parsing.'
-      ),
-      (
-        Icons.visibility_off_outlined,
-        'Nothing is posted without you',
-        'Auto-capture proposes; you decide. Even in auto-confirm mode every entry is '
-            'reversible and shows the message it came from.'
-      ),
-      (
-        Icons.delete_outline_rounded,
-        'Disconnect deletes',
-        'Removing a source erases everything derived from it. There is no shadow copy.'
-      ),
-    ];
+    // The demo describes the planned SMS and email capture; a real account
+    // gets what is true of it today.
+    final points = context.app.isDemoMode ? _demoPoints : _accountPoints;
 
     return Panel(
       child: Column(
@@ -315,6 +417,52 @@ class _Privacy extends StatelessWidget {
       ),
     );
   }
+
+  static const _accountPoints = [
+    (
+      Icons.edit_outlined,
+      'Only what you enter',
+      'Holdings, liabilities, goals and your committee are what you typed in. Nothing is '
+          'read from your phone, your email or your bank.'
+    ),
+    (
+      Icons.lock_outline_rounded,
+      'Only you can read it',
+      'Your entries are saved to your account, and the database only returns rows that '
+          'belong to the signed-in user.'
+    ),
+    (
+      Icons.history_rounded,
+      'Every change is logged',
+      'Adds, edits and deletes are written to your activity log with the time they happened.'
+    ),
+  ];
+
+  static const _demoPoints = [
+    (
+      Icons.phone_android_rounded,
+      'SMS is parsed on the device',
+      'Message bodies never leave your phone. The parser runs locally and only the '
+          'fields you confirm are stored.'
+    ),
+    (
+      Icons.filter_alt_outlined,
+      'Only the senders you allow',
+      'We match against a list of bank, broker and AMC short codes. Personal messages '
+          'are never read, and OTP messages are discarded before parsing.'
+    ),
+    (
+      Icons.visibility_off_outlined,
+      'Nothing is posted without you',
+      'Auto-capture proposes; you decide. Even in auto-confirm mode every entry is '
+          'reversible and shows the message it came from.'
+    ),
+    (
+      Icons.delete_outline_rounded,
+      'Disconnect deletes',
+      'Removing a source erases everything derived from it. There is no shadow copy.'
+    ),
+];
 }
 
 class _Display extends StatelessWidget {
@@ -411,13 +559,15 @@ class _Display extends StatelessWidget {
             spacing: 10,
             runSpacing: 10,
             children: [
-              AppButton(
-                label: 'Reset the demo',
-                tone: ButtonTone.secondary,
-                dense: true,
-                icon: Icons.restart_alt_rounded,
-                onPressed: app.resetDemo,
-              ),
+              // Demo mode only: against saved data a reset would disagree with it (D8).
+              if (app.isDemoMode)
+                AppButton(
+                  label: 'Reset the demo',
+                  tone: ButtonTone.secondary,
+                  dense: true,
+                  icon: Icons.restart_alt_rounded,
+                  onPressed: app.resetDemo,
+                ),
               if (onExit != null)
                 AppButton(
                   label: 'Exit to landing',
