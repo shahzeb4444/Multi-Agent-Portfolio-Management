@@ -8,6 +8,7 @@ import 'pages/landing_page.dart';
 import 'pages/mfa_page.dart';
 import 'pages/onboarding_page.dart';
 import 'theme/app_theme.dart';
+import 'widgets/load_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -82,6 +83,14 @@ class _MizanAppState extends State<MizanApp> {
   _Stage _stage = _Stage.landing;
 
   @override
+  void initState() {
+    super.initState();
+    // Demo data is already in memory; a real repository fetches here. The
+    // landing page needs no data, so it shows while this runs.
+    _state.load();
+  }
+
+  @override
   void dispose() {
     _state.dispose();
     super.dispose();
@@ -133,18 +142,24 @@ class _MizanAppState extends State<MizanApp> {
                     setState(() => _stage = _postAuthStage);
                   },
                 ),
-              _Stage.onboarding => RiskOnboardingFlow(
+              // Past this point the pages need data: show loading or the load
+              // error (with a retry) until AppState is ready.
+              _Stage.onboarding => LoadGate(
                   key: const ValueKey('onboarding'),
-                  onComplete: (profile, islamicOnly) {
-                    _state.completeOnboarding(profile);
-                    _state.setIslamicOnly(islamicOnly);
-                    setState(() => _stage = _Stage.app);
-                  },
+                  child: RiskOnboardingFlow(
+                    onComplete: (profile, islamicOnly) {
+                      _state.completeOnboarding(profile);
+                      _state.setIslamicOnly(islamicOnly);
+                      setState(() => _stage = _Stage.app);
+                    },
+                  ),
                 ),
-              _Stage.app => AppShell(
+              _Stage.app => LoadGate(
                   key: const ValueKey('app'),
-                  onExit: () => setState(() => _stage = _Stage.landing),
-                  onRetakeRiskQuiz: () => setState(() => _stage = _Stage.onboarding),
+                  child: AppShell(
+                    onExit: () => setState(() => _stage = _Stage.landing),
+                    onRetakeRiskQuiz: () => setState(() => _stage = _Stage.onboarding),
+                  ),
                 ),
             },
           ),

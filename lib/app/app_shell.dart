@@ -10,6 +10,7 @@ import '../pages/portfolio_page.dart';
 import '../pages/settings_page.dart';
 import '../pages/zakat_page.dart';
 import '../theme/app_theme.dart';
+import '../widgets/load_gate.dart';
 import '../widgets/nav_bar.dart';
 
 /// The signed-in application. One shell, seven destinations, and a keyboard
@@ -101,12 +102,13 @@ class _AppShellState extends State<AppShell> {
                 theme.prefs.copyWith(compactNumbers: !theme.prefs.compactNumbers),
               ),
             ),
-            PaletteAction(
-              label: 'Reset the demo',
-              hint: 'Puts every confirmed entry back in the inbox',
-              icon: Icons.restart_alt_rounded,
-              run: app.resetDemo,
-            ),
+            if (app.isDemoMode)
+              PaletteAction(
+                label: 'Reset the demo',
+                hint: 'Puts every confirmed entry back in the inbox',
+                icon: Icons.restart_alt_rounded,
+                run: app.resetDemo,
+              ),
             if (widget.onExit != null)
               PaletteAction(
                 label: 'Back to the landing page',
@@ -183,6 +185,7 @@ class _AppShellState extends State<AppShell> {
           showWordmark: compact,
           onMenu: compact ? _openDrawer : null,
         ),
+        const SaveErrorBanner(),
         Expanded(
           child: Focus(
             autofocus: true,
