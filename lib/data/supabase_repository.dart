@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 import '../models/models.dart';
@@ -92,9 +94,14 @@ class SupabaseClientGateway implements SupabaseGateway {
 /// is sent, and every failure comes out as a [RepositoryException] whose
 /// message can be shown as it is.
 class SupabaseRepository implements PortfolioRepository {
-  SupabaseRepository(this._db);
+  SupabaseRepository(this._db, {this.timeout = defaultTimeout});
 
   final SupabaseGateway _db;
+
+  /// How long any one call may take before it fails with a timeout message.
+  final Duration timeout;
+
+  static const Duration defaultTimeout = Duration(seconds: 15);
 
   /// Profile writes run one after another, so the last setting changed is
   /// the last one saved even if an earlier request is slow.
@@ -295,18 +302,42 @@ class SupabaseRepository implements PortfolioRepository {
         code: 'not_found',
       );
 
-  /// Runs [body] and turns any failure into a [RepositoryException].
-  static Future<T> _guard<T>(Future<T> Function() body) async {
+  /// Runs [body] and turns any failure into a [RepositoryException]. A call
+  /// that gets no answer within [timeout] fails too, so no loading state or
+  /// busy button waits forever.
+  Future<T> _guard<T>(Future<T> Function() body) async {
     try {
-      return await body();
+      return await body().timeout(timeout);
     } on RepositoryException {
       rethrow;
+    } on TimeoutException {
+      throw RepositoryException(timeoutMessage(timeout), code: RepositoryException.timeoutCode);
     } catch (e) {
       throw RepositoryException(describeDataError(e), code: _codeOf(e));
     }
   }
 
-  static String? _codeOf(Object e) => e is sb.PostgrestException ? e.code : null;
+  /// Session problems get one code, whichever way the server reported them,
+  /// so `AppState` can send the user back to sign-in.
+  static String? _codeOf(Object e) {
+    if (isSessionError(e)) return RepositoryException.sessionExpiredCode;
+    return e is sb.PostgrestException ? e.code : null;
+  }
+}
+
+/// Shown when the server did not answer in time. A write may still have
+/// landed, so it says how to find out rather than claim nothing changed.
+String timeoutMessage(Duration timeout) =>
+    'The server did not answer within ${timeout.inSeconds} seconds. Check your internet '
+    'connection and try again; if you were saving a change, reload to see whether it was kept.';
+
+/// Whether [error] means the server no longer accepts the session: an
+/// expired or revoked token (PostgREST `PGRST301`/`PGRST303`, HTTP 401, or a
+/// "JWT expired" message).
+bool isSessionError(Object error) {
+  if (error is! sb.PostgrestException) return false;
+  return const {'PGRST301', 'PGRST303', '401'}.contains(error.code) ||
+      error.message.toLowerCase().contains('jwt expired');
 }
 
 final _uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
@@ -324,6 +355,7 @@ String describeDataError(Object error) {
   if (error is sb.PostgrestException) {
     final constraint = RegExp(r'constraint "([^"]+)"').firstMatch(error.message)?[1];
     final which = constraint == null ? '' : ' ($constraint)';
+    if (isSessionError(error)) return 'Your session has expired. Sign in again.';
     switch (error.code) {
       case '23514':
         return 'The database refused a value that is out of range$which. Check the numbers and try again.';
@@ -337,14 +369,8 @@ String describeDataError(Object error) {
         return 'A number is too large to save.';
       case '42501':
         return 'You do not have permission to change this. Sign out and sign in again.';
-      case 'PGRST301':
-      case 'PGRST303':
-        return 'Your session has expired. Sign in again.';
       case 'PGRST116':
         return 'The entry was not found. Reload and try again.';
-    }
-    if (error.message.toLowerCase().contains('jwt expired')) {
-      return 'Your session has expired. Sign in again.';
     }
     return 'The database refused the request: ${error.message}';
   }

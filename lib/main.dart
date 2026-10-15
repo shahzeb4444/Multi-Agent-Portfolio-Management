@@ -39,6 +39,15 @@ Future<void> main() async {
       : const MizanApp());
 }
 
+/// On the sign-in page after the session ended without the user signing out.
+const String sessionEndedNotice = 'You were signed out because your session expired or was '
+    'ended on another device. Sign in again to continue.';
+
+/// On the sign-in page after the server refused the session during a load or
+/// a save.
+const String sessionRefusedNotice = 'Your session has expired, so your saved data could not '
+    'be reached. Sign in again to continue; a change you were making just then was not saved.';
+
 /// Shown instead of a crash when Supabase is configured but cannot start.
 class StartupErrorApp extends StatelessWidget {
   const StartupErrorApp({super.key, required this.message});
@@ -116,6 +125,14 @@ class _MizanAppState extends State<MizanApp> {
   /// Bumped on sign-out to rebuild the stages from scratch.
   int _generation = 0;
 
+  /// Shown on the sign-in page after the session ended without the user
+  /// signing out (expired, revoked, or refused by the server).
+  String? _signInNotice;
+
+  /// True while the user's own sign-out runs, so the session stream's "signed
+  /// out" is not mistaken for an expired session.
+  bool _signingOut = false;
+
   AuthService? get _auth => widget.auth;
 
   @override
@@ -133,7 +150,21 @@ class _MizanAppState extends State<MizanApp> {
     _sessionSub = _auth?.sessionChanges.listen(_onSessionChanged);
   }
 
-  AppState _newState() => AppState(repository: widget.repository?.call());
+  AppState _newState() =>
+      AppState(repository: widget.repository?.call())..addListener(_onStateChanged);
+
+  /// The server refused the session during a load or a save: end it here
+  /// too and ask for a fresh sign-in rather than keep failing.
+  void _onStateChanged() {
+    if (_auth == null || !_state.sessionExpired || !mounted) return;
+    if (_stage == _Stage.signIn) return;
+    // A restored session can be refused while the landing page shows; the
+    // message then waits for the sign-in page.
+    _endSession(notice: sessionRefusedNotice, stayOnLanding: _stage == _Stage.landing);
+    // Clears the stored session; its "signed out" event finds the gate
+    // already on the sign-in page and does nothing more.
+    _auth!.signOut();
+  }
 
   /// Makes [_state] hold [userId]'s data: loads it the first time, and swaps
   /// in a fresh state if another user's data is loaded.
@@ -160,13 +191,16 @@ class _MizanAppState extends State<MizanApp> {
   void _onSessionChanged(AuthSession? session) {
     if (!mounted) return;
     if (session == null) {
-      // Signed out here or elsewhere, or the session expired: nothing past
-      // the landing page may stay on screen.
-      if (_stage != _Stage.landing && _stage != _Stage.signIn) _toLandingSignedOut();
+      // Nothing past the landing page may stay on screen. The user's own
+      // sign-out goes to the landing page; a session that expired or was
+      // ended elsewhere goes to sign-in, saying why.
+      if (_stage != _Stage.landing && _stage != _Stage.signIn) {
+        _endSession(notice: _signingOut ? null : sessionEndedNotice);
+      }
     } else if (_loadedFor != null && session.userId != _loadedFor) {
       // A different account signed in elsewhere in this browser: drop the
       // last one's data rather than show it under the new session.
-      _toLandingSignedOut();
+      _endSession();
     } else if (_stage == _Stage.signIn) {
       _goHome(session);
     }
@@ -175,17 +209,21 @@ class _MizanAppState extends State<MizanApp> {
   void _goHome(AuthSession session) => setState(() {
         _startFor(session.userId);
         _stage = _Stage.home;
+        _signInNotice = null;
       });
 
-  /// Back to the landing page with a fresh [AppState], so whatever the last
-  /// account had in memory is gone before anyone else signs in.
-  void _toLandingSignedOut() {
+  /// Back to the landing page (or, with a [notice], to sign-in showing it)
+  /// with a fresh [AppState], so whatever the last account had in memory is
+  /// gone before anyone else signs in.
+  void _endSession({String? notice, bool stayOnLanding = false}) {
     final old = _state;
+    old.removeListener(_onStateChanged);
     setState(() {
       _state = _newState();
       if (_auth == null) _state.load();
       _loadedFor = null;
-      _stage = _Stage.landing;
+      _stage = notice == null || stayOnLanding ? _Stage.landing : _Stage.signIn;
+      _signInNotice = notice;
       // A hard cut rather than a fade: nothing of the last account stays on
       // screen, and its pages are gone before the dialogs below are closed.
       _generation++;
@@ -201,8 +239,14 @@ class _MizanAppState extends State<MizanApp> {
   }
 
   Future<AuthResult> _signOut() async {
-    final result = await _auth!.signOut();
-    if (result.isSuccess && mounted && _stage != _Stage.landing) _toLandingSignedOut();
+    _signingOut = true;
+    final AuthResult result;
+    try {
+      result = await _auth!.signOut();
+    } finally {
+      _signingOut = false;
+    }
+    if (result.isSuccess && mounted && _stage != _Stage.landing) _endSession();
     return result;
   }
 
@@ -282,11 +326,15 @@ class _MizanAppState extends State<MizanApp> {
               _Stage.signIn => SignInPage(
                   key: const ValueKey('sign-in'),
                   auth: _auth!,
+                  notice: _signInNotice,
                   onSignedIn: () {
                     final session = _auth?.currentSession;
                     if (_stage == _Stage.signIn && session != null) _goHome(session);
                   },
-                  onBack: () => setState(() => _stage = _Stage.landing),
+                  onBack: () => setState(() {
+                    _stage = _Stage.landing;
+                    _signInNotice = null;
+                  }),
                 ),
               // Past this point the pages need data: show loading or the load
               // error (with a retry) until AppState is ready. Only then is the

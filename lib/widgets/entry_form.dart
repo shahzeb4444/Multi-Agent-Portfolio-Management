@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_state.dart';
 import '../data/validation.dart';
 import '../theme/app_theme.dart';
 import 'common_widgets.dart';
@@ -343,7 +344,8 @@ class DateField extends StatelessWidget {
   final String? help;
 
   Future<void> _pick(BuildContext context) async {
-    final now = DateTime.now();
+    // The app's "today": the demo date in demo mode, the real one otherwise.
+    final now = AppScope.read(context).today;
     final first = DateTime(1970), last = DateTime(2100, 12, 31);
     var initial = parseDay(controller.text) ?? DateTime(now.year, now.month, now.day);
     if (initial.isBefore(first)) initial = first;

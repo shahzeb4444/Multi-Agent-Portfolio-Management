@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
-import '../data/demo_data.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
@@ -34,7 +33,7 @@ class _GoalsPageState extends State<GoalsPage> {
     final goals = context.app.goals;
 
     final totalToday = goals.fold(0.0, (s, g) => s + g.targetToday);
-    final totalFuture = goals.fold(0.0, (s, g) => s + g.targetAtDate(kToday));
+    final totalFuture = goals.fold(0.0, (s, g) => s + g.targetAtDate(context.app.today));
     final totalSaved = goals.fold(0.0, (s, g) => s + g.saved);
     final monthly = goals.fold(0.0, (s, g) => s + g.monthly);
 
@@ -177,10 +176,10 @@ class _GoalCard extends StatelessWidget {
     final n = context.prefs.compactNumbers;
     final g = goal;
 
-    final target = futureMoney ? g.targetAtDate(kToday) : g.targetToday;
+    final target = futureMoney ? g.targetAtDate(context.app.today) : g.targetToday;
     final pct = (g.saved / target * 100).clamp(0, 100).toDouble();
     // A target date already passed counts as no months left, not negative.
-    final monthsLeft = ((g.targetDate.difference(kToday).inDays) / 30.44).round().clamp(0, 100000);
+    final monthsLeft = ((g.targetDate.difference(context.app.today).inDays) / 30.44).round().clamp(0, 100000);
     final projected = g.saved + g.monthly * monthsLeft;
     final shortfall = target - projected;
     final onTrack = shortfall <= 0;
@@ -293,8 +292,8 @@ class _LiquidityWarning extends StatelessWidget {
         tone: CalloutTone.warn,
         title: 'Your goals are funded, on paper, by things you cannot sell',
         text: 'These ${app.goals.length == 4 ? 'four' : '${app.goals.length}'} goals need '
-            '${Money.pkr(app.goals.fold(0.0, (s, g) => s + g.targetAtDate(kToday)), compactStyle: n)} '
-            'between now and ${app.goals.map((g) => g.targetDate.year).fold(kToday.year, (a, b) => b > a ? b : a)}, '
+            '${Money.pkr(app.goals.fold(0.0, (s, g) => s + g.targetAtDate(context.app.today)), compactStyle: n)} '
+            'between now and ${app.goals.map((g) => g.targetDate.year).fold(context.app.today.year, (a, b) => b > a ? b : a)}, '
             'and your net worth covers that several times over. But '
             '${app.propertyShare.toStringAsFixed(0)}% of what you own is property, and the '
             'emergency fund is the only goal that is genuinely liquid. A goal you can only '

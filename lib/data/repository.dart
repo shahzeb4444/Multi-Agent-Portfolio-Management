@@ -11,6 +11,15 @@ class RepositoryException implements Exception {
   final String message;
   final String? code;
 
+  /// The server no longer accepts the session (expired, revoked, or signed
+  /// out elsewhere): the user has to sign in again.
+  bool get isSessionExpired => code == sessionExpiredCode || code == 'signed_out';
+
+  static const String sessionExpiredCode = 'session_expired';
+
+  /// A call that got no answer in time ([SupabaseRepository]'s timeout).
+  static const String timeoutCode = 'timeout';
+
   @override
   String toString() => message;
 }

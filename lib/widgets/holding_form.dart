@@ -191,7 +191,7 @@ class _HoldingFormState extends State<HoldingForm> {
       invested: parseAmount(_invested.text) ?? 0,
       valuationSource: source,
       liquidity: _liquidity,
-      lastPriced: valueChanged ? app.priceTime : o.lastPriced,
+      lastPriced: valueChanged ? app.today : o.lastPriced,
       quantity: counted ? parseAmount(_quantity.text) : null,
       unit: counted ? nonEmpty(_unit.text) : null,
       unitPrice: counted ? parseAmount(_unitPrice.text) : null,

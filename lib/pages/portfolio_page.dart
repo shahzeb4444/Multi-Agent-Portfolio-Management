@@ -157,7 +157,7 @@ class _Summary extends StatelessWidget {
               dense: true,
               title: '${staleList.length} valuation${staleList.length == 1 ? '' : 's'} need refreshing',
               text: staleList
-                  .map((h) => '${h.name} (${h.stalenessDays(kToday)} days)')
+                  .map((h) => '${h.name} (${h.stalenessDays(context.app.today)} days)')
                   .join(' · '),
             ),
           ],

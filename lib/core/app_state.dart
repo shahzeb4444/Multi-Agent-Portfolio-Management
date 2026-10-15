@@ -18,23 +18,30 @@ class AppState extends ChangeNotifier {
   /// always has (D9). The demo repository is in memory, so its data is copied
   /// in synchronously and the state starts [LoadState.ready]; any other
   /// repository starts [LoadState.loading] until [load] completes.
-  AppState({PortfolioRepository? repository})
+  ///
+  /// [clock] is the real time outside demo mode (see [today]); tests pass a
+  /// fixed one.
+  AppState({PortfolioRepository? repository, DateTime Function()? clock})
       : _repository = repository ?? DemoRepository(),
-        _signals = List.of(demoSignals) {
+        _clock = clock ?? DateTime.now {
     final repo = _repository;
     if (repo is DemoRepository) {
       _apply(repo.snapshot);
       _loadState = LoadState.ready;
+      // The Inbox's detected messages are demo content (D2). On saved data
+      // they would act on holdings the user never had, so there are none.
+      _signals = List.of(demoSignals);
     }
   }
 
   final PortfolioRepository _repository;
+  final DateTime Function() _clock;
 
   List<Holding> _holdings = [];
   List<Liability> _liabilities = [];
   List<Goal> _goals = [];
   List<Committee> _committees = [];
-  List<Signal> _signals;
+  List<Signal> _signals = [];
   UserProfile _profile = const UserProfile();
 
   /// Newest first.
@@ -72,6 +79,26 @@ class AppState extends ChangeNotifier {
   /// "Reset the demo" are hidden otherwise (D8).
   bool get isDemoMode => _repository is DemoRepository;
 
+  /// "Now" for everything measured against the present: staleness, the zakat
+  /// countdown, goal projections, the date in the heading, revalue and form
+  /// defaults. Demo mode keeps the fixed date the demo data is written
+  /// around; saved data uses the real clock.
+  DateTime get today => isDemoMode ? kToday : _clock();
+
+  /// Who the activity log says made a change: the demo persona's initials in
+  /// demo mode, and "You" on a real account.
+  String get _who => isDemoMode ? Persona.initials : 'You';
+
+  /// Set when the server refused the session (expired or revoked) during a
+  /// load or a save. The gate in main.dart then signs out and asks for a
+  /// fresh sign-in, with a message.
+  bool get sessionExpired => _sessionExpired;
+  bool _sessionExpired = false;
+
+  void _noteFailure(Object e) {
+    if (e is RepositoryException && e.isSessionExpired) _sessionExpired = true;
+  }
+
   LoadState get loadState => _loadState;
 
   /// Set when [loadState] is [LoadState.error].
@@ -101,6 +128,7 @@ class AppState extends ChangeNotifier {
       _apply(await _fetch());
       _loadState = LoadState.ready;
     } catch (e) {
+      _noteFailure(e);
       _loadError = e.toString();
       _loadState = LoadState.error;
     }
@@ -152,12 +180,14 @@ class AppState extends ChangeNotifier {
     try {
       seeded = await _repository.seedDemoPortfolio();
     } catch (e) {
+      _noteFailure(e);
       _seedError = 'Could not load the demo portfolio. $e';
     }
     if (_seedError == null) {
       try {
         _apply(await _fetch());
       } catch (e) {
+        _noteFailure(e);
         _seedError = seeded
             ? 'The demo portfolio was added but could not be shown. Reload to see it. ($e)'
             : 'Could not reload your portfolio. $e';
@@ -193,6 +223,7 @@ class AppState extends ChangeNotifier {
       return true;
     } catch (e) {
       rollback();
+      _noteFailure(e);
       _saveError = '$failure The change was undone. ($e)';
       notifyListeners();
       return false;
@@ -202,11 +233,6 @@ class AppState extends ChangeNotifier {
   ActivityEntry _entry(String message) =>
       ActivityEntry(message: message, createdAt: DateTime.now());
 
-  /// The time stamped on a value the user changes. Demo mode keeps the fixed
-  /// demo date so staleness reads as it always has; saved data gets the real
-  /// clock, so nothing in the database carries an invented date.
-  DateTime get priceTime => isDemoMode ? kToday : DateTime.now();
-
   /// Appends to the audit trail after the change it describes has been saved.
   /// If only the log write fails, the change stays (it is saved) and the
   /// missing entry is reported rather than silently dropped.
@@ -214,6 +240,7 @@ class AppState extends ChangeNotifier {
     try {
       await _repository.addActivity(entry);
     } catch (e) {
+      _noteFailure(e);
       _activity.remove(entry);
       _saveError = 'The change was saved, but its activity log entry was not. ($e)';
       notifyListeners();
@@ -292,9 +319,9 @@ class AppState extends ChangeNotifier {
       .where((h) =>
           (h.valuationSource == ValuationSource.manual ||
               h.valuationSource == ValuationSource.estimated) &&
-          h.stalenessDays(kToday) >= days)
+          h.stalenessDays(today) >= days)
       .toList()
-    ..sort((a, b) => b.stalenessDays(kToday).compareTo(a.stalenessDays(kToday)));
+    ..sort((a, b) => b.stalenessDays(today).compareTo(a.stalenessDays(today)));
 
   List<Holding> get screenFailures => _holdings
       .where((h) =>
@@ -318,8 +345,30 @@ class AppState extends ChangeNotifier {
 
   /// Zakat is owed on a lunar year, so the Gregorian date drifts ~11 days
   /// earlier each year. Hard-coded for the demo.
-  DateTime get zakatDate => DateTime(2026, 10, 21);
-  int get daysToZakat => zakatDate.difference(kToday).inDays;
+  ///
+  /// The user's own hawl date cannot be entered yet, so outside demo mode
+  /// this is the demo date carried forward a lunar year (354 days) at a time
+  /// until it is not in the past, and pages label it a sample date
+  /// ([zakatDateIsSample]).
+  DateTime get zakatDate {
+    var d = DateTime(2026, 10, 21);
+    if (isDemoMode) return d;
+    final t = today;
+    final start = DateTime(t.year, t.month, t.day);
+    while (d.isBefore(start)) {
+      d = d.add(const Duration(days: 354));
+    }
+    return d;
+  }
+
+  bool get zakatDateIsSample => !isDemoMode;
+
+  /// Demo mode counts from the demo clock exactly as before; saved data
+  /// counts whole days from the start of today.
+  int get daysToZakat {
+    final t = today;
+    return zakatDate.difference(isDemoMode ? t : DateTime(t.year, t.month, t.day)).inDays;
+  }
 
   // --- signals ------------------------------------------------------------
 
@@ -343,7 +392,7 @@ class AppState extends ChangeNotifier {
 
     _signals[i] = sig.copyWith(status: SignalStatus.confirmed);
     _applyToPortfolio(sig);
-    _logSessionOnly('${Persona.initials} confirmed "${sig.title}" · ${sig.sender}');
+    _logSessionOnly('$_who confirmed "${sig.title}" · ${sig.sender}');
     notifyListeners();
   }
 
@@ -351,7 +400,7 @@ class AppState extends ChangeNotifier {
     final i = _signals.indexWhere((s) => s.id == id);
     if (i == -1) return;
     _signals[i] = _signals[i].copyWith(status: SignalStatus.ignored);
-    _logSessionOnly('${Persona.initials} dismissed "${_signals[i].title}"');
+    _logSessionOnly('$_who dismissed "${_signals[i].title}"');
     notifyListeners();
   }
 
@@ -362,7 +411,7 @@ class AppState extends ChangeNotifier {
     final i = _signals.indexWhere((s) => s.id == id);
     if (i == -1) return;
     _signals[i] = _signals[i].copyWith(status: SignalStatus.miscellaneous);
-    _logSessionOnly('${Persona.initials} filed "${_signals[i].title}" under Miscellaneous');
+    _logSessionOnly('$_who filed "${_signals[i].title}" under Miscellaneous');
     notifyListeners();
   }
 
@@ -397,14 +446,14 @@ class AppState extends ChangeNotifier {
       case SignalKind.contribution:
         _holdings[i] = h.copyWith(
           value: h.value + sig.amount * direction,
-          lastPriced: kToday,
+          lastPriced: today,
         );
       case SignalKind.valuation:
         // A valuation restates rather than adds, and it downgrades the holding
         // to an explicit estimate so the UI can keep saying so.
         _holdings[i] = h.copyWith(
           value: direction == 1 ? 17900000 : h.value,
-          lastPriced: direction == 1 ? kToday : h.lastPriced,
+          lastPriced: direction == 1 ? today : h.lastPriced,
           valuationSource: ValuationSource.estimated,
         );
       case SignalKind.income:
@@ -412,10 +461,10 @@ class AppState extends ChangeNotifier {
         // signals is the holding itself.
         _holdings[i] = h.copyWith(
           value: h.value + sig.amount * direction,
-          lastPriced: kToday,
+          lastPriced: today,
         );
       case SignalKind.sell:
-        _holdings[i] = h.copyWith(value: h.value - sig.amount * direction, lastPriced: kToday);
+        _holdings[i] = h.copyWith(value: h.value - sig.amount * direction, lastPriced: today);
       case SignalKind.transfer:
       case SignalKind.expense:
         break;
@@ -440,7 +489,7 @@ class AppState extends ChangeNotifier {
         setList: (l) => _holdings = l,
         save: _repository.addHolding,
         problem: holdingProblem(h),
-        message: '${Persona.initials} added "${h.name}" manually',
+        message: '$_who added "${h.name}" manually',
         failure: 'Could not save "${h.name}".',
       );
 
@@ -452,7 +501,7 @@ class AppState extends ChangeNotifier {
         setList: (l) => _holdings = l,
         save: _repository.updateHolding,
         problem: holdingProblem(h),
-        message: '${Persona.initials} edited "${h.name}"',
+        message: '$_who edited "${h.name}"',
         failure: 'Could not save your changes to "${h.name}".',
       );
 
@@ -462,7 +511,7 @@ class AppState extends ChangeNotifier {
         list: () => _holdings,
         setList: (l) => _holdings = l,
         delete: _repository.deleteHolding,
-        message: (h) => '${Persona.initials} deleted "${h.name}"',
+        message: (h) => '$_who deleted "${h.name}"',
         failure: (h) => 'Could not delete "${h.name}".',
       );
 
@@ -472,7 +521,7 @@ class AppState extends ChangeNotifier {
         setList: (x) => _liabilities = x,
         save: _repository.addLiability,
         problem: liabilityProblem(l),
-        message: '${Persona.initials} added the liability "${l.name}"',
+        message: '$_who added the liability "${l.name}"',
         failure: 'Could not save "${l.name}".',
       );
 
@@ -483,7 +532,7 @@ class AppState extends ChangeNotifier {
         setList: (x) => _liabilities = x,
         save: _repository.updateLiability,
         problem: liabilityProblem(l),
-        message: '${Persona.initials} edited the liability "${l.name}"',
+        message: '$_who edited the liability "${l.name}"',
         failure: 'Could not save your changes to "${l.name}".',
       );
 
@@ -493,7 +542,7 @@ class AppState extends ChangeNotifier {
         list: () => _liabilities,
         setList: (x) => _liabilities = x,
         delete: _repository.deleteLiability,
-        message: (l) => '${Persona.initials} deleted the liability "${l.name}"',
+        message: (l) => '$_who deleted the liability "${l.name}"',
         failure: (l) => 'Could not delete "${l.name}".',
       );
 
@@ -503,7 +552,7 @@ class AppState extends ChangeNotifier {
         setList: (x) => _goals = x,
         save: _repository.addGoal,
         problem: goalProblem(g),
-        message: '${Persona.initials} added the goal "${g.name}"',
+        message: '$_who added the goal "${g.name}"',
         failure: 'Could not save "${g.name}".',
       );
 
@@ -514,7 +563,7 @@ class AppState extends ChangeNotifier {
         setList: (x) => _goals = x,
         save: _repository.updateGoal,
         problem: goalProblem(g),
-        message: '${Persona.initials} edited the goal "${g.name}"',
+        message: '$_who edited the goal "${g.name}"',
         failure: 'Could not save your changes to "${g.name}".',
       );
 
@@ -524,7 +573,7 @@ class AppState extends ChangeNotifier {
         list: () => _goals,
         setList: (x) => _goals = x,
         delete: _repository.deleteGoal,
-        message: (g) => '${Persona.initials} deleted the goal "${g.name}"',
+        message: (g) => '$_who deleted the goal "${g.name}"',
         failure: (g) => 'Could not delete "${g.name}".',
       );
 
@@ -534,7 +583,7 @@ class AppState extends ChangeNotifier {
         setList: (x) => _committees = x,
         save: _repository.addCommittee,
         problem: committeeProblem(c),
-        message: '${Persona.initials} added the committee "${c.name}"',
+        message: '$_who added the committee "${c.name}"',
         failure: 'Could not save "${c.name}".',
       );
 
@@ -545,7 +594,7 @@ class AppState extends ChangeNotifier {
         setList: (x) => _committees = x,
         save: _repository.updateCommittee,
         problem: committeeProblem(c),
-        message: '${Persona.initials} edited the committee "${c.name}"',
+        message: '$_who edited the committee "${c.name}"',
         failure: 'Could not save your changes to "${c.name}".',
       );
 
@@ -555,7 +604,7 @@ class AppState extends ChangeNotifier {
         list: () => _committees,
         setList: (x) => _committees = x,
         delete: _repository.deleteCommittee,
-        message: (c) => '${Persona.initials} deleted the committee "${c.name}"',
+        message: (c) => '$_who deleted the committee "${c.name}"',
         failure: (c) => 'Could not delete "${c.name}".',
       );
 
@@ -684,10 +733,10 @@ class AppState extends ChangeNotifier {
     final previous = _holdings[i];
     final next = previous.copyWith(
       value: newValue,
-      lastPriced: priceTime,
+      lastPriced: today,
       valuationSource: ValuationSource.manual,
     );
-    final entry = _entry('${Persona.initials} revalued "${previous.name}"');
+    final entry = _entry('$_who revalued "${previous.name}"');
     _holdings[i] = next;
     _activity.insert(0, entry);
     notifyListeners();

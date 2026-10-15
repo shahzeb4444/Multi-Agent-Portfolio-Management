@@ -522,7 +522,7 @@ class _TaxSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionHeading(
-            title: 'Tax — ${Dates.taxYear(kToday)}',
+            title: 'Tax — ${Dates.taxYear(app.today)}',
             eyebrow: 'FBR · 1 July 2026 to 30 June 2027',
             subtitle: 'Different year, different rules, same balance sheet. Zakat taxes what '
                 'you own; this taxes what it earned.',

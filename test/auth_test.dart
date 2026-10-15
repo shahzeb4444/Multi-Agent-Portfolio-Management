@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
@@ -93,6 +95,19 @@ void main() {
           contains('not confirmed'));
       expect(describeAuthError(const sb.AuthException('x', code: 'user_already_exists')),
           contains('already exists'));
+    });
+
+    test('a timeout says so', () {
+      expect(describeAuthError(TimeoutException('slow')), authTimeoutMessage);
+    });
+
+    test('SupabaseAuthService gives up on a server that never answers', () async {
+      final auth = SupabaseAuthService(_HangingGoTrue(), const Duration(milliseconds: 40));
+      final signIn = await auth.signIn(email: _email, password: _password);
+      expect(signIn.outcome, AuthOutcome.failure);
+      expect(signIn.message, authTimeoutMessage);
+      expect((await auth.signUp(email: _email, password: _password)).message, authTimeoutMessage);
+      expect((await auth.signOut()).message, authTimeoutMessage);
     });
 
     test('unknown codes fall back to the server message', () {
@@ -192,7 +207,9 @@ void main() {
       expect(_onLanding, findsNothing);
     });
 
-    testWidgets('an expired session returns to landing and closes open dialogs',
+    // Step 6: an expired session goes to sign-in with a message (it used to
+    // go to the landing page silently).
+    testWidgets('an expired session returns to sign-in with a message and closes open dialogs',
         (tester) async {
       final auth = FakeAuthService(signedInAs: const AuthSession(userId: 'u1', email: _email));
       await _start(tester, auth);
@@ -207,8 +224,46 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
       }
 
-      expect(_onLanding, findsOneWidget);
+      expect(_onSignIn, findsOneWidget);
+      expect(find.byKey(const ValueKey('session-notice')), findsOneWidget);
+      expect(find.text(sessionEndedNotice), findsOneWidget);
       expect(find.text('Not now'), findsNothing);
+      expect(find.text('Overview'), findsNothing);
+    });
+
+    testWidgets('the session notice goes once the user signs in again', (tester) async {
+      final auth = FakeAuthService(
+        accounts: {_email: _password},
+        signedInAs: const AuthSession(userId: 'u1', email: _email),
+      );
+      await _start(tester, auth);
+      await _enter(tester);
+      await _skipQuiz(tester);
+
+      auth.expireSession();
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('session-notice')), findsOneWidget);
+
+      await _fillAndSubmit(tester, _email, _password);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('session-notice')), findsNothing);
+      expect(_onSignIn, findsNothing);
+    });
+
+    testWidgets('signing out yourself goes to landing with no expiry message', (tester) async {
+      final auth = FakeAuthService(signedInAs: const AuthSession(userId: 'u1', email: _email));
+      await _start(tester, auth);
+      await _enter(tester);
+      await _skipQuiz(tester);
+      await _openSettings(tester);
+
+      await tester.tap(find.text('Sign out'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      expect(_onLanding, findsOneWidget);
+      await _enter(tester);
+      expect(_onSignIn, findsOneWidget);
+      expect(find.byKey(const ValueKey('session-notice')), findsNothing);
     });
 
     testWidgets('demo mode has no sign-out and no account panel', (tester) async {
@@ -338,4 +393,33 @@ void main() {
       expect(_onQuiz, findsOneWidget);
     });
   });
+}
+
+/// A GoTrue client whose calls never answer. Nothing reaches the network.
+class _HangingGoTrue extends sb.GoTrueClient {
+  _HangingGoTrue() : super(url: 'http://localhost:9', autoRefreshToken: false);
+
+  @override
+  Future<sb.AuthResponse> signInWithPassword({
+    String? email,
+    String? phone,
+    required String password,
+    String? captchaToken,
+  }) =>
+      Completer<sb.AuthResponse>().future;
+
+  @override
+  Future<sb.AuthResponse> signUp({
+    String? email,
+    String? phone,
+    required String password,
+    String? emailRedirectTo,
+    Map<String, dynamic>? data,
+    String? captchaToken,
+    sb.OtpChannel channel = sb.OtpChannel.sms,
+  }) =>
+      Completer<sb.AuthResponse>().future;
+
+  @override
+  Future<void> signOut({sb.SignOutScope scope = sb.SignOutScope.local}) => Completer<void>().future;
 }

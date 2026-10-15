@@ -15,11 +15,20 @@ import '../widgets/nav_bar.dart';
 /// also follows the service's session stream.
 /// ---------------------------------------------------------------------------
 class SignInPage extends StatefulWidget {
-  const SignInPage({super.key, required this.auth, required this.onSignedIn, this.onBack});
+  const SignInPage({
+    super.key,
+    required this.auth,
+    required this.onSignedIn,
+    this.onBack,
+    this.notice,
+  });
 
   final AuthService auth;
   final VoidCallback onSignedIn;
   final VoidCallback? onBack;
+
+  /// Shown above the form on arrival, e.g. why the last session ended.
+  final String? notice;
 
   @override
   State<SignInPage> createState() => _SignInPageState();
@@ -37,6 +46,9 @@ class _SignInPageState extends State<SignInPage> {
   bool _obscure = true;
   String? _error;
   String? _notice;
+
+  /// Why the last session ended; cleared once the user tries again.
+  late String? _sessionNotice = widget.notice;
 
   static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
@@ -83,6 +95,7 @@ class _SignInPageState extends State<SignInPage> {
       _submitted = true;
       _error = null;
       _notice = null;
+      _sessionNotice = null;
     });
     if (!(_form.currentState?.validate() ?? false)) return;
 
@@ -225,6 +238,16 @@ class _SignInPageState extends State<SignInPage> {
                                           ? 'Account not created'
                                           : 'Could not sign you in',
                                       text: _error!,
+                                      dense: true,
+                                    ),
+                                  ],
+                                  if (_sessionNotice != null) ...[
+                                    const SizedBox(height: Insets.md),
+                                    Callout(
+                                      key: const ValueKey('session-notice'),
+                                      tone: CalloutTone.warn,
+                                      title: 'Signed out',
+                                      text: _sessionNotice!,
                                       dense: true,
                                     ),
                                   ],

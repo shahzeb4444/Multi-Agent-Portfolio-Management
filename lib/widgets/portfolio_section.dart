@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
-import '../data/demo_data.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
@@ -88,7 +87,7 @@ class _Row extends StatelessWidget {
     final c = context.palette;
     final h = holding;
     final tint = c.assetColor(h.assetClass.key);
-    final stale = h.stalenessDays(kToday);
+    final stale = h.stalenessDays(context.app.today);
     final isStale = (h.valuationSource == ValuationSource.manual ||
             h.valuationSource == ValuationSource.estimated) &&
         stale >= 60;
@@ -174,7 +173,7 @@ class _Row extends StatelessWidget {
         ),
         const SizedBox(height: 5),
         Text(
-          isStale ? '$stale days old' : Dates.relative(h.lastPriced, now: kToday),
+          isStale ? '$stale days old' : Dates.relative(h.lastPriced, now: context.app.today),
           style: AppType.body(isStale ? c.caution : c.inkFaint, size: 10.5),
         ),
       ],
@@ -246,7 +245,7 @@ class HoldingDetail extends StatelessWidget {
     final h = holding;
     final compactNums = context.prefs.compactNumbers;
     final tint = c.assetColor(h.assetClass.key);
-    final stale = h.stalenessDays(kToday);
+    final stale = h.stalenessDays(context.app.today);
     final isStale = (h.valuationSource == ValuationSource.manual ||
             h.valuationSource == ValuationSource.estimated) &&
         stale >= 60;

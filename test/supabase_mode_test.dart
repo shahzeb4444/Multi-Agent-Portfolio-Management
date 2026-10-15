@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import 'package:portfolio_app/app/app_shell.dart';
+import 'package:portfolio_app/core/app_state.dart';
 import 'package:portfolio_app/core/auth_service.dart';
 import 'package:portfolio_app/data/demo_data.dart';
 import 'package:portfolio_app/data/supabase_mappers.dart';
@@ -26,6 +29,7 @@ Future<void> _start(
   FakeSupabaseGateway db, {
   FakeAuthService? auth,
   Size size = const Size(1440, 1000),
+  Duration timeout = SupabaseRepository.defaultTimeout,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
@@ -33,7 +37,7 @@ Future<void> _start(
   final a = auth ?? FakeAuthService(signedInAs: _user);
   addTearDown(a.dispose);
 
-  await tester.pumpWidget(MizanApp(auth: a, repository: () => SupabaseRepository(db)));
+  await tester.pumpWidget(MizanApp(auth: a, repository: () => SupabaseRepository(db, timeout: timeout)));
   await tester.pump(const Duration(milliseconds: 600));
   expect(find.text('Open the demo'), findsNothing);
   // On a phone the nav bar's short label is the one on screen.
@@ -154,6 +158,68 @@ void main() {
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle(const Duration(seconds: 1));
       expect(_emptyOverview, findsOneWidget);
+    });
+
+    testWidgets('a load that never answers shows the timeout and a working retry', (tester) async {
+      final db = _onboarded()..hang = true;
+      await _start(tester, db, timeout: const Duration(seconds: 5));
+
+      // pumpAndSettle in _start ran past the timeout: no spinner is left.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.text('Your portfolio could not be loaded'), findsOneWidget);
+      expect(find.textContaining('did not answer within 5 seconds'), findsOneWidget);
+
+      db.hang = false;
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(_emptyOverview, findsOneWidget);
+    });
+
+    testWidgets('a session the server refuses sends the user to sign-in with a message',
+        (tester) async {
+      final db = _onboarded()
+        ..nextError = const sb.PostgrestException(message: 'JWT expired', code: 'PGRST301');
+      final auth = FakeAuthService(signedInAs: _user);
+      await _start(tester, db, auth: auth);
+
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(find.text(sessionRefusedNotice), findsOneWidget);
+      expect(auth.signOutCalls, 1);
+      expect(auth.currentSession, isNull);
+      expect(find.text('Your portfolio could not be loaded'), findsNothing);
+    });
+
+    testWidgets('a session refused during a save also goes to sign-in', (tester) async {
+      final db = _onboarded()..store('holdings', holdingToRow(demoHoldings.first));
+      final auth = FakeAuthService(signedInAs: _user);
+      await _start(tester, db, auth: auth);
+      final app = AppScope.read(tester.element(find.byType(AppShell)));
+
+      db.nextError = const sb.PostgrestException(message: 'JWT expired', code: 'PGRST301');
+      await app.setFiler(true);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      expect(find.text(sessionRefusedNotice), findsOneWidget);
+      expect(auth.currentSession, isNull);
+    });
+
+    testWidgets('a save that fails offline shows the banner and is rolled back', (tester) async {
+      final db = _onboarded()..store('holdings', holdingToRow(demoHoldings.first));
+      await _start(tester, db);
+      final app = AppScope.read(tester.element(find.byType(AppShell)));
+
+      db.nextError = Exception('XMLHttpRequest error');
+      await app.setFiler(true);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      expect(find.text('Not saved'), findsOneWidget);
+      expect(find.textContaining('internet connection'), findsOneWidget);
+      expect(app.isFiler, isFalse);
+      expect(db.profile!['is_filer'], isFalse);
+
+      await tester.tap(find.text('Dismiss'));
+      await tester.pumpAndSettle();
+      expect(find.text('Not saved'), findsNothing);
     });
 
     testWidgets('signing out and in as another user loads that user\'s data', (tester) async {

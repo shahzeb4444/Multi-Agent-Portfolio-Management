@@ -1,10 +1,13 @@
+import 'dart:async';
+
 import 'package:portfolio_app/data/supabase_mappers.dart';
 import 'package:portfolio_app/data/supabase_repository.dart';
 
 /// In-memory [SupabaseGateway] for tests: one user's rows per table, uuid ids
 /// and `created_at` stamps assigned on insert, like the real tables. It does
 /// not enforce check constraints; set [nextError] to make the next call throw
-/// what the real client would.
+/// what the real client would, or [hang] to make every call wait forever
+/// (a server that never answers).
 class FakeSupabaseGateway implements SupabaseGateway {
   FakeSupabaseGateway({DbRow? profile, this.seedResult})
       : profile = profile ??
@@ -41,6 +44,9 @@ class FakeSupabaseGateway implements SupabaseGateway {
   /// Thrown (once) by the next call.
   Object? nextError;
 
+  /// While true, every call waits on a future that never completes.
+  bool hang = false;
+
   /// What `rpc('seed_demo_portfolio')` answers; null means: insert [seedRows]
   /// into `holdings` when it is empty and answer like the real function.
   Object? seedResult;
@@ -55,7 +61,8 @@ class FakeSupabaseGateway implements SupabaseGateway {
   /// Increasing timestamps so "newest first" is well defined.
   String _now() => DateTime.utc(2026, 10, 15, 9).add(Duration(seconds: ++_clock)).toIso8601String();
 
-  void _maybeFail() {
+  Future<void> _maybeFail() async {
+    if (hang) await Completer<void>().future;
     final e = nextError;
     if (e != null) {
       nextError = null;
@@ -72,7 +79,7 @@ class FakeSupabaseGateway implements SupabaseGateway {
 
   @override
   Future<List<DbRow>> select(String table, {List<(String, bool)> orderBy = const []}) async {
-    _maybeFail();
+    await _maybeFail();
     lastOrder[table] = orderBy;
     final rows = [for (final r in tables[table]!) Map<String, dynamic>.of(r)];
     rows.sort((a, b) {
@@ -87,14 +94,14 @@ class FakeSupabaseGateway implements SupabaseGateway {
 
   @override
   Future<DbRow> insert(String table, DbRow row) async {
-    _maybeFail();
+    await _maybeFail();
     sent.add((table, row));
     return Map.of(store(table, row));
   }
 
   @override
   Future<DbRow?> update(String table, String id, DbRow row) async {
-    _maybeFail();
+    await _maybeFail();
     sent.add((table, row));
     final rows = tables[table]!;
     final i = rows.indexWhere((r) => r['id'] == id);
@@ -105,7 +112,7 @@ class FakeSupabaseGateway implements SupabaseGateway {
 
   @override
   Future<bool> delete(String table, String id) async {
-    _maybeFail();
+    await _maybeFail();
     final rows = tables[table]!;
     final before = rows.length;
     rows.removeWhere((r) => r['id'] == id);
@@ -114,14 +121,14 @@ class FakeSupabaseGateway implements SupabaseGateway {
 
   @override
   Future<DbRow?> loadProfile() async {
-    _maybeFail();
+    await _maybeFail();
     final p = profile;
     return p == null ? null : Map.of(p);
   }
 
   @override
   Future<bool> updateProfile(DbRow row) async {
-    _maybeFail();
+    await _maybeFail();
     sent.add(('profiles', row));
     final p = profile;
     if (p == null) return false;
@@ -131,7 +138,7 @@ class FakeSupabaseGateway implements SupabaseGateway {
 
   @override
   Future<Object?> rpc(String function) async {
-    _maybeFail();
+    await _maybeFail();
     rpcCalls++;
     if (seedResult != null) return seedResult;
     if (tables['holdings']!.isNotEmpty) return {'seeded': false, 'reason': 'portfolio is not empty'};

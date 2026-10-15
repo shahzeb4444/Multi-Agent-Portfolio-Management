@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
 /// Who is signed in. Only what the app needs, so nothing outside this file
@@ -62,10 +64,14 @@ abstract class AuthService {
 /// only when both dart-define keys are set). supabase_flutter keeps the
 /// session in the browser's local storage and restores it in `initialize`.
 class SupabaseAuthService implements AuthService {
-  SupabaseAuthService([sb.GoTrueClient? client])
+  SupabaseAuthService([sb.GoTrueClient? client, this.timeout = authTimeout])
       : _auth = client ?? sb.Supabase.instance.client.auth;
 
   final sb.GoTrueClient _auth;
+
+  /// How long a sign-in, sign-up or sign-out may take before it fails with a
+  /// timeout message, so the busy button never spins forever.
+  final Duration timeout;
 
   static AuthSession? _map(sb.Session? s) =>
       s == null ? null : AuthSession(userId: s.user.id, email: s.user.email);
@@ -79,7 +85,7 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<AuthResult> signUp({required String email, required String password}) async {
     try {
-      final res = await _auth.signUp(email: email, password: password);
+      final res = await _auth.signUp(email: email, password: password).timeout(timeout);
       if (res.session == null) return AuthResult.needsConfirmation(email);
       return const AuthResult.success();
     } catch (e) {
@@ -90,7 +96,7 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<AuthResult> signIn({required String email, required String password}) async {
     try {
-      await _auth.signInWithPassword(email: email, password: password);
+      await _auth.signInWithPassword(email: email, password: password).timeout(timeout);
       return const AuthResult.success();
     } catch (e) {
       return AuthResult.failure(describeAuthError(e));
@@ -100,7 +106,7 @@ class SupabaseAuthService implements AuthService {
   @override
   Future<AuthResult> signOut() async {
     try {
-      await _auth.signOut();
+      await _auth.signOut().timeout(timeout);
       return const AuthResult.success();
     } catch (e) {
       return AuthResult.failure(describeAuthError(e));
@@ -112,6 +118,7 @@ class SupabaseAuthService implements AuthService {
 /// https://supabase.com/docs/guides/auth/debugging/error-codes; anything not
 /// listed falls back to the server's own message.
 String describeAuthError(Object error) {
+  if (error is TimeoutException) return authTimeoutMessage;
   if (error is sb.AuthRetryableFetchException) return _network;
   if (error is sb.AuthException) {
     switch (error.code) {
@@ -142,6 +149,11 @@ String describeAuthError(Object error) {
   // The http client fails before Supabase answers: no network, DNS, CORS.
   return _network;
 }
+
+const Duration authTimeout = Duration(seconds: 20);
+
+const String authTimeoutMessage = 'The sign-in server did not answer in time. '
+    'Check your internet connection and try again.';
 
 const String _network =
     'Could not reach the sign-in server. Check your internet connection and try again.';
