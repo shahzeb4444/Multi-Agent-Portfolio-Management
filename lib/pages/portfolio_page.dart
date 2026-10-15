@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/committee_form.dart';
 import '../widgets/holding_form.dart';
 import '../widgets/liability_form.dart';
 import '../widgets/nav_bar.dart';
@@ -80,7 +81,11 @@ class _PortfolioPageState extends State<PortfolioPage> {
           ),
         ),
         const SizedBox(height: Insets.lg),
-        if (_class == null) const _Liabilities(),
+        if (_class == null) ...[
+          const _Liabilities(),
+          const SizedBox(height: Insets.lg),
+          const _CommitteePanel(),
+        ],
       ],
     );
   }
@@ -534,7 +539,8 @@ class CommitteeSchedule extends StatelessWidget {
         Callout(
           tone: CalloutTone.info,
           dense: true,
-          text: 'Organised by ${bc.organiser}. Committees are enforced socially, not legally — '
+          text: '${bc.organiser.isEmpty ? '' : 'Organised by ${bc.organiser}. '}'
+              'Committees are enforced socially, not legally — '
               'there is no registry and no recourse if the circle breaks. We track yours because '
               'about 41% of Pakistani savers use one, and leaving it out of a portfolio makes '
               'the portfolio wrong.',
@@ -559,6 +565,78 @@ class CommitteeSchedule extends StatelessWidget {
           Text(label, style: AppType.body(c.inkMuted, size: 11.5)),
         ],
       );
+}
+
+/// The committee (BC / kameti) the user is in: add one, or edit or delete it.
+/// The schedule itself is drawn under the Committees filter.
+class _CommitteePanel extends StatelessWidget {
+  const _CommitteePanel();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final committees = context.app.committees;
+    final bc = committees.isEmpty ? null : committees.first;
+
+    return Panel(
+      accent: c.assetColor('committee'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionHeading(
+            title: 'Your committee',
+            eyebrow: 'BC / kameti',
+            subtitle: 'The monthly obligation and your payout slot.',
+            size: 19,
+          ),
+          const SizedBox(height: Insets.md),
+          if (bc == null) ...[
+            Text(
+              'No committee recorded.',
+              style: AppType.body(c.inkMuted, size: 12.5),
+            ),
+            const SizedBox(height: Insets.md),
+            AppButton(
+              key: const ValueKey('add-committee'),
+              label: 'Add committee',
+              dense: true,
+              icon: Icons.add_rounded,
+              onPressed: () => showCommitteeForm(context),
+            ),
+          ] else
+            HoverCard(
+              onTap: () => showCommitteeForm(context, committee: bc),
+              semanticLabel: 'Edit ${bc.name}',
+              padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          bc.name,
+                          style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'PKR ${Money.group(bc.monthlyAmount)} a month · ${bc.members} members · '
+                          'month ${bc.currentMonth} · your payout in month ${bc.myPayoutMonth}',
+                          style: AppType.body(c.inkFaint, size: 11.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.edit_outlined, size: 16, color: c.inkFaint),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Liabilities extends StatelessWidget {
