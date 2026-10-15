@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/agent_network.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/live_ask.dart';
 import 'dashboard_page.dart' show VerdictBadge;
 
 /// ---------------------------------------------------------------------------
@@ -151,6 +152,7 @@ class _AgentsPageState extends State<AgentsPage> {
     // screens fold those same suggestions back into the composer as chips,
     // since there's no room to spare on a side panel.
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
+    final live = context.app.hasLiveAgents;
 
     final main = ListView(
       key: const Key('agents-page-scroll'),
@@ -161,6 +163,15 @@ class _AgentsPageState extends State<AgentsPage> {
         Insets.xxl,
       ),
       children: [
+        // With MIZAN_API_URL set (plan step 9) the ask bar is the live one,
+        // and the pre-run sessions follow as examples. Without it the page
+        // is exactly the demo it always was.
+        if (live) ...[
+          const LiveAskSection(),
+          const SizedBox(height: Insets.xl),
+          const Hairline(),
+          const SizedBox(height: Insets.lg),
+        ],
         // The sessions are pre-run on the demo portfolio; on a real account
         // say so before anything else.
         if (!context.app.isDemoMode) ...[
@@ -183,6 +194,7 @@ class _AgentsPageState extends State<AgentsPage> {
           onSuggestion: _askSession,
           current: _session,
           showSuggestions: !wide,
+          examplesOnly: live,
         ),
         const SizedBox(height: Insets.xl),
         const Hairline(),
@@ -277,6 +289,10 @@ class _AgentsPageState extends State<AgentsPage> {
 /// Typed text is matched against the sessions this portfolio has actually
 /// produced — there is no live model behind it, and the app says so rather
 /// than faking an answer it doesn't have.
+///
+/// With a live backend ([examplesOnly]) the live ask bar above replaces the
+/// text field, and this only heads the pre-run examples: the mode switch and
+/// the suggestions.
 class _AskComposer extends StatelessWidget {
   const _AskComposer({
     required this.controller,
@@ -287,7 +303,10 @@ class _AskComposer extends StatelessWidget {
     required this.onSuggestion,
     required this.current,
     required this.showSuggestions,
+    this.examplesOnly = false,
   });
+
+  final bool examplesOnly;
 
   final TextEditingController controller;
   final bool thinking;
@@ -306,6 +325,7 @@ class _AskComposer extends StatelessWidget {
     // closest thing this demo has to a general, not-about-one-holding check-in.
     final general = sysSession;
     final specific = demoSessions.where((s) => s.id != general.id).toList();
+    if (examplesOnly) return _examplesHeader(context, general, specific);
 
     return Center(
       child: ConstrainedBox(
@@ -376,40 +396,82 @@ class _AskComposer extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: compact ? 0 : 10, height: compact ? 10 : 0),
-                Segmented<_Mode>(
-                  value: mode,
-                  options: _Mode.values,
-                  dense: true,
-                  labels: (v) => v == _Mode.simple ? 'Simple' : 'Technical',
-                  icons: (v) => v == _Mode.simple ? Icons.bolt_outlined : Icons.science_outlined,
-                  tooltips: (v) => v == _Mode.simple
-                      ? 'Just the decision and the reasons behind it'
-                      : 'Watch the faithfulness pipeline run, then see the full debate',
-                  onChanged: onModeChanged,
-                ),
+                _modeSwitch(),
               ],
             ),
             if (showSuggestions) ...[
               SizedBox(height: compact ? Insets.md : Insets.lg),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _SuggestionChip(
-                    session: general,
-                    icon: Icons.wb_sunny_outlined,
-                    selected: current.id == general.id,
-                    onTap: () => onSuggestion(general),
-                  ),
-                  for (final s in specific)
-                    _SuggestionChip(
-                      session: s,
-                      selected: current.id == s.id,
-                      onTap: () => onSuggestion(s),
-                    ),
-                ],
-              ),
+              _suggestions(general, specific),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _modeSwitch() => Segmented<_Mode>(
+        value: mode,
+        options: _Mode.values,
+        dense: true,
+        labels: (v) => v == _Mode.simple ? 'Simple' : 'Technical',
+        icons: (v) => v == _Mode.simple ? Icons.bolt_outlined : Icons.science_outlined,
+        tooltips: (v) => v == _Mode.simple
+            ? 'Just the decision and the reasons behind it'
+            : 'Watch the faithfulness pipeline run, then see the full debate',
+        onChanged: onModeChanged,
+      );
+
+  Widget _suggestions(DebateSession general, List<DebateSession> specific) => Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          _SuggestionChip(
+            session: general,
+            icon: Icons.wb_sunny_outlined,
+            selected: current.id == general.id,
+            onTap: () => onSuggestion(general),
+          ),
+          for (final s in specific)
+            _SuggestionChip(
+              session: s,
+              selected: current.id == s.id,
+              onTap: () => onSuggestion(s),
+            ),
+        ],
+      );
+
+  /// The live mode heading for the pre-run sessions: no text field, since
+  /// the live ask bar above takes questions.
+  Widget _examplesHeader(BuildContext context, DebateSession general, List<DebateSession> specific) {
+    final c = context.palette;
+    final compact = Breakpoints.isCompact(context);
+    return Center(
+      key: const ValueKey('agents-examples-header'),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Center(child: Eyebrow('Pre-run examples')),
+            const SizedBox(height: 10),
+            Text(
+              'Or explore a full debate',
+              textAlign: TextAlign.center,
+              style: AppType.title(c.ink, size: compact ? 19 : 22),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Three debates run in advance, with their transcripts, evidence and the '
+              'faithfulness lab. They are not live answers.',
+              textAlign: TextAlign.center,
+              style: AppType.body(c.inkMuted, size: 13, height: 1.5),
+            ),
+            const SizedBox(height: Insets.md),
+            Center(child: _modeSwitch()),
+            if (showSuggestions) ...[
+              SizedBox(height: compact ? Insets.md : Insets.lg),
+              _suggestions(general, specific),
             ],
           ],
         ),
