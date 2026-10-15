@@ -1,13 +1,66 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app_shell.dart';
 import 'core/app_state.dart';
+import 'core/config.dart';
 import 'pages/landing_page.dart';
 import 'pages/mfa_page.dart';
 import 'pages/onboarding_page.dart';
 import 'theme/app_theme.dart';
 
-void main() => runApp(const MizanApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  const config = AppConfig.fromEnvironment;
+  // No keys means demo mode: nothing is initialised and the app runs as before.
+  if (config.isConfigured) {
+    try {
+      await Supabase.initialize(url: config.supabaseUrl, publishableKey: config.supabaseAnonKey);
+    } catch (e) {
+      runApp(StartupErrorApp(message: e.toString()));
+      return;
+    }
+  }
+  runApp(const MizanApp());
+}
+
+/// Shown instead of a crash when Supabase is configured but cannot start.
+class StartupErrorApp extends StatelessWidget {
+  const StartupErrorApp({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Mizan could not start',
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 12),
+                  const Text('The Supabase connection failed to initialise. '
+                      'Check SUPABASE_URL and SUPABASE_ANON_KEY, or run without keys for demo mode.'),
+                  const SizedBox(height: 12),
+                  SelectableText(message),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Mizan — میزان, "the balance". A portfolio manager for a Pakistani financial
 /// life, and a testbed for whether a multi-agent system's explanations are

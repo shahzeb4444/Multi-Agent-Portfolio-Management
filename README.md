@@ -59,9 +59,17 @@ should. The score sits next to the advice.
 
 ```bash
 flutter pub get
-flutter run -d chrome          # dev
+flutter run -d chrome          # demo mode: no keys, hard-coded demo data
 flutter build web --release    # ~830 KB gzipped app bundle
 ```
+
+Supabase mode: pass the project URL and anon key at run time. Never put real keys in any file.
+
+```bash
+flutter run -d chrome --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+```
+
+With either key missing the app runs in demo mode. If Supabase is configured but fails to initialise, an error screen shows the message.
 
 ## Tests
 

@@ -9,7 +9,7 @@ Last updated: 2026-10-15 by Shahzeb (with Claude Code)
 | # | Step | Status | How it was checked / notes |
 |---|---|---|---|
 | 0 | Setup | done (checked) | 2026-10-15: `flutter pub get` ok; `flutter analyze` "No issues found"; `flutter test` "All tests passed!" = 32 passed, 1 skipped (golden suite, tagged). Survey below. |
-| 1 | Supabase package and config | not started | |
+| 1 | Supabase package and config | done (checked, see notes) | 2026-10-15: `supabase_flutter` 2.18.3 pinned; `AppConfig` in `lib/core/config.dart`; `main.dart` initialises Supabase only when both keys are set, else error screen on failure. `flutter analyze` no issues; `flutter test` 36 passed, 1 skipped (32 old + 4 new in `test/config_test.dart`); `flutter build web` compiles in demo mode. **Not checked:** the app was not launched in a browser, and Supabase mode was not run against a real project (no keys yet), so the error screen is untested. |
 | 2 | Repository layer | not started | |
 | 3 | Sign-in | not started | |
 | 4 | Supabase repository | not started | blocked on tables |
@@ -23,15 +23,18 @@ Status values: not started, in progress, done (checked), blocked.
 
 ## Baseline (before any change)
 - Commits on `main`: "Initial clean Flutter web skeleton", "initial structure of app".
-- Tests: 32 (formatting, state, layout, journeys), per README. Record the real `flutter test` result here after step 0.
+- Tests at baseline: 32 (formatting, state, layout, journeys), per README. Record the real `flutter test` result here after step 0.
 - Everything runs on demo data in `lib/data/demo_data.dart` and `lib/data/agents.dart`; no backend.
 
 ## Session log
 | Date | Who | What was done | Tests run and result |
 |---|---|---|---|
 | 2026-10-15 | Shahzeb + Claude Code | Step 0: ran baseline checks, stopped tracking `test/failures/` (commit fe1a512), read-only code survey, added Commits rule to CLAUDE.md. No change to `lib/` or `test/`. | analyze: no issues; test: 32 passed, 1 skipped |
+| 2026-10-15 | Shahzeb + Claude Code | Part A: decisions D5-D9, data-model and plan updates (commit 615a1d9). Part B: step 1, Supabase package, `AppConfig`, `main.dart`, config test, README run commands. | analyze: no issues; test: 36 passed, 1 skipped |
 
 ## Known issues and open questions
+- `Supabase.initialize` takes the key as `publishableKey` because `anonKey` is deprecated in 2.18.3; the dart-define name stays `SUPABASE_ANON_KEY` per CLAUDE.md. Team to confirm.
+- Adding the plugin changed generated registrant files for linux, macos and windows (committed; normal for a new plugin).
 - `CLAUDE.md` pointed to `docs/decisions.md.md`; the file is `docs/decisions.md`. Reference corrected in step 0.
 - `pubspec` has 5 packages with newer incompatible versions (cupertino_icons, material_color_utilities, meta, test_api, vector_math). Not acted on.
 - README was not re-read for the onboarding/MFA flow; it may still describe the pre-MFA flow (not checked).
