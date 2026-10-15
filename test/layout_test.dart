@@ -3,8 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:portfolio_app/app/app_shell.dart';
 import 'package:portfolio_app/core/app_state.dart';
+import 'package:portfolio_app/models/models.dart';
 import 'package:portfolio_app/pages/landing_page.dart';
 import 'package:portfolio_app/theme/app_theme.dart';
+import 'package:portfolio_app/widgets/committee_form.dart';
+import 'package:portfolio_app/widgets/goal_form.dart';
+import 'package:portfolio_app/widgets/holding_form.dart';
+import 'package:portfolio_app/widgets/liability_form.dart';
 import 'package:portfolio_app/widgets/nav_bar.dart';
 
 /// Layout smoke tests.
@@ -57,6 +62,27 @@ Future<void> _pumpApp(
   await tester.pump(const Duration(milliseconds: 700));
 }
 
+/// pumpAndSettle can spin on a blinking cursor; a few fixed pumps cannot.
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// A blank page with one button that opens a form.
+class _Opener extends StatelessWidget {
+  const _Opener(this.show);
+
+  final void Function(BuildContext) show;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: TextButton(onPressed: () => show(context), child: const Text('open')),
+        ),
+      );
+}
+
 void main() {
   group('every destination lays out cleanly', () {
     for (final entry in _sizes.entries) {
@@ -74,6 +100,90 @@ void main() {
               isNull,
               reason: '${destination.label} overflowed at ${entry.key} (${brightness.name})',
             );
+          }
+        });
+      }
+    }
+  });
+
+  group('entry forms lay out cleanly', () {
+    // Each form is opened over a plain page, walked through the states that
+    // change its layout (every asset class, the estimated range, every
+    // validation message, the delete confirmation), and checked for errors.
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          Future<void> open(String what, void Function(BuildContext) show) async {
+            // A fresh tree, so the previous form's dialog is gone.
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, _Opener(show), size: entry.value, brightness: brightness);
+            await tester.tap(find.text('open'));
+            await _settle(tester);
+            expect(tester.takeException(), isNull,
+                reason: '$what overflowed at ${entry.key} (${brightness.name})');
+          }
+
+          Future<void> tapKey(String key, String what) async {
+            final f = find.byKey(ValueKey(key));
+            await tester.ensureVisible(f);
+            await tester.pump();
+            await tester.tap(f);
+            await _settle(tester);
+            expect(tester.takeException(), isNull,
+                reason: '$what ($key) overflowed at ${entry.key} (${brightness.name})');
+          }
+
+          final demo = AppState();
+
+          await open('holding form', (c) => showHoldingForm(c));
+          for (final ac in AssetClass.values) {
+            await tapKey('holding-class-${ac.name}', 'holding form');
+          }
+          await tapKey('holding-source-estimated', 'holding form');
+          await tapKey('entry-save', 'holding form errors');
+
+          await open('holding edit', (c) => showHoldingForm(c, holding: demo.holdings.first));
+          await tapKey('entry-delete', 'delete confirmation');
+
+          await open('revalue', (c) => showRevalueForm(c, demo.holdingById('prop-gulberg')!));
+          await open('liability form', (c) => showLiabilityForm(c));
+          await tapKey('entry-save', 'liability form errors');
+          await open('liability edit', (c) => showLiabilityForm(c, liability: demo.liabilities.first));
+          await open('goal form', (c) => showGoalForm(c));
+          await tapKey('entry-save', 'goal form errors');
+          await open('goal edit', (c) => showGoalForm(c, goal: demo.goals.first));
+          await open('committee form', (c) => showCommitteeForm(c));
+          await tapKey('entry-save', 'committee form errors');
+          await open('committee edit', (c) => showCommitteeForm(c, committee: demo.committees.first));
+        });
+      }
+    }
+  });
+
+  group('pages with nothing entered lay out cleanly', () {
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          // Some holdings, but no liabilities, goals or committee.
+          final state = AppState();
+          for (final l in state.liabilities) {
+            await state.deleteLiability(l.id);
+          }
+          for (final g in state.goals) {
+            await state.deleteGoal(g.id);
+          }
+          await state.deleteCommittee(state.committees.single.id);
+
+          for (final destination in [Destination.portfolio, Destination.goals]) {
+            await _pumpApp(
+              tester,
+              AppShell(initial: destination, onExit: () {}),
+              size: entry.value,
+              brightness: brightness,
+              state: state,
+            );
+            expect(tester.takeException(), isNull,
+                reason: '${destination.label} overflowed at ${entry.key} (${brightness.name})');
           }
         });
       }
