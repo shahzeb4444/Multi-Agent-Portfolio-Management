@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,6 +23,7 @@ import 'package:portfolio_app/widgets/nav_bar.dart';
 import 'package:portfolio_app/widgets/rates_panel.dart';
 
 import 'support/fake_auth_service.dart';
+import 'support/fake_mizan_api.dart';
 import 'support/fake_supabase_gateway.dart';
 
 /// Layout smoke tests.
@@ -417,6 +420,118 @@ void main() {
             };
             expect(find.byKey(ValueKey(shown)), findsOneWidget, reason: what);
           }
+        });
+      }
+    }
+  });
+
+  // Step 9: the Agents page with a live backend, in every state of the ask,
+  // scrolled top to bottom (the page is a lazy list, so content below the
+  // fold is only laid out once scrolled to), plus the evidence dialog.
+  group('live agent session lays out cleanly', () {
+    final q = AskRequest(ticker: 'SYS', asOf: DateTime(2026, 10, 15), question: 'Is revenue growing?');
+    AppState live(FakeMizanApi api) =>
+        AppState(agentApi: api, clock: () => DateTime(2026, 10, 16, 9, 30));
+
+    // A long backend message, to check the error panel wraps.
+    final longDetail = 'Model output rejected: claim 3 cites evidence id E17, which was not among the '
+        '12 items retrieved for SYS as of 2026-10-15; ${'x' * 120}';
+
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          /// Lays out [state] and scrolls to the bottom; [mustSee] is a key
+          /// that has to be built on the way, so the check is not vacuous.
+          Future<void> check(String what, AppState state, String mustSee) async {
+            String reason(String step) => '$what ($step) overflowed at ${entry.key} (${brightness.name})';
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, AppShell(initial: Destination.agents, onExit: () {}),
+                size: entry.value, brightness: brightness, state: state);
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(tester.takeException(), isNull, reason: reason('top'));
+            expect(find.byKey(const ValueKey('live-ask')), findsOneWidget, reason: what);
+            var seen = find.byKey(ValueKey(mustSee)).evaluate().isNotEmpty;
+            final scroll = find.byKey(const Key('agents-page-scroll'));
+            for (var i = 0; i < 12; i++) {
+              await tester.drag(scroll, const Offset(0, -600), warnIfMissed: false);
+              await tester.pump(const Duration(milliseconds: 100));
+              expect(tester.takeException(), isNull, reason: reason('scrolled ${i + 1}'));
+              seen = seen || find.byKey(ValueKey(mustSee)).evaluate().isNotEmpty;
+            }
+            expect(seen, isTrue, reason: '$what: $mustSee was never built');
+          }
+
+          await check('no question yet', live(FakeMizanApi()), 'ask-empty');
+
+          final runningApi = FakeMizanApi()..hold = Completer<void>();
+          final running = live(runningApi);
+          unawaited(running.ask(q));
+          await check('loading', running, 'ask-cancel');
+
+          final answered = live(FakeMizanApi());
+          await answered.ask(q);
+          await check('answer', answered, 'ask-run-details');
+
+          final insufficient = live(FakeMizanApi(onAsk: (r) async => insufficientAskResult()));
+          await insufficient.ask(q);
+          await check('insufficient evidence', insufficient, 'ask-insufficient');
+
+          final missing = live(FakeMizanApi(onAsk: (r) async {
+            final s = sampleAskResult();
+            return AskResult(
+              ticker: s.ticker, asOf: s.asOf, answer: s.answer,
+              claims: const [Claim(text: 'A claim with no citation.', evidenceIds: []),
+                Claim(text: 'A claim citing a missing id.', evidenceIds: ['E1', 'E99-LONG-ID'])],
+              evidence: s.evidence, citedIds: const ['E1', 'E99-LONG-ID'],
+              insufficientEvidence: false, model: 'a-very-long-model-name:with-a-tag-32b-q4_K_M',
+            );
+          }));
+          await missing.ask(q);
+          await check('missing evidence', missing, 'ask-missing-evidence');
+
+          final rejected = live(FakeMizanApi(failure: MizanApiFailure.fromStatus(502, longDetail)));
+          await rejected.ask(q);
+          await check('502 error', rejected, 'ask-error-detail');
+
+          final down = live(FakeMizanApi(
+            failure: MizanApiFailure.unreachable(Uri.parse('http://localhost:8000'), 'XMLHttpRequest error'),
+            healthFailure: MizanApiFailure.unreachable(Uri.parse('http://localhost:8000')),
+            tickersFailure: MizanApiFailure.unreachable(Uri.parse('http://localhost:8000')),
+          ));
+          await down.ask(q);
+          await check('backend down', down, 'tickers-error');
+
+          final cancelledApi = FakeMizanApi()..hold = Completer<void>();
+          final cancelled = live(cancelledApi);
+          unawaited(cancelled.ask(q));
+          cancelled.cancelAsk();
+          await check('cancelled', cancelled, 'ask-error');
+
+          // On a signed-in account: the pre-run callout sits above the examples.
+          final db = FakeSupabaseGateway()
+            ..profile!['risk_profile'] = 'balanced'
+            ..profile!['view_density'] = 'detailed';
+          final account = AppState(
+            repository: SupabaseRepository(db),
+            agentApi: FakeMizanApi(),
+            clock: () => DateTime(2026, 10, 16, 9, 30),
+          );
+          await account.load();
+          await account.ask(q);
+          await check('account with answer', account, 'agents-pre-run');
+
+          // The evidence dialog over the answer.
+          await tester.pumpWidget(const SizedBox());
+          await _pumpApp(tester, AppShell(initial: Destination.agents, onExit: () {}),
+              size: entry.value, brightness: brightness, state: answered);
+          final chip = find.byKey(const ValueKey('ask-ev-1-E2'));
+          await tester.ensureVisible(chip);
+          await tester.pump();
+          await tester.tap(chip);
+          await _settle(tester);
+          expect(find.byKey(const ValueKey('evidence-dialog')), findsOneWidget);
+          expect(tester.takeException(), isNull,
+              reason: 'evidence dialog overflowed at ${entry.key} (${brightness.name})');
         });
       }
     }

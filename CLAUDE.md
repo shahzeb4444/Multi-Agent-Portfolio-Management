@@ -9,8 +9,9 @@ Decisions and their reasons: @docs/decisions.md.
 Make the app dynamic with **Supabase** (sign-in, saved data) using **manual entry only**.
 Out of scope until the team says otherwise (ask first if a task needs any of these):
 - Reading bank SMS, email or notifications (the data-ingestion layer). The Inbox page stays on demo data, labelled "coming later".
-- Any LLM or model work, and the backend API. That lives in the separate backend repo (Muhammadisam-13/Multi_Agent_Portfolio_Management_Backend), owned by Isam.
-- Fine-tuning, faithfulness scoring, Shariah index extensions.
+- Model code, fine-tuning, faithfulness scoring, Shariah index extensions, and any direct call to Ollama. The model runs only behind the backend (separate repo Muhammadisam-13/Multi_Agent_Portfolio_Management_Backend, owned by Isam).
+
+Allowed for plan step 9 only: the app may call the backend HTTP API through one client file, `lib/services/mizan_api.dart`, with the base URL set by a `MIZAN_API_URL` `--dart-define`. There is no default: when it is missing the Agents page stays on its pre-run demo sessions and makes no network call (D13).
 Do not invent product details that are not in README.md, the docs or the user's message.
 
 ## Stack
@@ -23,7 +24,7 @@ Do not invent product details that are not in README.md, the docs or the user's 
 flutter pub get
 flutter analyze
 flutter test
-flutter run -d chrome --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+flutter run -d chrome --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=... --dart-define=MIZAN_API_URL=http://localhost:8000
 flutter run -d chrome        # no keys = demo mode, as today
 ```
 
@@ -36,6 +37,7 @@ flutter run -d chrome        # no keys = demo mode, as today
 6. **Row-level security on every table**, policy `user_id = auth.uid()`. Schema changes are SQL files in `supabase/migrations/`, never dashboard-only edits.
 7. **Failures are shown, not hidden:** save errors roll back with a visible message; loading, empty and error states exist for every data screen.
 8. Keep the existing visual style: use `AppTheme`, `AppPalette` and the widgets in `lib/widgets/common_widgets.dart`. No new UI package without asking.
+9. **The live-session feature must leave demo mode working offline**, and every API failure shows a readable message (backend not reachable, model not running, answer rejected, Supabase offline).
 
 ## Repo layout (target)
 ```

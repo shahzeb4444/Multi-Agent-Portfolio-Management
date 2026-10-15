@@ -60,3 +60,22 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
   only. History starts the day the user first loads with holdings; there is no backfill. There is no delete
   policy, so snapshots stay until the account is deleted.
 - **Enforced by:** `supabase/migrations/20261015000004_net_worth_snapshots.sql`, `SupabaseRepository.saveTodaySnapshot`.
+
+## D12. The backend API contract lives in the backend repo; the app only mirrors it (Shahzeb, 2026-10-15)
+- **Decision:** the contract for the live agent session is owned by the backend repo (`docs/api-guide.md` and
+  `docs/api-plan.md` in Muhammadisam-13/Multi_Agent_Portfolio_Management_Backend). The app mirrors it in one client file,
+  `lib/services/mizan_api.dart`, with the base URL from the `MIZAN_API_URL` `--dart-define` (no default since
+  D13). The app never calls Ollama directly.
+- **Reason:** one owner of the contract; the model can move machines without an app change; the model stays out of the app.
+- **Status:** `POST /ask` is proposed, not built [to confirm its final shape in the backend repo]. Those two backend docs were not read in this repo.
+  Update 2026-10-16: the team reports `POST /ask`, `GET /health` and `GET /tickers` built and tested on the backend
+  side; the app mirrors the contract as given in the step 9 brief (fields listed in `lib/models/ask.dart`). The
+  backend docs were still not read from this repo.
+
+## D13. No default agent API URL; missing means the Agents page stays on demo sessions (Shahzeb, 2026-10-16)
+- **Decision:** `MIZAN_API_URL` has no default. When it is missing (or not an http(s) URL) the Agents page shows only
+  the three pre-run sessions, exactly as before step 9, and makes no network call. It is independent of the Supabase
+  keys: a live ask works in demo mode and in Supabase mode.
+- **Reason:** "demo mode must keep working offline" (CLAUDE.md rule 9). A default of `http://localhost:8000` would make
+  every plain `flutter run -d chrome` try the network. Replaces the default stated in D12 and the earlier CLAUDE.md line.
+- **Enforced by:** `AppConfig.hasAgentApi` in `lib/core/config.dart`; `AppState` defaults to `DemoMizanApi`.
