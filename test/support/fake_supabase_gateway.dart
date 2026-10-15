@@ -50,6 +50,12 @@ class FakeSupabaseGateway implements SupabaseGateway {
   /// Thrown (once) by the next call.
   Object? nextError;
 
+  /// Thrown by every upsert while set (not only the next call).
+  Object? upsertError;
+
+  /// Tables whose select throws (a load that fails for one table only).
+  final Set<String> failingSelects = {};
+
   /// While true, every call waits on a future that never completes.
   bool hang = false;
 
@@ -86,6 +92,7 @@ class FakeSupabaseGateway implements SupabaseGateway {
   @override
   Future<List<DbRow>> select(String table, {List<(String, bool)> orderBy = const []}) async {
     await _maybeFail();
+    if (failingSelects.contains(table)) throw Exception('XMLHttpRequest error');
     lastOrder[table] = orderBy;
     final rows = [for (final r in tables[table]!) Map<String, dynamic>.of(r)];
     rows.sort((a, b) {
@@ -109,6 +116,8 @@ class FakeSupabaseGateway implements SupabaseGateway {
   @override
   Future<DbRow> upsert(String table, DbRow row, {required String onConflict}) async {
     await _maybeFail();
+    final e = upsertError;
+    if (e != null) throw e;
     upserts.add((table, row, onConflict));
     final keys = onConflict.split(',');
     final full = {'user_id': 'user-1', ...row};

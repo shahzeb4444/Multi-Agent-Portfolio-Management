@@ -228,9 +228,10 @@ class _NetWorthBlock extends StatelessWidget {
     final c = context.palette;
     final app = context.app;
     final compactNums = context.prefs.compactNumbers;
-    // The net worth history is demo data. A real account has no history yet
-    // (nothing stores past totals), so it gets a message instead of a line.
+    // Demo mode draws the demo series. A real account draws its own daily
+    // snapshots (D11) once there are two; before that it gets a message.
     final history = app.isDemoMode;
+    final snapshots = app.netWorthHistory;
     final first = series.first;
     final growth = first == 0 ? 0.0 : (app.netWorth - first) / first * 100;
 
@@ -333,7 +334,7 @@ class _NetWorthBlock extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!history)
-                const _HistoryBuilding()
+                _SavedHistory(snapshots: snapshots, error: app.netWorthHistoryError)
               else ...[
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
@@ -1141,14 +1142,73 @@ class _AutoLogDialog extends StatelessWidget {
   }
 }
 
-/// In place of the net worth chart on a real account: there is no history
-/// to draw until totals have been recorded over time.
-class _HistoryBuilding extends StatelessWidget {
-  const _HistoryBuilding();
+/// The net worth chart on a real account, from `net_worth_snapshots` (D11):
+/// a line from two days on, labelled with the real dates; one day's value
+/// and "History builds daily" before that; the placeholder with none; and
+/// a message when the history could not be loaded.
+class _SavedHistory extends StatelessWidget {
+  const _SavedHistory({required this.snapshots, required this.error});
+
+  final List<NetWorthSnapshot> snapshots;
+  final String? error;
 
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
+    final compactNums = context.prefs.compactNumbers;
+    if (snapshots.length < 2) {
+      return _HistoryBuilding(single: snapshots.isEmpty ? null : snapshots.single, error: error);
+    }
+    final first = snapshots.first, last = snapshots.last;
+    final change = first.netWorth == 0 ? null : (last.netWorth - first.netWorth) / first.netWorth.abs() * 100;
+    return Column(
+      key: const ValueKey('history-chart'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Eyebrow('Net worth history'),
+            DeltaLabel(delta: change, label: 'since ${Dates.long(first.date)}', size: 12.5),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TrendChart(
+          values: [for (final s in snapshots) s.netWorth],
+          labels: [for (final s in snapshots) Dates.long(s.date)],
+          height: 168,
+          compactNumbers: compactNums,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${snapshots.length} daily readings, ${Dates.long(first.date)} to ${Dates.long(last.date)}. '
+          'One per day, saved from your own entries; a day with no visit has no point.',
+          style: AppType.body(c.inkFaint, size: 11.5, height: 1.45),
+        ),
+        if (error != null) ...[
+          const SizedBox(height: 6),
+          Text(error!, style: AppType.body(c.negative, size: 11.5, height: 1.45)),
+        ],
+      ],
+    );
+  }
+}
+
+/// In place of the net worth chart on a real account until there are two
+/// days of totals: nothing yet, or today's reading alone ([single]).
+class _HistoryBuilding extends StatelessWidget {
+  const _HistoryBuilding({this.single, this.error});
+
+  final NetWorthSnapshot? single;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final compactNums = context.prefs.compactNumbers;
+    final one = single;
     return Container(
       key: const ValueKey('history-building'),
       padding: const EdgeInsets.all(Insets.md),
@@ -1168,17 +1228,48 @@ class _HistoryBuilding extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            'Your history builds as you add data',
-            style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Mizan does not invent past figures. The total on the left is today\'s, from '
-            'what you have entered; a chart appears once there is more than one point in '
-            'time to draw.',
-            style: AppType.body(c.inkMuted, size: 12, height: 1.5),
-          ),
+          if (error != null) ...[
+            Text(
+              'Your history could not be loaded',
+              key: const ValueKey('history-error'),
+              style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '$error Your portfolio itself loaded; reload to try the history again.',
+              style: AppType.body(c.inkMuted, size: 12, height: 1.5),
+            ),
+          ] else if (one != null) ...[
+            Text(
+              Money.pkr(one.netWorth, compactStyle: compactNums),
+              key: const ValueKey('history-one-point'),
+              style: AppType.number(c.ink, size: 20),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Net worth on ${Dates.long(one.date)} · History builds daily',
+              style: AppType.body(c.ink, size: 13, weight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Mizan does not invent past figures. Each day you open the app or change a '
+              'holding or liability, that day\'s total is saved; the chart appears from the '
+              'second day.',
+              style: AppType.body(c.inkMuted, size: 12, height: 1.5),
+            ),
+          ] else ...[
+            Text(
+              'Your history builds as you add data',
+              style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Mizan does not invent past figures. The total on the left is today\'s, from '
+              'what you have entered; a chart appears once there is more than one point in '
+              'time to draw.',
+              style: AppType.body(c.inkMuted, size: 12, height: 1.5),
+            ),
+          ],
         ],
       ),
     );

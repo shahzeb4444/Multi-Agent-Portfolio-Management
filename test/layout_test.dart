@@ -368,6 +368,60 @@ void main() {
     }
   });
 
+  // Step 6b: the Overview net worth chart from saved snapshots, in each of
+  // its states (none, one day, several days, history failed to load).
+  group('net worth history lays out cleanly', () {
+    Future<AppState> account({int days = 0, bool failSave = false, bool failLoad = false}) async {
+      final db = FakeSupabaseGateway()
+        ..profile!['risk_profile'] = 'balanced'
+        ..profile!['view_density'] = 'detailed';
+      for (final h in demoHoldings) {
+        db.store('holdings', holdingToRow(h));
+      }
+      for (var i = days; i > 0; i--) {
+        db.store('net_worth_snapshots', snapshotToRow(NetWorthSnapshot(
+          date: DateTime(2026, 10, 15 - i),
+          totalAssets: 50000000.0 + i * 100000,
+          totalLiabilities: 2000000,
+          netWorth: 48000000.0 + i * 100000,
+        )));
+      }
+      if (failSave) db.upsertError = Exception('XMLHttpRequest error');
+      if (failLoad) db.failingSelects.add('net_worth_snapshots');
+      final s = AppState(repository: SupabaseRepository(db), clock: () => DateTime(2026, 10, 15, 10));
+      await s.load();
+      await s.pendingSnapshotSaves;
+      return s;
+    }
+
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          final states = {
+            'no points': await account(failSave: true),
+            'one point': await account(),
+            'thirty points': await account(days: 29),
+            'load failed': await account(failLoad: true, failSave: true),
+          };
+          for (final MapEntry(key: what, value: state) in states.entries) {
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, AppShell(onExit: () {}),
+                size: entry.value, brightness: brightness, state: state);
+            expect(tester.takeException(), isNull,
+                reason: 'Overview with $what overflowed at ${entry.key} (${brightness.name})');
+            final shown = switch (what) {
+              'one point' => 'history-one-point',
+              'thirty points' => 'history-chart',
+              'load failed' => 'history-error',
+              _ => 'history-building',
+            };
+            expect(find.byKey(ValueKey(shown)), findsOneWidget, reason: what);
+          }
+        });
+      }
+    }
+  });
+
   group('landing page with accounts lays out cleanly', () {
     for (final entry in _sizes.entries) {
       for (final brightness in AppBrightness.values) {
