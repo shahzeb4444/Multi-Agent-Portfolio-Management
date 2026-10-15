@@ -7,7 +7,7 @@ Mark each step's status in docs/progress.md, not here. Scope limits are in CLAUD
 |---|---|---|---|
 | 0 | Setup: branch, read README, run tests, add CLAUDE.md and docs | - | `flutter test` result recorded in progress.md |
 | 1 | Add `supabase_flutter` (pinned); `lib/core/config.dart` reads `SUPABASE_URL` and `SUPABASE_ANON_KEY` from `--dart-define`; demo mode when missing | - | App starts in both modes; README has the run command |
-| 2 | `PortfolioRepository` interface + `DemoRepository`; `AppState` loads from a repository; loading and error states | - | 32 existing tests pass, new repository tests |
+| 2 | `PortfolioRepository` interface + `DemoRepository`; `AppState` loads from a repository, passed as an optional constructor argument defaulting to `DemoRepository` (D9); Goals, Committees and Liabilities routed through `AppState`; write methods async; loading and error states | - | 32 existing tests pass, new repository tests |
 | 3 | Email and password sign-up/sign-in (Supabase Auth), auth gate between landing page and `AppShell`, sign-out in Settings; skipped in demo mode | Supabase project | Widget tests for the gate with a fake auth service |
 | 4 | `SupabaseRepository` for profiles, holdings, liabilities, goals, committees, activity_log; "Load demo portfolio" button calling `seed_demo_portfolio()` | Tables from the Supabase side | Repository tests against a fake client; manual check with a real account |
 | 5 | Manual-entry forms: add/edit/delete holdings (all 8 asset classes), liabilities, goals; revalue | 4 | Validation tested; writes appear in activity_log |
