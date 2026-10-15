@@ -311,9 +311,12 @@ class Tag extends StatelessWidget {
             Icon(icon, size: dense ? 10 : 12, color: tint),
             const SizedBox(width: 5),
           ],
-          Text(
-            label,
-            style: AppType.body(tint, size: dense ? 10.5 : 11.5, weight: FontWeight.w600, height: 1.2),
+          // Wraps rather than overflows when a label is wider than its line.
+          Flexible(
+            child: Text(
+              label,
+              style: AppType.body(tint, size: dense ? 10.5 : 11.5, weight: FontWeight.w600, height: 1.2),
+            ),
           ),
         ],
       ),

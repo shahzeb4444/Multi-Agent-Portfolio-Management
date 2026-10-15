@@ -3,14 +3,24 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:portfolio_app/app/app_shell.dart';
 import 'package:portfolio_app/core/app_state.dart';
+import 'package:portfolio_app/data/demo_data.dart';
+import 'package:portfolio_app/data/supabase_mappers.dart';
+import 'package:portfolio_app/data/supabase_repository.dart';
+import 'package:portfolio_app/main.dart' show sessionRefusedNotice;
 import 'package:portfolio_app/models/models.dart';
 import 'package:portfolio_app/pages/landing_page.dart';
+import 'package:portfolio_app/pages/portfolio_page.dart';
+import 'package:portfolio_app/pages/sign_in_page.dart';
 import 'package:portfolio_app/theme/app_theme.dart';
 import 'package:portfolio_app/widgets/committee_form.dart';
 import 'package:portfolio_app/widgets/goal_form.dart';
 import 'package:portfolio_app/widgets/holding_form.dart';
 import 'package:portfolio_app/widgets/liability_form.dart';
+import 'package:portfolio_app/widgets/load_gate.dart';
 import 'package:portfolio_app/widgets/nav_bar.dart';
+
+import 'support/fake_auth_service.dart';
+import 'support/fake_supabase_gateway.dart';
 
 /// Layout smoke tests.
 ///
@@ -89,6 +99,10 @@ void main() {
       for (final brightness in AppBrightness.values) {
         testWidgets('${entry.key} · ${brightness.name}', (tester) async {
           for (final destination in Destination.values) {
+            // A fresh tree each time: otherwise AppShell keeps its state and
+            // ignores `initial`, so only the Overview was ever laid out
+            // (found and fixed in step 6).
+            await tester.pumpWidget(const SizedBox());
             await _pumpApp(
               tester,
               AppShell(initial: destination, onExit: () {}),
@@ -185,6 +199,103 @@ void main() {
             expect(tester.takeException(), isNull,
                 reason: '${destination.label} overflowed at ${entry.key} (${brightness.name})');
           }
+        });
+      }
+    }
+  });
+
+  // Step 6: the states that only appear on a real (Supabase) account, and
+  // the failure and empty states, on the in-memory gateway.
+  group('account states lay out cleanly', () {
+    Future<AppState> account({bool seeded = false}) async {
+      final db = FakeSupabaseGateway()
+        ..profile!['risk_profile'] = 'balanced'
+        ..profile!['view_density'] = 'detailed';
+      if (seeded) {
+        for (final h in demoHoldings) {
+          db.store('holdings', holdingToRow(h));
+        }
+        for (final l in demoLiabilities) {
+          db.store('liabilities', liabilityToRow(l));
+        }
+        for (final g in demoGoals) {
+          db.store('goals', goalToRow(g));
+        }
+        db.store('committees', committeeToRow(demoCommittee));
+      }
+      final s = AppState(repository: SupabaseRepository(db), clock: () => DateTime(2026, 10, 15, 10));
+      await s.load();
+      return s;
+    }
+
+    void noop(Destination d, {String? sessionId, String? classKey}) {}
+
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          Future<void> check(String what, Widget page, AppState state) async {
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, page, size: entry.value, brightness: brightness, state: state);
+            expect(tester.takeException(), isNull,
+                reason: '$what overflowed at ${entry.key} (${brightness.name})');
+          }
+
+          // Sample labels, coming-later notices, pre-run examples.
+          final seeded = await account(seeded: true);
+          for (final d in Destination.values) {
+            await check('seeded ${d.label}', AppShell(initial: d, onExit: () {}), seeded);
+          }
+
+          // Nothing entered: every empty state, including class views.
+          final empty = await account();
+          for (final d in Destination.values) {
+            await check('empty ${d.label}', AppShell(initial: d, onExit: () {}), empty);
+          }
+          for (final key in ['gold', 'committee', 'property']) {
+            await check('empty class $key',
+                Scaffold(body: PortfolioPage(initialClassKey: key, onNavigate: noop)), empty);
+          }
+
+          // A failed save: the banner over the Overview.
+          final failing = FakeSupabaseGateway()..store('holdings', holdingToRow(demoHoldings.first));
+          final saving = AppState(repository: SupabaseRepository(failing));
+          await saving.load();
+          failing.nextError = Exception('XMLHttpRequest error');
+          await saving.setFiler(true);
+          expect(saving.saveError, isNotNull);
+          await check('save banner', AppShell(onExit: () {}), saving);
+
+          // A load that timed out: the error screen with its retry.
+          final slow = AppState(
+            repository: SupabaseRepository(FakeSupabaseGateway()..nextError = Exception('x')),
+          );
+          await slow.load();
+          expect(slow.loadState, LoadState.error);
+          await check('load error', const LoadGate(child: SizedBox()), slow);
+
+          // Sign-in after the session ended.
+          final auth = FakeAuthService();
+          addTearDown(auth.dispose);
+          await check(
+            'sign-in notice',
+            SignInPage(auth: auth, onSignedIn: () {}, notice: sessionRefusedNotice),
+            empty,
+          );
+        });
+      }
+    }
+  });
+
+  group('landing page with accounts lays out cleanly', () {
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          await _pumpApp(tester, LandingPage(onEnter: () {}, accounts: true),
+              size: entry.value, brightness: brightness);
+          expect(tester.takeException(), isNull);
+          await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -2400));
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(tester.takeException(), isNull);
         });
       }
     }

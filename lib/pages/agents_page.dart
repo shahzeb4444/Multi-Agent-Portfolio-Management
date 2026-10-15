@@ -330,7 +330,10 @@ class _AskComposer extends StatelessWidget {
               direction: compact ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
+                // Stacked on a phone, inside the page's scroll view: no flex
+                // there, since the height is unbounded.
                 Flexible(
+                  flex: compact ? 0 : 1,
                   fit: compact ? FlexFit.loose : FlexFit.tight,
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(18, 7, 7, 7),
@@ -1262,9 +1265,11 @@ class _AnswerView extends StatelessWidget {
                 children: [
                   Icon(Icons.visibility_outlined, size: 15, color: c.lapis),
                   const SizedBox(width: 9),
-                  Text(
-                    'Want to check the working?',
-                    style: AppType.body(c.ink, size: 14, weight: FontWeight.w600),
+                  Flexible(
+                    child: Text(
+                      'Want to check the working?',
+                      style: AppType.body(c.ink, size: 14, weight: FontWeight.w600),
+                    ),
                   ),
                 ],
               ),
