@@ -39,3 +39,24 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
 ## D9. Repository refactor shape (Shahzeb, 2026-10-15)
 - **Decision:** step 2 routes Goals, Committees and Liabilities through `AppState`, makes write methods async, and makes the repository an optional constructor argument (default `DemoRepository`) so tests that call `AppState()` still compile.
 - **Reason:** CLAUDE.md rule 4, rollback on save failure (rule 7), and the 32 existing tests.
+
+## D10. "My rates": user-entered reference rates instead of a live feed (Shahzeb, 2026-10-15)
+- **Decision:** gold and silver (PKR per tola), USD/PKR and the SBP policy rate are entered by the user in Settings
+  ("My rates") and stored on `profiles` (`gold_per_tola`, `silver_per_tola`, `usd_pkr`, `policy_rate`,
+  `rates_updated_at`). All are optional; a rate the user has not set falls back to the built-in sample value in
+  `Rates` and is labelled "Sample rate" wherever it is shown.
+- **Reason:** there is no free, reliable PKR rates API to call, and the team scope is manual entry only (D2).
+  A typed rate is dated and attributed to the user, which keeps rule 5 honest.
+- **Enforced by:** `supabase/migrations/20261015000003_profile_rates.sql` (checks: prices `> 0`, policy rate
+  0-100), validation in `lib/data/validation.dart`, `AppState.effectiveRates`.
+
+## D11. One net-worth snapshot per user per day, upserted by the app (Shahzeb, 2026-10-15)
+- **Decision:** the app writes one row to `net_worth_snapshots` per user per calendar day (`AppState.today`),
+  as an upsert on `(user_id, snapshot_date)`, after a load and after each successful holding or liability write,
+  when the portfolio is not empty. The Overview chart draws these rows in Supabase mode.
+- **Reason:** nothing stored past totals, so the chart could only show demo data or a placeholder. One row per day
+  is enough for a history chart and keeps the table small; the last write of the day wins.
+- **Consequence:** a snapshot save failing never blocks or rolls back the user's write; it goes to the debug log
+  only. History starts the day the user first loads with holdings; there is no backfill. There is no delete
+  policy, so snapshots stay until the account is deleted.
+- **Enforced by:** `supabase/migrations/20261015000004_net_worth_snapshots.sql`, `SupabaseRepository.saveTodaySnapshot`.

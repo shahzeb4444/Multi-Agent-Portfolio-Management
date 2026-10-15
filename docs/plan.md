@@ -12,6 +12,7 @@ Mark each step's status in docs/progress.md, not here. Scope limits are in CLAUD
 | 4 | `SupabaseRepository` for profiles, holdings, liabilities, goals, committees, activity_log; "Load demo portfolio" button calling `seed_demo_portfolio()` | Tables from the Supabase side | Repository tests against a fake client; manual check with a real account |
 | 5 | Manual-entry forms: add/edit/delete holdings (all 8 asset classes), liabilities, goals; revalue | 4 | Validation tested; writes appear in activity_log |
 | 6 | Failure and empty states (no network, save error with rollback, empty portfolio, expired session); extend `test/layout_test.dart` to the new screens | 5 | `flutter analyze` clean, `flutter test` green |
+| 6b | My rates and net-worth history (D10, D11): rates columns on `profiles` and "My rates" panel in Settings with sample-rate fallback and labels (zakat/nisab say which is used); `net_worth_snapshots` upserted daily in Supabase mode; Overview chart from real snapshots | Migrations 000003, 000004 applied | Mapper, fallback, snapshot and panel tests; layout at 5 widths x 2 themes; `flutter test` green |
 | 7 | Docs and AI log: README, docs/data-model.md, ai_usage_log.md | 6 | Docs match the code |
 | 8 | PR into `main`, teammate review | 7 | Merged |
 | 9 (later) | Live agent session: `lib/services/mizan_api.dart` calling the backend `POST /ask`, replace `_AskStub`, store runs in `debate_sessions`, show failure messages (model down, bad citation) | Backend API from the other branch | Demo with a failure case |

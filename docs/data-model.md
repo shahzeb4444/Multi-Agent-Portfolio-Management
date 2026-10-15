@@ -1,7 +1,8 @@
 # Data model
 
 Matches the schema applied to the Supabase project on 2026-10-15. The source of truth is the SQL in
-`supabase/migrations/` (`20261015000001_core_tables.sql`, `20261015000002_seed_demo_portfolio.sql`); if the two
+`supabase/migrations/` (`20261015000001_core_tables.sql`, `20261015000002_seed_demo_portfolio.sql`,
+`20261015000003_profile_rates.sql`, `20261015000004_net_worth_snapshots.sql`); if the two
 disagree, the SQL wins and this file must be fixed. The Dart side is `lib/models/models.dart` and `lib/models/profile.dart`.
 
 ## Conventions
@@ -28,6 +29,7 @@ The anon key alone reads nothing.
 | `profiles` | own row | none (created by the sign-up trigger) | own row | none |
 | `holdings`, `liabilities`, `goals`, `committees` | own rows | own rows | own rows | own rows |
 | `activity_log` | own rows | own rows | none | none (add-only) |
+| `net_worth_snapshots` | own rows | own rows | own rows | none |
 
 ## Tables
 
@@ -47,10 +49,16 @@ Created by the trigger `on_auth_user_created` (function `handle_new_user()`, sec
 | capture_mode | text | `manual` (decision D2) | `manual`, `review`, `trusted` |
 | risk_profile | text | null (until onboarding) | `conservative`, `balanced`, `growth` |
 | view_density | text | `simple` | `simple`, `detailed` |
+| gold_per_tola | numeric | null | null or `> 0` (PKR per tola, D10) |
+| silver_per_tola | numeric | null | null or `> 0` (PKR per tola) |
+| usd_pkr | numeric | null | null or `> 0` |
+| policy_rate | numeric | null | null or `0..100` (percent) |
+| rates_updated_at | timestamptz | null | set by the app when the user saves "My rates" |
 | created_at, updated_at | timestamptz | now() | not null |
 
 The onboarding Shariah question maps to `islamic_only` ("Yes, strictly" and "Prefer it" = true, "No preference" = false). See D6, D7.
-`display_name` and `city` are not edited by the app yet.
+`display_name` and `city` are not edited by the app yet. A null rate means "not set": the app uses the sample
+value from `Rates` and labels it "Sample rate" (D10).
 
 ### `holdings`
 | Column | Type | Default | Constraint |
@@ -139,11 +147,26 @@ Index: `committees_user_id_idx (user_id)`.
 
 No `updated_at` and no update or delete policy: entries are only ever added. Index: `activity_log_user_created_idx (user_id, created_at desc)`.
 
+### `net_worth_snapshots` (one reading per user per day, D11)
+| Column | Type | Default | Constraint |
+|---|---|---|---|
+| id | uuid | gen_random_uuid() | primary key |
+| user_id | uuid | auth.uid() | not null |
+| snapshot_date | date | | not null, unique with user_id |
+| total_assets | numeric | | not null, `>= 0` |
+| total_liabilities | numeric | | not null, `>= 0` |
+| net_worth | numeric | | not null |
+| created_at, updated_at | timestamptz | now() | not null (`updated_at` by trigger) |
+
+Written by the app as an upsert on `(user_id, snapshot_date)` (date = `AppState.today`'s calendar date) after a
+load and after each successful holding or liability write, when there is at least one holding. No delete policy.
+
 ### `debate_sessions` (added with plan step 9, not now)
 question, ticker, as_of, verdict, claims (jsonb), evidence (jsonb), model tag, created_at.
 
 ## Not stored
-Signals (SMS/email auto-capture is out of scope, D2), market rates and nisab constants (stay in `Rates`), the three
+Signals (SMS/email auto-capture is out of scope, D2), market quotes (KSE-100 and the rest of the market rail stay
+sample data); the sample fallback rates stay in `Rates` (the user's own rates are on `profiles`, D10), the three
 pre-run demo debate sessions (stay in `agents.dart`).
 
 ## Seed: `seed_demo_portfolio()`
