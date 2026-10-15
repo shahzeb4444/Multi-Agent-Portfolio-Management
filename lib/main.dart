@@ -315,6 +315,7 @@ class _MizanAppState extends State<MizanApp> {
                   // With sign-in the button leads to an account, not the demo.
                   enterLabel: _auth == null ? 'Open the demo' : 'Get started',
                   enterLabelCompact: _auth == null ? 'Demo' : 'Start',
+                  accounts: _auth != null,
                 ),
               _Stage.mfa => MfaVerification(
                   key: const ValueKey('mfa'),

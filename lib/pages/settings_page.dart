@@ -73,8 +73,8 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// Who is signed in, a way out, and (until the Supabase repository lands in
-/// plan step 4) a plain statement that nothing is being saved.
+/// Who is signed in, a way out, and, while the data is still the in-memory
+/// demo repository, a plain statement that nothing is being saved.
 class _AccountPanel extends StatefulWidget {
   const _AccountPanel({required this.account, required this.onSignOut});
 
@@ -195,6 +195,27 @@ class _Sources extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
     final app = context.app;
+
+    // The sources listed below are the demo's (D2). A real account has none,
+    // and nothing to connect yet.
+    if (!app.isDemoMode) {
+      return const Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SectionHeading(
+              title: 'Connected sources',
+              eyebrow: 'Auto-capture',
+              subtitle: 'Pakistan has no open-banking API, so there is nothing to plug into. '
+                  'The plan is to read the messages your institutions already send you.',
+              size: 19,
+            ),
+            SizedBox(height: Insets.md),
+            AutoCaptureComingLater(),
+          ],
+        ),
+      );
+    }
 
     return Panel(
       child: Column(
@@ -347,31 +368,9 @@ class _Privacy extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    const points = [
-      (
-        Icons.phone_android_rounded,
-        'SMS is parsed on the device',
-        'Message bodies never leave your phone. The parser runs locally and only the '
-            'fields you confirm are stored.'
-      ),
-      (
-        Icons.filter_alt_outlined,
-        'Only the senders you allow',
-        'We match against a list of bank, broker and AMC short codes. Personal messages '
-            'are never read, and OTP messages are discarded before parsing.'
-      ),
-      (
-        Icons.visibility_off_outlined,
-        'Nothing is posted without you',
-        'Auto-capture proposes; you decide. Even in auto-confirm mode every entry is '
-            'reversible and shows the message it came from.'
-      ),
-      (
-        Icons.delete_outline_rounded,
-        'Disconnect deletes',
-        'Removing a source erases everything derived from it. There is no shadow copy.'
-      ),
-    ];
+    // The demo describes the planned SMS and email capture; a real account
+    // gets what is true of it today.
+    final points = context.app.isDemoMode ? _demoPoints : _accountPoints;
 
     return Panel(
       child: Column(
@@ -411,6 +410,52 @@ class _Privacy extends StatelessWidget {
       ),
     );
   }
+
+  static const _accountPoints = [
+    (
+      Icons.edit_outlined,
+      'Only what you enter',
+      'Holdings, liabilities, goals and your committee are what you typed in. Nothing is '
+          'read from your phone, your email or your bank.'
+    ),
+    (
+      Icons.lock_outline_rounded,
+      'Only you can read it',
+      'Your entries are saved to your account, and the database only returns rows that '
+          'belong to the signed-in user.'
+    ),
+    (
+      Icons.history_rounded,
+      'Every change is logged',
+      'Adds, edits and deletes are written to your activity log with the time they happened.'
+    ),
+  ];
+
+  static const _demoPoints = [
+    (
+      Icons.phone_android_rounded,
+      'SMS is parsed on the device',
+      'Message bodies never leave your phone. The parser runs locally and only the '
+          'fields you confirm are stored.'
+    ),
+    (
+      Icons.filter_alt_outlined,
+      'Only the senders you allow',
+      'We match against a list of bank, broker and AMC short codes. Personal messages '
+          'are never read, and OTP messages are discarded before parsing.'
+    ),
+    (
+      Icons.visibility_off_outlined,
+      'Nothing is posted without you',
+      'Auto-capture proposes; you decide. Even in auto-confirm mode every entry is '
+          'reversible and shows the message it came from.'
+    ),
+    (
+      Icons.delete_outline_rounded,
+      'Disconnect deletes',
+      'Removing a source erases everything derived from it. There is no shadow copy.'
+    ),
+];
 }
 
 class _Display extends StatelessWidget {

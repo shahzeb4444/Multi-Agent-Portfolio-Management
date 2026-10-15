@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/holding_form.dart';
 import '../widgets/nav_bar.dart';
 
 /// ---------------------------------------------------------------------------
@@ -60,6 +61,10 @@ class _InboxPageState extends State<InboxPage> {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
+    // The detected messages are demo data (D2). On a real account they would
+    // act on holdings the user never had, so the page says what is coming.
+    if (!app.isDemoMode) return _ComingLater(onNavigate: widget.onNavigate);
+
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
     final list = _visible(app);
 
@@ -221,6 +226,56 @@ class _InboxPageState extends State<InboxPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The Inbox on a real account: no detected messages, and the way to add
+/// things by hand instead.
+class _ComingLater extends StatelessWidget {
+  const _ComingLater({required this.onNavigate});
+
+  final NavigateTo onNavigate;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      key: const ValueKey('inbox-coming-later'),
+      padding: EdgeInsets.fromLTRB(
+        Insets.page(context).left,
+        Insets.lg,
+        Insets.page(context).right,
+        Insets.xxl,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Panel(
+              child: AutoCaptureComingLater(
+                action: Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    AppButton(
+                      key: const ValueKey('inbox-add-holding'),
+                      label: 'Add a holding',
+                      tone: ButtonTone.primary,
+                      icon: Icons.add_rounded,
+                      onPressed: () => showHoldingForm(context),
+                    ),
+                    AppButton(
+                      label: 'Open portfolio',
+                      icon: Icons.north_east_rounded,
+                      onPressed: () => onNavigate(Destination.portfolio),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -11,11 +11,16 @@ class LandingHero extends StatelessWidget {
     required this.onEnter,
     required this.onHow,
     this.enterLabel = 'Open the demo',
+    this.accounts = false,
   });
 
   final VoidCallback onEnter;
   final String enterLabel;
   final VoidCallback onHow;
+
+  /// True when the app runs with sign-in and saved data (Supabase mode):
+  /// the copy then says what is true there, not what the demo shows.
+  final bool accounts;
 
   @override
   Widget build(BuildContext context) {
@@ -70,9 +75,14 @@ class LandingHero extends StatelessWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: Text(
-            'Plot files, committees, National Savings certificates, gold by the tola, '
-            'a PSX account and a Wise balance. Mizan reads the SMS and email your banks '
-            'and brokers already send you, proposes the entry, and waits for you to say yes.',
+            accounts
+                ? 'Plot files, committees, National Savings certificates, gold by the tola, '
+                    'a PSX account and a Wise balance, entered by hand and saved to your '
+                    'account. Reading the SMS and email your banks already send you is '
+                    'coming later.'
+                : 'Plot files, committees, National Savings certificates, gold by the tola, '
+                    'a PSX account and a Wise balance. Mizan reads the SMS and email your banks '
+                    'and brokers already send you, proposes the entry, and waits for you to say yes.',
             style: AppType.body(c.inkMuted, size: compact ? 14 : 15.5, height: 1.65),
           ),
         ),
@@ -114,7 +124,7 @@ class LandingHero extends StatelessWidget {
         flexes: const [6, 5],
         gap: Insets.xxl,
         crossAxisAlignment: CrossAxisAlignment.center,
-        children: [copy, const HeroPreview()],
+        children: [copy, HeroPreview(comingLater: accounts)],
       ),
     );
   }

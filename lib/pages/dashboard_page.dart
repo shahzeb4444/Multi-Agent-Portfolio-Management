@@ -145,6 +145,13 @@ class _DashboardPageState extends State<DashboardPage> {
         )),
         if (!simple) ...[
           const SizedBox(height: Insets.md),
+          if (!app.isDemoMode) ...[
+            const Align(
+              alignment: Alignment.centerLeft,
+              child: SampleLabel(key: ValueKey('market-sample')),
+            ),
+            const SizedBox(height: Insets.sm),
+          ],
           FadeIn(delayMs: 40, child: const MarketRail()),
         ],
         const SizedBox(height: Insets.lg),
@@ -170,18 +177,22 @@ class _DashboardPageState extends State<DashboardPage> {
         const SizedBox(height: Insets.lg),
         FadeIn(
           delayMs: 120,
-          child: _InsightsSection(
-            onNavigate: widget.onNavigate,
-            compact: compact,
-            limit: simple && !_showAllInsights ? 2 : null,
-            onShowAll: () => setState(() => _showAllInsights = true),
-          ),
+          // The insights are written about the demo portfolio, so on a real
+          // account they would describe holdings it does not have.
+          child: app.isDemoMode
+              ? _InsightsSection(
+                  onNavigate: widget.onNavigate,
+                  compact: compact,
+                  limit: simple && !_showAllInsights ? 2 : null,
+                  onShowAll: () => setState(() => _showAllInsights = true),
+                )
+              : const _InsightsComingLater(),
         ),
         const SizedBox(height: Insets.lg),
         FadeIn(delayMs: 160, child: _AgentBrief(onNavigate: widget.onNavigate)),
         if (!simple && app.activity.isNotEmpty) ...[
           const SizedBox(height: Insets.lg),
-          FadeIn(child: _ActivityLog(entries: app.activity)),
+          FadeIn(child: _ActivityLog(entries: app.activity, saved: !app.isDemoMode)),
         ],
       ],
     );
@@ -210,6 +221,9 @@ class _NetWorthBlock extends StatelessWidget {
     final c = context.palette;
     final app = context.app;
     final compactNums = context.prefs.compactNumbers;
+    // The net worth history is demo data. A real account has no history yet
+    // (nothing stores past totals), so it gets a message instead of a line.
+    final history = app.isDemoMode;
     final first = series.first;
     final growth = first == 0 ? 0.0 : (app.netWorth - first) / first * 100;
 
@@ -243,30 +257,32 @@ class _NetWorthBlock extends StatelessWidget {
                   style: AppType.number(c.ink, size: 42, weight: FontWeight.w600),
                 ),
               ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 14,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  DeltaLabel(
-                    delta: growth,
-                    label: switch (range) {
-                      _Range.m6 => 'over 6 months',
-                      _Range.y1 => 'over 12 months',
-                      _Range.y2 => 'over 24 months',
-                    },
-                    size: 13,
-                  ),
-                  Tag(
-                    'Real return ${Money.pct(growth / (range == _Range.y2 ? 2 : 1) - Rates.cpiYoY)}',
-                    color: c.lapis,
-                    icon: Icons.trending_up_rounded,
-                    tooltip: 'After ${Rates.cpiYoY}% inflation. In Pakistan a nominal '
-                        'return means very little on its own.',
-                  ),
-                ],
-              ),
+              if (history) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 14,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    DeltaLabel(
+                      delta: growth,
+                      label: switch (range) {
+                        _Range.m6 => 'over 6 months',
+                        _Range.y1 => 'over 12 months',
+                        _Range.y2 => 'over 24 months',
+                      },
+                      size: 13,
+                    ),
+                    Tag(
+                      'Real return ${Money.pct(growth / (range == _Range.y2 ? 2 : 1) - Rates.cpiYoY)}',
+                      color: c.lapis,
+                      icon: Icons.trending_up_rounded,
+                      tooltip: 'After ${Rates.cpiYoY}% inflation. In Pakistan a nominal '
+                          'return means very little on its own.',
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: Insets.md),
               const Hairline(),
               const SizedBox(height: Insets.md),
@@ -309,35 +325,39 @@ class _NetWorthBlock extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Segmented<_Range>(
-                    value: range,
-                    options: _Range.values,
-                    dense: true,
-                    labels: (r) => switch (r) {
-                      _Range.m6 => '6M',
-                      _Range.y1 => '1Y',
-                      _Range.y2 => '2Y',
-                    },
-                    onChanged: onRange,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TrendChart(
-                values: series,
-                labels: labels,
-                height: 168,
-                compactNumbers: compactNums,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'The step in Nov 2025 is a plot revaluation, not a trade — about a '
-                'third of this line is an estimate.',
-                style: AppType.body(c.inkFaint, size: 11.5, height: 1.45),
-              ),
+              if (!history)
+                const _HistoryBuilding()
+              else ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Segmented<_Range>(
+                      value: range,
+                      options: _Range.values,
+                      dense: true,
+                      labels: (r) => switch (r) {
+                        _Range.m6 => '6M',
+                        _Range.y1 => '1Y',
+                        _Range.y2 => '2Y',
+                      },
+                      onChanged: onRange,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TrendChart(
+                  values: series,
+                  labels: labels,
+                  height: 168,
+                  compactNumbers: compactNums,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'The step in Nov 2025 is a plot revaluation, not a trade — about a '
+                  'third of this line is an estimate.',
+                  style: AppType.body(c.inkFaint, size: 11.5, height: 1.45),
+                ),
+              ],
               const SizedBox(height: Insets.md),
               _AttentionStrip(onNavigate: onNavigate),
             ],
@@ -359,6 +379,9 @@ class _AttentionStrip extends StatelessWidget {
     final c = context.palette;
     final app = context.app;
     final n = app.pendingCount;
+
+    // Detected messages exist only in the demo (D2).
+    if (!app.isDemoMode) return const AutoCaptureComingLater(dense: true);
 
     if (n == 0) {
       return Callout(
@@ -586,7 +609,9 @@ class _ZakatMini extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Due ${Dates.long(app.zakatDate)} · ${Persona.zakatDateNote}',
+            app.zakatDateIsSample
+                ? 'Sample date ${Dates.long(app.zakatDate)} · your own hawl date cannot be set yet'
+                : 'Due ${Dates.long(app.zakatDate)} · ${Persona.zakatDateNote}',
             style: AppType.body(c.inkFaint, size: 11),
           ),
         ],
@@ -754,7 +779,7 @@ class _AgentBrief extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SectionHeading(
-            title: 'Today\'s brief',
+            title: app.isDemoMode ? 'Today\'s brief' : 'Example brief',
             eyebrow: 'From the agents',
             subtitle: s.question,
             trailing: AppButton(
@@ -765,7 +790,20 @@ class _AgentBrief extends StatelessWidget {
               onPressed: () => onNavigate(Destination.agents, sessionId: s.id),
             ),
           ),
-          if (app.riskProfile != null) ...[
+          if (!app.isDemoMode) ...[
+            const SizedBox(height: 10),
+            const SampleLabel(
+              key: ValueKey('brief-pre-run'),
+              label: 'Pre-run example',
+              tooltip: 'A debate run in advance on the sample portfolio. Live agent '
+                  'sessions on your own holdings come later.',
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Run on the sample portfolio, not on your holdings. Live agent sessions come later.',
+              style: AppType.body(c.inkFaint, size: 11.5, height: 1.5),
+            ),
+          ] else if (app.riskProfile != null) ...[
             const SizedBox(height: 10),
             Tag(
               'Weighed for a ${app.riskProfile!.label} profile',
@@ -957,9 +995,12 @@ class FaithfulnessStrip extends StatelessWidget {
 }
 
 class _ActivityLog extends StatelessWidget {
-  const _ActivityLog({required this.entries});
+  const _ActivityLog({required this.entries, this.saved = false});
 
   final List<String> entries;
+
+  /// True when the entries are the saved log rather than this session's.
+  final bool saved;
 
   @override
   Widget build(BuildContext context) {
@@ -969,7 +1010,7 @@ class _ActivityLog extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Eyebrow('This session'),
+          Eyebrow(saved ? 'Recent activity' : 'This session'),
           const SizedBox(height: 12),
           for (final e in entries.take(6))
             Padding(
@@ -1087,6 +1128,74 @@ class _AutoLogDialog extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// In place of the net worth chart on a real account: there is no history
+/// to draw until totals have been recorded over time.
+class _HistoryBuilding extends StatelessWidget {
+  const _HistoryBuilding();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    return Container(
+      key: const ValueKey('history-building'),
+      padding: const EdgeInsets.all(Insets.md),
+      decoration: BoxDecoration(
+        color: c.surfaceSunken,
+        borderRadius: BorderRadius.circular(Corners.md),
+        border: Border.all(color: c.hairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.timeline_rounded, size: 15, color: c.inkFaint),
+              const SizedBox(width: 8),
+              const Eyebrow('Net worth history'),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Your history builds as you add data',
+            style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Mizan does not invent past figures. The total on the left is today\'s, from '
+            'what you have entered; a chart appears once there is more than one point in '
+            'time to draw.',
+            style: AppType.body(c.inkMuted, size: 12, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// In place of the agents' insights on a real account.
+class _InsightsComingLater extends StatelessWidget {
+  const _InsightsComingLater();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeading(title: 'What the agents noticed', eyebrow: 'Insights'),
+        SizedBox(height: Insets.md),
+        Callout(
+          key: ValueKey('insights-coming-later'),
+          tone: CalloutTone.info,
+          title: 'Insights on your holdings: coming later',
+          text: 'Insights come from live agent sessions, which are not connected yet. The '
+              'demo\'s insights were written for the sample portfolio, so they are not shown '
+              'on your data.',
+        ),
+      ],
     );
   }
 }

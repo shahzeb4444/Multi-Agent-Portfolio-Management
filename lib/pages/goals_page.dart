@@ -142,12 +142,20 @@ class _GoalsPageState extends State<GoalsPage> {
         ),
         const SizedBox(height: Insets.md),
         if (goals.isEmpty)
-          const Panel(
+          Panel(
+            key: const ValueKey('goals-empty'),
             child: EmptyState(
               icon: Icons.flag_outlined,
               title: 'No goals yet',
               body: 'Add what you are saving for, priced in today\'s rupees. Each goal is '
                   'repriced for inflation to its target date.',
+              action: AppButton(
+                key: const ValueKey('empty-add-goal'),
+                label: 'Add a goal',
+                tone: ButtonTone.primary,
+                icon: Icons.add_rounded,
+                onPressed: () => showGoalForm(context),
+              ),
             ),
           ),
         for (final g in goals)
@@ -285,6 +293,7 @@ class _LiquidityWarning extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.app;
     final n = context.prefs.compactNumbers;
+    final needed = app.goals.fold(0.0, (s, g) => s + g.targetAtDate(app.today));
 
     return Panel(
       sunken: true,
@@ -292,12 +301,14 @@ class _LiquidityWarning extends StatelessWidget {
         tone: CalloutTone.warn,
         title: 'Your goals are funded, on paper, by things you cannot sell',
         text: 'These ${app.goals.length == 4 ? 'four' : '${app.goals.length}'} goals need '
-            '${Money.pkr(app.goals.fold(0.0, (s, g) => s + g.targetAtDate(context.app.today)), compactStyle: n)} '
-            'between now and ${app.goals.map((g) => g.targetDate.year).fold(context.app.today.year, (a, b) => b > a ? b : a)}, '
-            'and your net worth covers that several times over. But '
-            '${app.propertyShare.toStringAsFixed(0)}% of what you own is property, and the '
-            'emergency fund is the only goal that is genuinely liquid. A goal you can only '
-            'meet by selling a plot in a hurry is not funded — it is hoped for.',
+            '${Money.pkr(needed, compactStyle: n)} '
+            'between now and ${app.goals.map((g) => g.targetDate.year).fold(app.today.year, (a, b) => b > a ? b : a)}, '
+            // "Several times over" and the emergency fund describe the demo
+            // portfolio; a real account gets its own numbers.
+            '${app.isDemoMode ? 'and your net worth covers that several times over' : 'against a net worth of ${Money.pkr(app.netWorth, compactStyle: n)} today'}. But '
+            '${app.propertyShare.toStringAsFixed(0)}% of what you own is property'
+            '${app.isDemoMode ? ', and the emergency fund is the only goal that is genuinely liquid' : ''}. '
+            'A goal you can only meet by selling a plot in a hurry is not funded — it is hoped for.',
       ),
     );
   }

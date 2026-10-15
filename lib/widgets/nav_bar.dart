@@ -104,7 +104,9 @@ class NavRail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
               child: Text(
-                'Demo data. Nothing here is connected to a real bank.',
+                context.app.isDemoMode
+                    ? 'Demo data. Nothing here is connected to a real bank.'
+                    : 'Saved to your account. Nothing here is connected to a real bank.',
                 style: AppType.body(c.inkFaint, size: 10.5, height: 1.45),
               ),
             ),
@@ -509,6 +511,24 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
+    // The persona is the demo's; a real account shows no invented name.
+    if (!context.app.isDemoMode) {
+      return Tooltip(
+        message: 'Signed in. Your account is in Sources & settings.',
+        child: Container(
+          key: const ValueKey('account-avatar'),
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: c.jadeSoft,
+            shape: BoxShape.circle,
+            border: Border.all(color: c.jade.withValues(alpha: 0.4)),
+          ),
+          alignment: Alignment.center,
+          child: Icon(Icons.person_outline_rounded, size: 17, color: c.jade),
+        ),
+      );
+    }
     return Tooltip(
       message: '${Persona.name} · ${Persona.city}\n${Persona.occupation}',
       child: Container(
@@ -857,6 +877,8 @@ class MarketRail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
+    // Fixed demo quotes. Outside demo mode the Overview labels them "Sample
+    // data" above the rail.
     return SizedBox(
       height: 58,
       child: ListView.separated(

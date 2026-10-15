@@ -98,6 +98,14 @@ class _ZakatHeader extends StatelessWidget {
                 children: [
                   Tag('Due in ${app.daysToZakat} days', color: c.brass, icon: Icons.event_rounded),
                   Tag(Dates.long(app.zakatDate), color: c.inkMuted),
+                  if (app.zakatDateIsSample)
+                    const SampleLabel(
+                      key: ValueKey('zakat-date-sample'),
+                      label: 'Sample date',
+                      tooltip: 'Your own hawl date cannot be set yet, so this is the demo\'s '
+                          'date carried forward. Count your own lunar year from when your '
+                          'wealth first reached the nisab.',
+                    ),
                   Tag(
                     'Lunar year',
                     color: c.inkMuted,
@@ -215,7 +223,9 @@ class _Worksheet extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Above the nisab of ${Money.pkr(app.nisab, compactStyle: n)}, so zakat is due.',
+                  app.zakatDue
+                      ? 'Above the nisab of ${Money.pkr(app.nisab, compactStyle: n)}, so zakat is due.'
+                      : 'Below the nisab of ${Money.pkr(app.nisab, compactStyle: n)}, so no zakat is due.',
                   style: AppType.body(c.inkMuted, size: 12.5),
                 ),
               ),
@@ -228,15 +238,18 @@ class _Worksheet extends StatelessWidget {
           const SizedBox(height: 10),
           _Total(label: 'Payable', value: app.zakatPayable, emphasis: true, tint: c.brass),
 
-          const SizedBox(height: Insets.lg),
-          const Callout(
-            tone: CalloutTone.warn,
-            title: 'Most of this bill is gold and one plot',
-            text: 'Gold is zakatable at full market value every year whether or not it '
-                'produces anything, and a plot held for resale is treated the same way. '
-                'Between them they carry roughly two-thirds of what you owe. That is worth '
-                'knowing before you buy more of either.',
-          ),
+          // Written about the demo portfolio's gold and plot.
+          if (app.isDemoMode) ...[
+            const SizedBox(height: Insets.lg),
+            const Callout(
+              tone: CalloutTone.warn,
+              title: 'Most of this bill is gold and one plot',
+              text: 'Gold is zakatable at full market value every year whether or not it '
+                  'produces anything, and a plot held for resale is treated the same way. '
+                  'Between them they carry roughly two-thirds of what you owe. That is worth '
+                  'knowing before you buy more of either.',
+            ),
+          ],
         ],
       ),
     );
@@ -369,12 +382,20 @@ class _NisabPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeading(
+          SectionHeading(
             title: 'Which nisab',
             eyebrow: 'Threshold',
             subtitle: 'The silver threshold is far lower, so it captures more people. '
                 'Most scholars recommend it as the cautious reading.',
             size: 19,
+            trailing: app.isDemoMode
+                ? null
+                : const SampleLabel(
+                    key: ValueKey('nisab-sample'),
+                    label: 'Sample rates',
+                    tooltip: 'Gold and silver prices are fixed reference figures, not live '
+                        'quotes, so both thresholds are approximate.',
+                  ),
           ),
           const SizedBox(height: Insets.md),
           Segmented<NisabBasis>(
@@ -408,15 +429,29 @@ class _NisabPanel extends StatelessWidget {
           Callout(
             tone: CalloutTone.info,
             dense: true,
-            text: 'Your base is ${(app.zakatBase / app.nisab).toStringAsFixed(0)}× the '
-                'threshold, so switching basis does not change whether you owe — only '
-                'someone near the line is affected. We still show both, because "we picked '
-                'one for you" is not an acceptable answer here.',
+            text: '${_basisNote(app)} We still show both, because "we picked one for you" '
+                'is not an acceptable answer here.',
           ),
         ],
       ),
     );
   }
+}
+
+/// Whether the choice of nisab changes the answer for this base.
+String _basisNote(AppState app) {
+  final base = app.zakatBase;
+  final low = Rates.nisabSilver < Rates.nisabGold ? Rates.nisabSilver : Rates.nisabGold;
+  final high = Rates.nisabSilver < Rates.nisabGold ? Rates.nisabGold : Rates.nisabSilver;
+  if (base >= high) {
+    return 'Your base is ${(base / app.nisab).toStringAsFixed(0)}× the threshold, so switching '
+        'basis does not change whether you owe — only someone near the line is affected.';
+  }
+  if (base >= low) {
+    return 'Your base is between the two thresholds, so the basis you choose decides whether '
+        'you owe.';
+  }
+  return 'Your base is below both thresholds, so no zakat is due on either basis.';
 }
 
 class _DistributionPanel extends StatelessWidget {
@@ -480,13 +515,15 @@ class _DistributionPanel extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 4),
-          const Callout(
+          Callout(
             tone: CalloutTone.info,
             dense: true,
             text: 'Banks in Pakistan deduct zakat automatically from savings accounts on '
                 'the first of Ramadan unless you have filed a declaration. Anything already '
-                'deducted should be netted off the figure above — connect your bank messages '
-                'and we will catch the deduction when it happens.',
+                'deducted should be netted off the figure above'
+                '${app.isDemoMode ? ' — connect your bank messages and we will catch the '
+                    'deduction when it happens.' : '. Reading bank messages to catch it is '
+                    'coming later.'}',
           ),
         ],
       ),
@@ -506,7 +543,11 @@ class _TaxSection extends StatelessWidget {
     final n = context.prefs.compactNumbers;
     final filer = app.isFiler;
 
-    // Illustrative running totals for the tax year.
+    // Illustrative running totals for the tax year: the demo persona's, and
+    // labelled as sample figures on a real account.
+    final sample = !app.isDemoMode;
+    final t = app.today;
+    final fyStart = t.month >= 7 ? t.year : t.year - 1;
     const dividendsGross = 186000.0;
     const rentalIncome = 1740000.0;
     const nssProfit = 115200.0;
@@ -523,7 +564,7 @@ class _TaxSection extends StatelessWidget {
         children: [
           SectionHeading(
             title: 'Tax — ${Dates.taxYear(app.today)}',
-            eyebrow: 'FBR · 1 July 2026 to 30 June 2027',
+            eyebrow: 'FBR · 1 July $fyStart to 30 June ${fyStart + 1}',
             subtitle: 'Different year, different rules, same balance sheet. Zakat taxes what '
                 'you own; this taxes what it earned.',
             size: 19,
@@ -545,6 +586,17 @@ class _TaxSection extends StatelessWidget {
               ],
             ),
           ),
+          if (sample) ...[
+            const SizedBox(height: Insets.md),
+            const Callout(
+              key: ValueKey('tax-sample'),
+              tone: CalloutTone.warn,
+              title: 'Sample data',
+              text: 'The amounts below are illustrative totals for the sample portfolio, not '
+                  'worked out from your entries. Only the filer switch is yours.',
+              dense: true,
+            ),
+          ],
           const SizedBox(height: Insets.lg),
           Responsive(
             gap: Insets.xl,
@@ -618,8 +670,9 @@ class _TaxSection extends StatelessWidget {
                 ? 'Being on the ATL is saving you money right now'
                 : 'Off the Active Taxpayer List, this portfolio pays roughly double',
             text: filer
-                ? 'The 15% withholding on your FFC dividend is the visible proof. A non-filer '
-                    'would have paid PKR 6,300 more on that single payout, and roughly '
+                ? '${sample ? '' : 'The 15% withholding on your FFC dividend is the visible '
+                    'proof. A non-filer would have paid PKR 6,300 more on that single payout, '
+                    'and '}${sample ? 'On these sample figures a non-filer would pay r' : 'r'}oughly '
                     'PKR ${Money.group((dividendsGross * 0.15) + (realisedGains * 0.15))} more '
                     'across the year on dividends and gains alone — before banking transaction '
                     'withholding.'

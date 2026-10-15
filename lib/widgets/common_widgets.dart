@@ -1169,3 +1169,58 @@ class EmptyState extends StatelessWidget {
     );
   }
 }
+
+/// Marks figures or examples that ship with the app rather than come from the
+/// user's account: reference rates, illustrative tax totals, pre-run agent
+/// sessions. Shown outside demo mode, where everything else is the user's own.
+class SampleLabel extends StatelessWidget {
+  const SampleLabel({super.key, this.label = 'Sample data', this.tooltip});
+
+  final String label;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    return Tag(
+      label,
+      color: c.caution,
+      icon: Icons.science_outlined,
+      dense: true,
+      tooltip: tooltip ??
+          'Fixed reference figures that ship with the app. They are not live and do not '
+              'come from your account.',
+    );
+  }
+}
+
+/// Reading bank SMS, email and notifications is out of scope for now (D2).
+/// Outside demo mode this replaces anything that would show detected
+/// messages, so nothing demo-made acts on the user's holdings.
+class AutoCaptureComingLater extends StatelessWidget {
+  const AutoCaptureComingLater({super.key, this.action, this.dense = false});
+
+  final Widget? action;
+  final bool dense;
+
+  static const String title = 'Auto-capture: coming later';
+  static const String text = 'Reading bank SMS, email and notifications is not part of this '
+      'version, so nothing is read from your phone or inbox. Add and update your holdings by '
+      'hand; every entry is saved to your account.';
+
+  @override
+  Widget build(BuildContext context) {
+    final callout = Callout(
+      key: const ValueKey('auto-capture-coming-later'),
+      tone: CalloutTone.info,
+      title: title,
+      text: text,
+      dense: dense,
+    );
+    if (action == null) return callout;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [callout, const SizedBox(height: Insets.md), action!],
+    );
+  }
+}

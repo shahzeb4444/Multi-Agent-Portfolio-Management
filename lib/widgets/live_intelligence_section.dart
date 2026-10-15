@@ -12,7 +12,11 @@ import 'common_widgets.dart';
 /// Cheap by design — a 3-state timer and one AnimatedSwitcher, no continuous
 /// animation. Under reduce-motion it holds on the final state and stops.
 class HeroPreview extends StatefulWidget {
-  const HeroPreview({super.key});
+  const HeroPreview({super.key, this.comingLater = false});
+
+  /// With sign-in the capture is not built yet, so the card is labelled a
+  /// preview rather than "Live capture".
+  final bool comingLater;
 
   @override
   State<HeroPreview> createState() => _HeroPreviewState();
@@ -63,11 +67,14 @@ class _HeroPreviewState extends State<HeroPreview> {
                 decoration: BoxDecoration(color: c.jade, shape: BoxShape.circle),
               ),
               const SizedBox(width: 9),
-              Text(
-                'Live capture',
-                style: AppType.eyebrow(c.inkFaint),
+              Expanded(
+                child: Text(
+                  widget.comingLater ? 'Capture preview · coming later' : 'Live capture',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.eyebrow(c.inkFaint),
+                ),
               ),
-              const Spacer(),
               for (var i = 0; i < 3; i++) ...[
                 if (i > 0) const SizedBox(width: 5),
                 AnimatedContainer(

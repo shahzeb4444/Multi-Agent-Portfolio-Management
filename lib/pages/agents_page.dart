@@ -161,6 +161,19 @@ class _AgentsPageState extends State<AgentsPage> {
         Insets.xxl,
       ),
       children: [
+        // The sessions are pre-run on the demo portfolio; on a real account
+        // say so before anything else.
+        if (!context.app.isDemoMode) ...[
+          const Callout(
+            key: ValueKey('agents-pre-run'),
+            tone: CalloutTone.info,
+            title: 'Pre-run examples',
+            text: 'These three debates were run in advance on the sample portfolio, not on '
+                'your holdings. Live agent sessions on your own data come later.',
+            dense: true,
+          ),
+          const SizedBox(height: Insets.lg),
+        ],
         _AskComposer(
           controller: _ask,
           thinking: _thinking,
