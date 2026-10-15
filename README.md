@@ -125,8 +125,7 @@ default run because they depend on the local Flutter version and fonts.
 
 - The Supabase calls, the error codes the real project returns, and restoring a session after a browser refresh
   were only tested against fakes, not the live project.
-- The app has not been run in a browser yet (no Chrome run in either mode); the manual test checklist is still to
-  be run. Layout was checked by widget tests with a test font only.
+- The app has not been run in a browser yet (no Chrome run in either mode); the manual test checklist (`docs/manual-test-checklist.md`, status NOT RUN YET) is the remaining step before merge. Layout was checked by widget tests with a test font only.
 - The Supabase advisor warning "Leaked Password Protection Disabled" is a dashboard setting we have not enabled.
 - Manual entry only. SMS and email auto-capture are out of scope.
 - The AI/LLM features (Qwen3 via Ollama) are not built yet. The Agents page shows pre-run examples only.
