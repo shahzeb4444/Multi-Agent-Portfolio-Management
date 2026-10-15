@@ -1,0 +1,94 @@
+# Progress
+
+Update this file at the end of every task, then commit. A new Claude Code session should read it first.
+Be honest: "done" means it was run and checked, and the check is written here.
+
+Last updated: 2026-10-15 by Shahzeb (with Claude Code)
+
+## Status by plan step
+| # | Step | Status | How it was checked / notes |
+|---|---|---|---|
+| 0 | Setup | done (checked) | 2026-10-15: `flutter pub get` ok; `flutter analyze` "No issues found"; `flutter test` "All tests passed!" = 32 passed, 1 skipped (golden suite, tagged). Survey below. |
+| 1 | Supabase package and config | not started | |
+| 2 | Repository layer | not started | |
+| 3 | Sign-in | not started | |
+| 4 | Supabase repository | not started | blocked on tables |
+| 5 | Manual-entry forms | not started | |
+| 6 | Failure and empty states | not started | |
+| 7 | Docs and AI log | not started | |
+| 8 | PR and review | not started | |
+| 9 | Live agent session | later | blocked on backend API |
+
+Status values: not started, in progress, done (checked), blocked.
+
+## Baseline (before any change)
+- Commits on `main`: "Initial clean Flutter web skeleton", "initial structure of app".
+- Tests: 32 (formatting, state, layout, journeys), per README. Record the real `flutter test` result here after step 0.
+- Everything runs on demo data in `lib/data/demo_data.dart` and `lib/data/agents.dart`; no backend.
+
+## Session log
+| Date | Who | What was done | Tests run and result |
+|---|---|---|---|
+| 2026-10-15 | Shahzeb + Claude Code | Step 0: ran baseline checks, stopped tracking `test/failures/` (commit fe1a512), read-only code survey, added Commits rule to CLAUDE.md. No change to `lib/` or `test/`. | analyze: no issues; test: 32 passed, 1 skipped |
+
+## Known issues and open questions
+- `CLAUDE.md` pointed to `docs/decisions.md.md`; the file is `docs/decisions.md`. Reference corrected in step 0.
+- `pubspec` has 5 packages with newer incompatible versions (cupertino_icons, material_color_utilities, meta, test_api, vector_math). Not acted on.
+- README was not re-read for the onboarding/MFA flow; it may still describe the pre-MFA flow (not checked).
+
+## Baseline code survey
+Read-only, taken 2026-10-15 at `fe1a512` on `feature/supabase-auth-db`. Only facts from the code unless marked (guess).
+`git diff 06b5c0c..HEAD --stat` (first POC commit to now): 18 files, +2381/-268, mostly agents_page, dashboard_page, and the new mfa_page and onboarding_page.
+
+### (a) Startup flow (`lib/main.dart`)
+`main()` runs `MizanApp` with no async init and no config. `_Stage` = landing, mfa, onboarding, app; it starts at `landing`.
+1. **Landing** (`LandingPage`) `onEnter`: goes to `_postAuthStage` if `_state.isAuthenticated`, else to **mfa**.
+2. **MFA** (`MfaVerification`) `onVerified`: `_state.completeAuthentication()`, then `_postAuthStage`.
+3. `_postAuthStage` is **onboarding** if `_state.riskProfile == null`, else **app**.
+4. **Onboarding** (`RiskOnboardingFlow`): `completeOnboarding(profile)` and `setIslamicOnly(...)`, then **app**. "Skip for now" completes with `balanced` and `islamicOnly = true`.
+5. **App** (`AppShell`, 7 destinations). `onExit` returns to landing; `onRetakeRiskQuiz` returns to onboarding.
+First run: landing, MFA, onboarding, shell. A same-session return skips MFA, and skips onboarding once a profile exists. There is no username, password or session.
+
+### (b) What onboarding and MFA hold; persistence
+- **MFA** (`lib/pages/mfa_page.dart`): fake. Accepts only the constant `_demoCode = '123456'` (shown in the error text). "Sending" is a 900 ms `Future.delayed`, verify is a 700 ms delay, resend is a 30 s timer, and the biometric path is a timed mime (1.4 s + 0.5 s) that always succeeds. The masked phone is `Persona.phoneMasked`. Widget-local state only: digit controllers, stage, error, timer. Only `onVerified` leaves the widget.
+- **Onboarding** (`lib/pages/onboarding_page.dart`): 4 risk questions (scores 0-3; sum <=4 conservative, <=8 balanced, else growth) plus one Shariah-screen question. Widget-local state: step, scores, Islamic choice. Output is `(RiskProfile, bool islamicOnly)`.
+- **In `AppState`:** `_authenticated` (bool), `_riskProfile` (nullable), `_autoLogPromptPending` (one-shot flag set on first onboarding completion).
+- **Persisted:** nothing. I found no storage code in either file, and `AppState` is created in `_MizanAppState` and lives in memory. A browser refresh therefore restarts at landing and loses it all (inferred from the code, not run). All of it is fake or session-only.
+
+### (c) Added to `AppState` since `06b5c0c`
+- Enums: `RiskProfile` (conservative/balanced/growth), `ViewDensity` (simple/detailed).
+- Fields: `_riskProfile`, `_viewDensity` (default simple), `_autoLogPromptPending`, `_authenticated`.
+- Getters: `riskProfile`, `viewDensity`, `isAuthenticated`.
+- Methods: `completeAuthentication()`, `setViewDensity()`, `completeOnboarding()`, `consumeAutoLogPrompt()`, `logAsMiscellaneous(id)`.
+- Related: `SignalStatus.miscellaneous` added to the model; `Persona.phoneMasked` added; `AppShell` and `SettingsPage` take `onRetakeRiskQuiz`.
+- Unchanged but relevant: `liabilities` still returns the global `demoLiabilities` (not instance state); `_activity` is a list of strings, in memory only.
+
+### (d) Mapping to `docs/data-model.md`
+| State | Table / column | Note |
+|---|---|---|
+| `_holdings` | `holdings` | Maps. `addManualHolding` and `revalue` are the existing write paths. |
+| `liabilities` (`demoLiabilities`) | `liabilities` | Maps; must become instance state first. |
+| `demoGoals` (read directly by `goals_page.dart`) | `goals` | Maps; no state holder yet. |
+| `demoCommittee` (read directly by `portfolio_page.dart`) | `committees` | Maps; no state holder yet. |
+| `_activity` | `activity_log` | Maps; today plain strings, table has `message`, `created_at`. |
+| `_explanationMode`, `_captureMode`, `_nisabBasis`, `_islamicOnly`, `_isFiler` | `profiles` | Columns exist. |
+| `_riskProfile` | none | **No column.** Would need e.g. `risk_profile` on `profiles` (decision needed). |
+| `_viewDensity` | none | **No column.** Looks like a UI preference; could stay local (guess). |
+| `_authenticated` | none | Would be replaced by the Supabase Auth session, not a table. |
+| `_autoLogPromptPending` | none | Session-only flag. |
+| `_signals`, `SignalStatus.miscellaneous`, `logAsMiscellaneous` | none (D2: no `signals` table) | Inbox stays demo. Confirming a demo signal still changes `_holdings` via `_adjust`. |
+| `AppPrefs` (theme prefs, held in `MizanApp`) | none | UI-only, not in `AppState`. |
+No table and none planned: `demoQuotes`, `demoNetWorthHistory`, `demoSources`, `demoInsights`, the agent sessions.
+
+### (e) Risks and conflicts for Supabase sign-in and a repository layer
+1. **Fake MFA vs real Auth.** Landing, MFA, onboarding, shell must be reconciled with plan step 3 (landing, sign-in, shell). What happens to the demo MFA screen in demo and in Supabase mode is undecided. `AppState.isAuthenticated` would duplicate the Supabase session.
+2. **Onboarding has no home in the schema.** `riskProfile` is not in `profiles`; `_postAuthStage` keys on `riskProfile == null`, so a returning Supabase user would see the quiz every session unless it is stored.
+3. **`AppState()` has a no-argument constructor** used directly in 15 places in tests (`widget_test.dart`, `layout_test.dart`, `golden_test.dart`), and `MizanApp()` is built without arguments. The repository must be optional with a `DemoRepository` default or the 32 tests break.
+4. **Everything is synchronous.** `AppState` reads demo lists in its constructor. Async loading adds loading and error states no page has today, and the first frame needs a defined value.
+5. **Pages read demo data directly**, bypassing `AppState`: `goals_page.dart` (`demoGoals`), `portfolio_page.dart` (`demoCommittee`), plus `liabilities`. This conflicts with rule 4 and must be routed through `AppState` first.
+6. **`kToday` is fixed (2026-09-09 16:20)** and drives staleness, `daysToZakat` (`zakatDate` hard-coded 2026-10-21) and "last priced". The AppShell heading hard-codes "Tuesday, 09 September 2026". Rule 5 needs a decision on when `kToday` stops being used in Supabase mode.
+7. **Ids.** `holdingById` and `Signal.targetHoldingId` use string ids from demo data; tables use uuid. `resetSignal` and `resetDemo` assume the demo lists.
+8. **"Reset the demo"** (palette action, `resetDemo`) overwrites in-memory state; in Supabase mode it needs to be hidden or redefined (guess: hide).
+9. **Mutations are synchronous** (`addManualHolding`, `revalue`). Rollback on save failure (rule 7) requires making them async.
+10. **Inbox is demo but mutates the portfolio** (see (d)); in Supabase mode confirmations would change holdings in memory only.
+11. **Test coupling:** journey tests tap by visible text ('Technical', 'Faithfulness lab', 'Simple'), and `widget_test.dart` types MFA code `123456` and taps 'Skip for now'. The entry flow must stay as is in demo mode.

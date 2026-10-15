@@ -1,0 +1,8 @@
+# AI usage log
+
+Record of generative-AI tool use, kept for the GenAI-use rubric item. Add one row after every Claude session.
+
+| Date | Tool | What it was used for | What the team reviewed / changed |
+|---|---|---|---|
+| 2026-10-15 | Claude (project chat) | Read both repos and the project slides; wrote the integration plan, these docs and the Claude Code prompt list | _to fill in after review_ |
+| 2026-10-15 | Claude Code (Sonnet 5.5) | Plan step 0: ran pub get/analyze/test, untracked `test/failures/`, read-only survey of main.dart, AppState, shell, onboarding, MFA, settings and tests, wrote the baseline survey in progress.md, added a Commits section to CLAUDE.md | _to fill in after review_ |
