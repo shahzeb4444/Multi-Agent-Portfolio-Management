@@ -25,4 +25,35 @@ void main() {
       );
     });
   });
+
+  group('AppConfig agent API', () {
+    test('no MIZAN_API_URL means the agents stay on demo sessions', () {
+      expect(const AppConfig().hasAgentApi, isFalse);
+      expect(const AppConfig().agentApiBase, isNull);
+      // No default URL: the test run passes no --dart-define.
+      expect(AppConfig.fromEnvironment.hasAgentApi, isFalse);
+    });
+
+    test('blank or non-http values are treated as missing', () {
+      for (final v in ['  ', 'localhost:8000', 'ftp://x', 'http://', 'not a url']) {
+        expect(AppConfig(mizanApiUrl: v).hasAgentApi, isFalse, reason: v);
+      }
+    });
+
+    test('a URL is trimmed and loses its trailing slash', () {
+      final base = const AppConfig(mizanApiUrl: ' http://localhost:8000/ ').agentApiBase;
+      expect(base.toString(), 'http://localhost:8000');
+      expect(const AppConfig(mizanApiUrl: 'https://api.example.org/mizan').agentApiBase.toString(),
+          'https://api.example.org/mizan');
+    });
+
+    test('the agent API is independent of the Supabase keys', () {
+      expect(const AppConfig(mizanApiUrl: 'http://localhost:8000').isConfigured, isFalse);
+      expect(const AppConfig(mizanApiUrl: 'http://localhost:8000').hasAgentApi, isTrue);
+      expect(
+        const AppConfig(supabaseUrl: 'https://x.supabase.co', supabaseAnonKey: 'k').hasAgentApi,
+        isFalse,
+      );
+    });
+  });
 }

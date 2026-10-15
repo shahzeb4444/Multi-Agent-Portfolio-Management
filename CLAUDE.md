@@ -11,7 +11,7 @@ Out of scope until the team says otherwise (ask first if a task needs any of the
 - Reading bank SMS, email or notifications (the data-ingestion layer). The Inbox page stays on demo data, labelled "coming later".
 - Model code, fine-tuning, faithfulness scoring, Shariah index extensions, and any direct call to Ollama. The model runs only behind the backend (separate repo Muhammadisam-13/Multi_Agent_Portfolio_Management_Backend, owned by Isam).
 
-Allowed for plan step 9 only: the app may call the backend HTTP API through one client file, `lib/services/mizan_api.dart`, with the base URL set by a `MIZAN_API_URL` `--dart-define` that defaults to `http://localhost:8000`.
+Allowed for plan step 9 only: the app may call the backend HTTP API through one client file, `lib/services/mizan_api.dart`, with the base URL set by a `MIZAN_API_URL` `--dart-define`. There is no default: when it is missing the Agents page stays on its pre-run demo sessions and makes no network call (D13).
 Do not invent product details that are not in README.md, the docs or the user's message.
 
 ## Stack

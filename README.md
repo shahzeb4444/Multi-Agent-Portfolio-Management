@@ -87,6 +87,14 @@ into any file and must not be committed. The service-role key is never used by t
 flutter run -d chrome --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
 ```
 
+**Live agent session** (plan step 9): pass the agent backend's base URL. Without it the Agents page shows only the
+three pre-run sessions and makes no network call. It works with or without the Supabase keys.
+
+```
+flutter run -d chrome --web-port 5000 --dart-define=MIZAN_API_URL=http://localhost:8000
+flutter run -d chrome --web-port 5000 --dart-define=MIZAN_API_URL=http://localhost:8000 --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
+```
+
 With either key missing the app runs in demo mode. If Supabase is configured but fails to initialise, an error
 screen shows the message. In Supabase mode the flow is landing, sign-in (or create account), the risk quiz on a
 first visit, then the app; the fake MFA screen is demo mode only (D5). Email confirmation is on by default in
