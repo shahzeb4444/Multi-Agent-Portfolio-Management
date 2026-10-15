@@ -91,8 +91,16 @@ void main() {
       const AppShell(initial: Destination.agents),
       'agents-faithfulness',
       after: (t) async {
-        await t.tap(find.text('Faithfulness lab').first);
-        await t.pump(const Duration(milliseconds: 400));
+        final technical = find.text('Technical').first;
+        await t.ensureVisible(technical);
+        await t.pump();
+        await t.tap(technical);
+        await t.pumpAndSettle();
+        final faithfulnessTab = find.text('Faithfulness lab').first;
+        await t.ensureVisible(faithfulnessTab);
+        await t.pump();
+        await t.tap(faithfulnessTab);
+        await t.pumpAndSettle();
         final runAll = find.textContaining('Run all').first;
         await t.ensureVisible(runAll);
         await t.pump(const Duration(milliseconds: 200));

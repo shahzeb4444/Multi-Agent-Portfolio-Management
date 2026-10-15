@@ -34,6 +34,47 @@ enum CaptureMode {
 /// Nisab basis — silver captures more people, gold is the more lenient reading.
 enum NisabBasis { silver, gold }
 
+/// How much risk a person can actually stomach, set once at onboarding and
+/// retakeable from Settings. This is a framing lens for the agents' reasoning,
+/// not a rewrite of it — the demo debate content stays what it is, but the
+/// app is honest with the user about which lens it was written from.
+enum RiskProfile {
+  conservative(
+    'Conservative',
+    'Capital protection first. Expect the agents to lean toward hold and trim, '
+        'and to flag concentration and illiquidity harder than they would for '
+        'someone chasing growth.',
+  ),
+  balanced(
+    'Balanced',
+    'Growth with guardrails — the default lens most of this demo is written from.',
+  ),
+  growth(
+    'Growth-seeking',
+    'Comfortable riding out volatility for a higher expected return. The agents '
+        'will still flag real risk — Shariah, liquidity, zakat — but won\'t soften '
+        'a buy call just because it\'s a big swing.',
+  );
+
+  const RiskProfile(this.label, this.blurb);
+
+  final String label;
+  final String blurb;
+}
+
+/// How much of the dashboard shows up unasked. Simple is the right default for
+/// someone who just met the product; Detailed is one tap away and nothing is
+/// ever deleted, only deferred.
+enum ViewDensity {
+  simple('Simple', 'Just what needs a decision — net worth, allocation, the top few things to look at.'),
+  detailed('Detailed', 'Every panel: liquidity, the market rail, the full insight grid, session activity.');
+
+  const ViewDensity(this.label, this.blurb);
+
+  final String label;
+  final String blurb;
+}
+
 class AppState extends ChangeNotifier {
   AppState()
       : _holdings = List.of(demoHoldings),
@@ -48,6 +89,11 @@ class AppState extends ChangeNotifier {
   bool _islamicOnly = true;
   bool _isFiler = Persona.isFiler;
 
+  RiskProfile? _riskProfile;
+  ViewDensity _viewDensity = ViewDensity.simple;
+  bool _autoLogPromptPending = false;
+  bool _authenticated = false;
+
   final List<String> _activity = [];
 
   List<Holding> get holdings => List.unmodifiable(_holdings);
@@ -60,6 +106,19 @@ class AppState extends ChangeNotifier {
   bool get islamicOnly => _islamicOnly;
   bool get isFiler => _isFiler;
   List<String> get activity => List.unmodifiable(_activity);
+
+  /// Null until onboarding (or a retake) has run at least once this session.
+  RiskProfile? get riskProfile => _riskProfile;
+  ViewDensity get viewDensity => _viewDensity;
+
+  /// False until the MFA step has been cleared once this session.
+  bool get isAuthenticated => _authenticated;
+
+  void completeAuthentication() {
+    if (_authenticated) return;
+    _authenticated = true;
+    notifyListeners();
+  }
 
   // --- totals -------------------------------------------------------------
 
@@ -171,6 +230,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The "not now" path for an auto-log prompt: we didn't apply it anywhere,
+  /// because declining means "don't guess where this goes," not "guess wrong."
+  /// It stays visible in the Inbox under Miscellaneous rather than vanishing.
+  void logAsMiscellaneous(String id) {
+    final i = _signals.indexWhere((s) => s.id == id);
+    if (i == -1) return;
+    _signals[i] = _signals[i].copyWith(status: SignalStatus.miscellaneous);
+    _activity.insert(0, '${Persona.initials} filed "${_signals[i].title}" under Miscellaneous');
+    notifyListeners();
+  }
+
   void resetSignal(String id) {
     final i = _signals.indexWhere((s) => s.id == id);
     if (i == -1) return;
@@ -273,6 +343,30 @@ class AppState extends ChangeNotifier {
   void setFiler(bool v) {
     _isFiler = v;
     notifyListeners();
+  }
+
+  void setViewDensity(ViewDensity d) {
+    if (_viewDensity == d) return;
+    _viewDensity = d;
+    notifyListeners();
+  }
+
+  /// Called once onboarding (or a retake) finishes. The auto-log prompt only
+  /// arms on the *first* completion — a retake shouldn't re-surface a popup
+  /// for signals the user has likely already dealt with.
+  void completeOnboarding(RiskProfile profile) {
+    final first = _riskProfile == null;
+    _riskProfile = profile;
+    if (first) _autoLogPromptPending = true;
+    notifyListeners();
+  }
+
+  /// Consumes the one-shot flag that tells the dashboard to show the auto-log
+  /// popups. Returns true at most once per session.
+  bool consumeAutoLogPrompt() {
+    if (!_autoLogPromptPending) return false;
+    _autoLogPromptPending = false;
+    return true;
   }
 
   void resetDemo() {

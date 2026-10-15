@@ -15,9 +15,10 @@ import '../widgets/common_widgets.dart';
 /// balances, the lot. If the product cannot explain exactly what it reads and
 /// where the reading happens, it does not deserve the permission.
 class SettingsPage extends StatelessWidget {
-  const SettingsPage({super.key, this.onExit});
+  const SettingsPage({super.key, this.onExit, this.onRetakeRiskQuiz});
 
   final VoidCallback? onExit;
+  final VoidCallback? onRetakeRiskQuiz;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +34,13 @@ class SettingsPage extends StatelessWidget {
           flexes: const [7, 5],
           gap: Insets.md,
           children: [
-            const _Sources(),
+            Column(
+              children: [
+                _RiskProfilePanel(onRetake: onRetakeRiskQuiz),
+                const SizedBox(height: Insets.md),
+                const _Sources(),
+              ],
+            ),
             Column(
               children: [
                 const _Privacy(),
@@ -46,6 +53,41 @@ class SettingsPage extends StatelessWidget {
         const SizedBox(height: Insets.lg),
         const _Roster(),
       ],
+    );
+  }
+}
+
+/// The one-time risk read, surfaced somewhere it can be revisited rather than
+/// asked once and forgotten.
+class _RiskProfilePanel extends StatelessWidget {
+  const _RiskProfilePanel({required this.onRetake});
+
+  final VoidCallback? onRetake;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    final profile = app.riskProfile;
+
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SectionHeading(
+            title: profile?.label ?? 'Not answered yet',
+            eyebrow: 'Risk profile',
+            subtitle: profile?.blurb ?? 'The onboarding quiz sets this. Take it whenever you like.',
+            size: 19,
+            trailing: AppButton(
+              label: profile == null ? 'Take the quiz' : 'Retake',
+              tone: ButtonTone.secondary,
+              dense: true,
+              icon: Icons.replay_rounded,
+              onPressed: onRetake,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

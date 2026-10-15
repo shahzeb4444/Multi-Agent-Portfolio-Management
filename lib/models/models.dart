@@ -220,7 +220,7 @@ enum SignalChannel {
   final String blurb;
 }
 
-enum SignalStatus { pending, confirmed, ignored, needsInput }
+enum SignalStatus { pending, confirmed, ignored, needsInput, miscellaneous }
 
 enum SignalKind {
   buy('Purchase', 'Adds units to a holding'),

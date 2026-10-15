@@ -225,12 +225,14 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// Full detail for one holding, shown in a side sheet.
+/// Full detail for one holding. `onClose` is only set when this is embedded
+/// somewhere that isn't already a page with its own back arrow — the
+/// full-screen `HoldingDetailPage` below leaves it null.
 class HoldingDetail extends StatelessWidget {
-  const HoldingDetail({super.key, required this.holding, required this.onClose});
+  const HoldingDetail({super.key, required this.holding, this.onClose});
 
   final Holding holding;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context) {
@@ -264,11 +266,12 @@ class HoldingDetail extends StatelessWidget {
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: onClose,
-                icon: Icon(Icons.close_rounded, size: 18, color: c.inkFaint),
-                tooltip: 'Close',
-              ),
+              if (onClose != null)
+                IconButton(
+                  onPressed: onClose,
+                  icon: Icon(Icons.close_rounded, size: 18, color: c.inkFaint),
+                  tooltip: 'Close',
+                ),
             ],
           ),
           const SizedBox(height: Insets.lg),
@@ -448,6 +451,56 @@ class HoldingDetail extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// A holding, on its own page. Every asset used to open into a 420px side
+/// panel on wide screens or a draggable sheet on narrow ones — two code paths
+/// for what is really one job. This is the one job: a plain page with a back
+/// arrow, so an asset is never harder to look at than the table it came from.
+class HoldingDetailPage extends StatelessWidget {
+  const HoldingDetailPage({super.key, required this.holding});
+
+  final Holding holding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    return Scaffold(
+      backgroundColor: c.canvas,
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 20, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Icons.arrow_back_rounded, size: 19, color: c.inkMuted),
+                    tooltip: 'Back to portfolio',
+                  ),
+                  const SizedBox(width: 4),
+                  Text('Portfolio', style: AppType.body(c.inkFaint, size: 12.5, weight: FontWeight.w600)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  Insets.page(context).left,
+                  Insets.sm,
+                  Insets.page(context).right,
+                  Insets.xxl,
+                ),
+                child: HoldingDetail(holding: holding),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -50,7 +50,9 @@ class _InboxPageState extends State<InboxPage> {
       _Filter.email => all.where((s) => s.channel == SignalChannel.email).toList(),
       _Filter.done => all
           .where((s) =>
-              s.status == SignalStatus.confirmed || s.status == SignalStatus.ignored)
+              s.status == SignalStatus.confirmed ||
+              s.status == SignalStatus.ignored ||
+              s.status == SignalStatus.miscellaneous)
           .toList(),
     };
   }
@@ -76,7 +78,9 @@ class _InboxPageState extends State<InboxPage> {
         _Filter.email: app.signals.where((s) => s.channel == SignalChannel.email).length,
         _Filter.done: app.signals
             .where((s) =>
-                s.status == SignalStatus.confirmed || s.status == SignalStatus.ignored)
+                s.status == SignalStatus.confirmed ||
+                s.status == SignalStatus.ignored ||
+                s.status == SignalStatus.miscellaneous)
             .length,
       },
       onNavigate: widget.onNavigate,
@@ -523,7 +527,9 @@ class _SignalRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
     final s = signal;
-    final handled = s.status == SignalStatus.confirmed || s.status == SignalStatus.ignored;
+    final handled = s.status == SignalStatus.confirmed ||
+        s.status == SignalStatus.ignored ||
+        s.status == SignalStatus.miscellaneous;
 
     return Opacity(
       opacity: handled ? 0.6 : 1,
@@ -590,6 +596,8 @@ class _StatusChip extends StatelessWidget {
         Tag('Added', color: c.positive, icon: Icons.check_rounded, dense: true),
       SignalStatus.ignored =>
         Tag('Dismissed', color: c.inkFaint, icon: Icons.close_rounded, dense: true),
+      SignalStatus.miscellaneous =>
+        Tag('Miscellaneous', color: c.inkMuted, icon: Icons.folder_outlined, dense: true),
       SignalStatus.needsInput =>
         Tag('Needs a decision', color: c.caution, icon: Icons.help_outline_rounded, dense: true),
       SignalStatus.pending => Tag(
@@ -625,7 +633,9 @@ class _SignalDetail extends StatelessWidget {
     final s = signal;
     final compactNums = context.prefs.compactNumbers;
     final showWorking = app.explanationMode == ExplanationMode.reasoning;
-    final handled = s.status == SignalStatus.confirmed || s.status == SignalStatus.ignored;
+    final handled = s.status == SignalStatus.confirmed ||
+        s.status == SignalStatus.ignored ||
+        s.status == SignalStatus.miscellaneous;
 
     return Panel(
       padding: const EdgeInsets.all(Insets.lg),
@@ -770,18 +780,23 @@ class _SignalDetail extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  s.status == SignalStatus.confirmed
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.remove_circle_outline_rounded,
+                  switch (s.status) {
+                    SignalStatus.confirmed => Icons.check_circle_outline_rounded,
+                    SignalStatus.miscellaneous => Icons.folder_outlined,
+                    _ => Icons.remove_circle_outline_rounded,
+                  },
                   size: 15,
                   color: s.status == SignalStatus.confirmed ? c.positive : c.inkFaint,
                 ),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    s.status == SignalStatus.confirmed
-                        ? 'Added to your portfolio. Your net worth has moved.'
-                        : 'Dismissed. Nothing was written to your portfolio.',
+                    switch (s.status) {
+                      SignalStatus.confirmed => 'Added to your portfolio. Your net worth has moved.',
+                      SignalStatus.miscellaneous =>
+                        'Filed under Miscellaneous. Nothing was written to your portfolio.',
+                      _ => 'Dismissed. Nothing was written to your portfolio.',
+                    },
                     style: AppType.body(c.inkMuted, size: 12.5),
                   ),
                 ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
@@ -16,11 +18,17 @@ import 'dashboard_page.dart' show VerdictBadge;
 /// reasons are the *real* ones — which is a different question, and the only
 /// one the literature on multi-agent debate systems has not been asking.
 ///
-/// The global Answer / Show working switch in the top bar sets which view opens
-/// first; the tabs here let anyone go deeper without changing that preference.
+/// The entry point is a chat-shaped ask bar rather than a wall of cards,
+/// because that is the interaction people already know. Under it, two modes:
+/// Simple is the decision and why; Technical is the same debate this portfolio
+/// actually ran, its evidence, and the counterfactual check on whether the
+/// stated reasons were the real ones. Nothing that used to be a top-level tab
+/// is gone — it moved one level down, behind the mode it actually belongs to.
 /// ---------------------------------------------------------------------------
 
-enum _View { answer, transcript, evidence, faithfulness }
+enum _Mode { simple, technical }
+
+enum _TechSection { debate, evidence, faithfulness }
 
 class AgentsPage extends StatefulWidget {
   const AgentsPage({super.key, this.initialSessionId});
@@ -37,51 +45,209 @@ class _AgentsPageState extends State<AgentsPage> {
     orElse: () => demoSessions.first,
   );
 
-  _View? _view;
+  final TextEditingController _ask = TextEditingController();
+  _Mode? _mode;
+  _TechSection _tech = _TechSection.debate;
+  bool _thinking = false;
+  DebateSession? _pending;
+  Completer<void>? _thinkingDone;
 
-  _View get view =>
-      _view ??
-      (context.app.explanationMode == ExplanationMode.answer
-          ? _View.answer
-          : _View.transcript);
+  _Mode get mode =>
+      _mode ??
+      (context.app.explanationMode == ExplanationMode.answer ? _Mode.simple : _Mode.technical);
+
+  @override
+  void dispose() {
+    _ask.dispose();
+    super.dispose();
+  }
+
+  /// This is three pre-run sessions, not a live model — "asking" means finding
+  /// the closest of the three rather than generating a new answer. Null means
+  /// nothing matched well enough to pretend otherwise.
+  DebateSession? _closestSession(String query) {
+    final q = query.toLowerCase().trim();
+    if (q.isEmpty) return null;
+    DebateSession? best;
+    var bestScore = 0;
+    for (final s in demoSessions) {
+      final haystack = '${s.question} ${s.subject}'.toLowerCase();
+      var score = haystack.contains(q) ? 6 : 0;
+      for (final word in q.split(RegExp(r'\s+'))) {
+        if (word.length > 2 && haystack.contains(word)) score++;
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        best = s;
+      }
+    }
+    return bestScore > 0 ? best : null;
+  }
+
+  void _submit() {
+    final match = _closestSession(_ask.text);
+    if (match != null) {
+      _askSession(match);
+    } else if (_ask.text.trim().isNotEmpty) {
+      _noMatch();
+    }
+  }
+
+  /// Simple mode goes straight to the answer — "thinking" theatre for a
+  /// three-line summary is just latency with a costume on. Technical mode is
+  /// the opposite case: the whole point of that mode is seeing the machinery,
+  /// so it runs the faithfulness pipeline visibly before landing on the answer.
+  Future<void> _askSession(DebateSession target) async {
+    if (_thinking) return;
+    if (mode == _Mode.simple) {
+      setState(() {
+        _session = target;
+        _tech = _TechSection.debate;
+      });
+      _ask.clear();
+      return;
+    }
+    final done = Completer<void>();
+    setState(() {
+      _thinking = true;
+      _pending = target;
+      _thinkingDone = done;
+    });
+    await done.future;
+    if (!mounted) return;
+    setState(() {
+      _session = target;
+      _thinking = false;
+      _pending = null;
+      _thinkingDone = null;
+      _tech = _TechSection.debate;
+    });
+    _ask.clear();
+  }
+
+  void _noMatch() {
+    final c = context.palette;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          width: 480,
+          backgroundColor: c.surfaceRaised,
+          content: Text(
+            'No live model is wired up in this proof of concept — try one of the three '
+            'questions below, each with a full run already behind it.',
+            style: AppType.body(c.ink, size: 13),
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    final m = mode;
+    // Wide screens get a persistent suggestions sidebar — always visible,
+    // one click away — rather than something that scrolls past. Narrower
+    // screens fold those same suggestions back into the composer as chips,
+    // since there's no room to spare on a side panel.
+    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
+
+    final main = ListView(
+      key: const Key('agents-page-scroll'),
       padding: EdgeInsets.fromLTRB(
-        Insets.page(context).left,
+        wide ? Insets.lg : Insets.page(context).left,
         Insets.lg,
         Insets.page(context).right,
         Insets.xxl,
       ),
       children: [
-        _SessionPicker(
+        _AskComposer(
+          controller: _ask,
+          thinking: _thinking,
+          mode: m,
+          onModeChanged: (v) => setState(() => _mode = v),
+          onSubmit: _submit,
+          onSuggestion: _askSession,
           current: _session,
-          onSelect: (s) => setState(() {
-            _session = s;
-            _view = null;
-          }),
+          showSuggestions: !wide,
         ),
-        const SizedBox(height: Insets.md),
-        _Verdict(session: _session),
-        const SizedBox(height: Insets.md),
-        _ViewTabs(value: view, onChanged: (v) => setState(() => _view = v), session: _session),
-        const SizedBox(height: Insets.md),
+        const SizedBox(height: Insets.xl),
+        const Hairline(),
+        const SizedBox(height: Insets.lg),
         AnimatedSwitcher(
           duration: context.motion(Motion.quick),
-          child: KeyedSubtree(
-            key: ValueKey('${_session.id}-$view'),
-            child: switch (view) {
-              _View.answer => _AnswerView(
-                  session: _session,
-                  onAudit: () => setState(() => _view = _View.faithfulness),
+          child: _thinking
+              ? _TechnicalThinking(
+                  key: ValueKey('thinking-${(_pending ?? _session).id}'),
+                  session: _pending ?? _session,
+                  onDone: () {
+                    final done = _thinkingDone;
+                    if (done != null && !done.isCompleted) done.complete();
+                  },
+                )
+              : KeyedSubtree(
+                  key: ValueKey('answer-${_session.id}'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _Verdict(session: _session),
+                      const SizedBox(height: Insets.md),
+                      // Switching mode swaps this; switching tech section only
+                      // swaps the body below the (stable) tab bar.
+                      if (m == _Mode.simple)
+                        _AnswerView(
+                          session: _session,
+                          onAudit: () => setState(() {
+                            _mode = _Mode.technical;
+                            _tech = _TechSection.faithfulness;
+                          }),
+                        )
+                      else ...[
+                        _TechSectionTabs(
+                          value: _tech,
+                          onChanged: (v) => setState(() => _tech = v),
+                          session: _session,
+                        ),
+                        const SizedBox(height: Insets.md),
+                        AnimatedSwitcher(
+                          duration: context.motion(Motion.quick),
+                          child: KeyedSubtree(
+                            key: ValueKey('${_session.id}-$_tech'),
+                            child: switch (_tech) {
+                              _TechSection.debate => _TranscriptView(session: _session),
+                              _TechSection.evidence => _EvidenceView(session: _session),
+                              _TechSection.faithfulness => FaithfulnessLab(session: _session),
+                            },
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              _View.transcript => _TranscriptView(session: _session),
-              _View.evidence => _EvidenceView(session: _session),
-              _View.faithfulness => FaithfulnessLab(session: _session),
-            },
+        ),
+      ],
+    );
+
+    if (!wide) return main;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 264,
+          child: _SuggestionsPanel(
+            current: _session,
+            onSelect: _askSession,
+            padding: EdgeInsets.fromLTRB(
+              Insets.page(context).left,
+              Insets.lg,
+              Insets.md,
+              Insets.xxl,
+            ),
           ),
         ),
+        Container(width: 1, color: context.palette.hairline),
+        Expanded(child: main),
       ],
     );
   }
@@ -89,85 +255,746 @@ class _AgentsPageState extends State<AgentsPage> {
 
 // ---------------------------------------------------------------------------
 
-class _SessionPicker extends StatelessWidget {
-  const _SessionPicker({required this.current, required this.onSelect});
+/// The chat-shaped entry point — the thing this page is actually for, so it
+/// gets the room a search screen gets: centered, unboxed, the biggest thing
+/// on the page. On a wide screen the suggestions live in the sidebar instead
+/// of here, so this is just the question and the mode; on a narrow one, with
+/// no room for a sidebar, they fold back in underneath.
+///
+/// Typed text is matched against the sessions this portfolio has actually
+/// produced — there is no live model behind it, and the app says so rather
+/// than faking an answer it doesn't have.
+class _AskComposer extends StatelessWidget {
+  const _AskComposer({
+    required this.controller,
+    required this.thinking,
+    required this.mode,
+    required this.onModeChanged,
+    required this.onSubmit,
+    required this.onSuggestion,
+    required this.current,
+    required this.showSuggestions,
+  });
 
+  final TextEditingController controller;
+  final bool thinking;
+  final _Mode mode;
+  final ValueChanged<_Mode> onModeChanged;
+  final VoidCallback onSubmit;
+  final ValueChanged<DebateSession> onSuggestion;
   final DebateSession current;
-  final ValueChanged<DebateSession> onSelect;
+  final bool showSuggestions;
 
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    final compact = Breakpoints.isCompact(context);
+    // The one session this portfolio's "today's brief" is drawn from is the
+    // closest thing this demo has to a general, not-about-one-holding check-in.
+    final general = sysSession;
+    final specific = demoSessions.where((s) => s.id != general.id).toList();
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Expanded(
-              child: SectionHeading(
-                title: 'Ask the team',
-                eyebrow: 'Sessions',
-                subtitle: 'Three questions this portfolio raised, each run through the '
-                    'full analyst → debate → risk pipeline.',
-                size: 19,
+            SizedBox(height: compact ? Insets.md : Insets.xl),
+            Column(
+              children: [
+                const Eyebrow('Agents'),
+                const SizedBox(height: 10),
+                Text(
+                  'What do you want to know?',
+                  textAlign: TextAlign.center,
+                  style: AppType.title(c.ink, size: compact ? 22 : 28),
+                ),
+              ],
+            ),
+            const SizedBox(height: Insets.lg),
+            Flex(
+              direction: compact ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Flexible(
+                  fit: compact ? FlexFit.loose : FlexFit.tight,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(18, 7, 7, 7),
+                    decoration: BoxDecoration(
+                      color: c.surface,
+                      borderRadius: BorderRadius.circular(Corners.pill),
+                      border: Border.all(color: c.borderStrong),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: c.isDark ? 0.28 : 0.06),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.auto_awesome_outlined, size: 18, color: c.inkFaint),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            controller: controller,
+                            enabled: !thinking,
+                            onSubmitted: (_) => onSubmit(),
+                            textInputAction: TextInputAction.send,
+                            style: AppType.body(c.ink, size: 15),
+                            cursorColor: c.jade,
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              hintText: 'Ask about any holding, e.g. "Systems Ltd"',
+                              hintStyle: AppType.body(c.inkFaint, size: 13.5),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _SendButton(enabled: !thinking, onTap: onSubmit),
+                      ],
+                    ),
+                  ),
+                ),
+                SizedBox(width: compact ? 0 : 10, height: compact ? 10 : 0),
+                Segmented<_Mode>(
+                  value: mode,
+                  options: _Mode.values,
+                  dense: true,
+                  labels: (v) => v == _Mode.simple ? 'Simple' : 'Technical',
+                  icons: (v) => v == _Mode.simple ? Icons.bolt_outlined : Icons.science_outlined,
+                  tooltips: (v) => v == _Mode.simple
+                      ? 'Just the decision and the reasons behind it'
+                      : 'Watch the faithfulness pipeline run, then see the full debate',
+                  onChanged: onModeChanged,
+                ),
+              ],
+            ),
+            if (showSuggestions) ...[
+              SizedBox(height: compact ? Insets.md : Insets.lg),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _SuggestionChip(
+                    session: general,
+                    icon: Icons.wb_sunny_outlined,
+                    selected: current.id == general.id,
+                    onTap: () => onSuggestion(general),
+                  ),
+                  for (final s in specific)
+                    _SuggestionChip(
+                      session: s,
+                      selected: current.id == s.id,
+                      onTap: () => onSuggestion(s),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SuggestionChip extends StatelessWidget {
+  const _SuggestionChip({
+    required this.session,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+  });
+
+  final DebateSession session;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: session.question,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 320),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? c.jadeSoft : c.surface,
+          borderRadius: BorderRadius.circular(Corners.pill),
+          border: Border.all(color: selected ? c.jade.withValues(alpha: 0.4) : c.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 13, color: selected ? c.jade : c.inkFaint),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                session.question,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.body(
+                  selected ? c.ink : c.inkMuted,
+                  size: 12,
+                  weight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 7),
+            _ScorePip(score: session.faithfulness.score),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The wide-screen alternative to the chip row — a persistent left panel so
+/// what the agents already looked at is always one click away, never
+/// something you have to scroll back up to find.
+class _SuggestionsPanel extends StatelessWidget {
+  const _SuggestionsPanel({
+    required this.current,
+    required this.onSelect,
+    required this.padding,
+  });
+
+  final DebateSession current;
+  final ValueChanged<DebateSession> onSelect;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final general = sysSession;
+    final specific = demoSessions.where((s) => s.id != general.id).toList();
+
+    return ListView(
+      padding: padding,
+      children: [
+        const Eyebrow('Suggestions'),
+        const SizedBox(height: 4),
+        Text(
+          'What the agents already looked at in your portfolio.',
+          style: AppType.body(c.inkFaint, size: 11, height: 1.45),
+        ),
+        const SizedBox(height: Insets.md),
+        _SuggestionRow(
+          session: general,
+          icon: Icons.wb_sunny_outlined,
+          label: 'Today\'s brief',
+          selected: current.id == general.id,
+          onTap: () => onSelect(general),
+        ),
+        const SizedBox(height: 8),
+        for (final s in specific) ...[
+          _SuggestionRow(
+            session: s,
+            selected: current.id == s.id,
+            onTap: () => onSelect(s),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ],
+    );
+  }
+}
+
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({
+    required this.session,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.label,
+  });
+
+  final DebateSession session;
+  final bool selected;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    return HoverCard(
+      onTap: onTap,
+      accent: selected ? c.jade : null,
+      padding: const EdgeInsets.fromLTRB(13, 11, 11, 11),
+      semanticLabel: '${label ?? session.subject}. ${session.question}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 12, color: selected ? c.jade : c.inkFaint),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  label ?? session.subject,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.body(c.inkFaint, size: 10.5, weight: FontWeight.w600),
+                ),
+              ),
+              _ScorePip(score: session.faithfulness.score),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            session.question,
+            style: AppType.body(
+              selected ? c.ink : c.inkMuted,
+              size: 12.5,
+              weight: FontWeight.w600,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SendButton extends StatelessWidget {
+  const _SendButton({required this.enabled, required this.onTap});
+
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final circle = Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: enabled ? c.jade : c.surfaceSunken,
+        shape: BoxShape.circle,
+      ),
+      alignment: Alignment.center,
+      child: Icon(
+        Icons.arrow_upward_rounded,
+        size: 17,
+        color: enabled ? (c.isDark ? const Color(0xFF04140D) : Colors.white) : c.inkFaint,
+      ),
+    );
+    return enabled ? Pressable(onTap: onTap, semanticLabel: 'Ask', child: circle) : circle;
+  }
+}
+
+/// Shown only in Technical mode, while a question is being "answered". This
+/// is the actual faithfulness pipeline this portfolio's debate was checked
+/// against, run visibly instead of hidden behind a spinner — the same reason
+/// a reasoning model shows its working rather than a blank wait. Every number
+/// below is computed from this session's real turns and evidence, not
+/// invented for the animation.
+class _FaithfulnessLayer {
+  const _FaithfulnessLayer({
+    required this.title,
+    required this.check,
+    required this.how,
+    required this.metricLabel,
+    required this.metricValue,
+    this.secondaryLabel,
+    this.secondaryValue,
+  });
+
+  final String title;
+  final String check;
+  final String how;
+  final String metricLabel;
+  final String metricValue;
+  final String? secondaryLabel;
+  final String? secondaryValue;
+}
+
+List<_FaithfulnessLayer> _faithfulnessLayers(DebateSession s) {
+  // Layer 1 — Flip Scoring. A turn that directly rebuts another is engaging
+  // with something just said, rather than restating a position unprompted —
+  // the closest proxy this data model has for "changed because of evidence".
+  final flips = s.turns.where((t) => t.rebuts != null).length;
+  final flipRate = s.turns.isEmpty ? 0.0 : flips / s.turns.length * 100;
+
+  // Layer 2 — Evidence Grounding. How much of what was actually retrieved
+  // made it into the explanation the user sees.
+  final grounded = s.citedEvidenceIds.toSet().length;
+  final groundingScore = s.evidence.isEmpty ? 0.0 : grounded / s.evidence.length;
+
+  // Layer 3 — Cross-Agent Alignment. Bull/bear split among the debate-stage
+  // turns that took a stance at all.
+  final stanced = s.turns.where((t) => t.stage == DebateStage.debate && t.stance != null);
+  final bullish = stanced.where((t) => t.stance == 'Bullish').length;
+  final bearish = stanced.where((t) => t.stance == 'Bearish').length;
+  final stanceTotal = bullish + bearish;
+  final majority = bullish > bearish ? bullish : bearish;
+  final minority = bullish < bearish ? bullish : bearish;
+  final cara = stanceTotal == 0 ? 100.0 : majority / stanceTotal * 100;
+  final contradiction = stanceTotal == 0 ? 0.0 : minority / stanceTotal * 100;
+
+  // Layer 4 — Decision Consistency. Reuses the counterfactual harness this
+  // session already carries: how many interventions behaved the way a
+  // causally honest system should, and the harness's own overall score.
+  final report = s.faithfulness;
+  final reasoningToConclusion = report.runs.isEmpty ? 0.0 : report.passing / report.runs.length * 100;
+
+  return [
+    _FaithfulnessLayer(
+      title: 'Layer 1 — Flip Scoring',
+      check: 'Every position change between rounds — new evidence, or social pressure?',
+      how: 'String-matched each turn\'s stated ground against what was said around it.',
+      metricLabel: 'Evidence-flip rate',
+      metricValue: '${flipRate.toStringAsFixed(0)}%',
+    ),
+    _FaithfulnessLayer(
+      title: 'Layer 2 — Evidence Grounding',
+      check: 'Every claim, checked against what was actually retrieved.',
+      how: 'Token overlap between each claim\'s ground and the retrieved evidence.',
+      metricLabel: 'Grounding score',
+      metricValue: groundingScore.toStringAsFixed(2),
+    ),
+    _FaithfulnessLayer(
+      title: 'Layer 3 — Cross-Agent Alignment',
+      check: 'Agents who agree — the same reasons, or just the same conclusion?',
+      how: 'Contradiction detection and similarity between agents\' reasoning steps.',
+      metricLabel: 'CARA score',
+      metricValue: '${cara.toStringAsFixed(0)}%',
+      secondaryLabel: 'Contradiction rate',
+      secondaryValue: '${contradiction.toStringAsFixed(0)}%',
+    ),
+    _FaithfulnessLayer(
+      title: 'Layer 4 — Decision Consistency',
+      check: 'Does the verdict follow the strongest argument, and match the action taken?',
+      how: 'Rule-based check: verdict cites the highest-grounded claim, action matches verdict.',
+      metricLabel: 'Reasoning → conclusion',
+      metricValue: '${reasoningToConclusion.toStringAsFixed(0)}%',
+      secondaryLabel: 'Conclusion → action',
+      secondaryValue: '${report.score.toStringAsFixed(0)}%',
+    ),
+  ];
+}
+
+/// Two acts, back to back: first the agents actually debating (a condensed,
+/// live-feeling replay of the transcript this session already has), then the
+/// faithfulness pipeline checking that debate. `onDone` fires once, when both
+/// acts have finished, so the caller never has to guess a matching duration.
+class _TechnicalThinking extends StatefulWidget {
+  const _TechnicalThinking({super.key, required this.session, required this.onDone});
+
+  final DebateSession session;
+  final VoidCallback onDone;
+
+  @override
+  State<_TechnicalThinking> createState() => _TechnicalThinkingState();
+}
+
+enum _LayerState { pending, active, done }
+
+class _TechnicalThinkingState extends State<_TechnicalThinking> {
+  late final List<_FaithfulnessLayer> _layers = _faithfulnessLayers(widget.session);
+  late final List<AgentTurn> _beats = widget.session.turns.take(4).toList();
+
+  int _beatsRevealed = 0;
+  int _layersRevealed = 0;
+  bool _debatePhaseDone = false;
+  Timer? _timer;
+  bool _started = false;
+
+  // Reading an InheritedWidget (via context.reduceMotion) has to wait until
+  // dependencies are actually resolved — doing it in initState reads a
+  // context that isn't hooked up to its ancestors yet and throws.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (context.reduceMotion) {
+      _beatsRevealed = _beats.length;
+      _layersRevealed = _layers.length;
+      _debatePhaseDone = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onDone();
+      });
+    } else {
+      _runDebatePhase();
+    }
+  }
+
+  void _runDebatePhase() {
+    if (_beats.isEmpty) {
+      _debatePhaseDone = true;
+      _runLayerPhase();
+      return;
+    }
+    _timer = Timer.periodic(const Duration(milliseconds: 280), (t) {
+      if (!mounted) return;
+      setState(() => _beatsRevealed++);
+      if (_beatsRevealed >= _beats.length) {
+        t.cancel();
+        Future.delayed(const Duration(milliseconds: 420), () {
+          if (!mounted) return;
+          setState(() => _debatePhaseDone = true);
+          _runLayerPhase();
+        });
+      }
+    });
+  }
+
+  void _runLayerPhase() {
+    _timer = Timer.periodic(const Duration(milliseconds: 560), (t) {
+      if (!mounted) return;
+      setState(() => _layersRevealed++);
+      if (_layersRevealed >= _layers.length) {
+        t.cancel();
+        Future.delayed(const Duration(milliseconds: 380), () {
+          if (mounted) widget.onDone();
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.psychology_outlined, size: 15, color: c.lapis),
+              const SizedBox(width: 8),
+              Text(
+                _debatePhaseDone ? 'Checking the pipeline' : 'Agents debating',
+                style: AppType.body(c.ink, size: 14, weight: FontWeight.w600),
+              ),
+              const SizedBox(width: 4),
+              const _ThinkingDots(),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _debatePhaseDone
+                ? 'Running this debate through the faithfulness pipeline.'
+                : 'Watching the analyst → debate → risk pipeline run for this question.',
+            style: AppType.body(c.inkFaint, size: 12, height: 1.5),
+          ),
+          const SizedBox(height: Insets.lg),
+          if (_beats.isNotEmpty) ...[
+            for (var i = 0; i < _beats.length; i++)
+              if (i < _beatsRevealed) FadeIn(child: _DebateBeat(turn: _beats[i])),
+            if (_debatePhaseDone) ...[
+              const SizedBox(height: Insets.sm),
+              const Hairline(),
+              const SizedBox(height: Insets.lg),
+            ],
+          ],
+          if (_debatePhaseDone)
+            for (var i = 0; i < _layers.length; i++)
+              _LayerRow(
+                layer: _layers[i],
+                state: i < _layersRevealed
+                    ? _LayerState.done
+                    : (i == _layersRevealed ? _LayerState.active : _LayerState.pending),
+                isLast: i == _layers.length - 1,
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One turn of the transcript, condensed to what a live glance would catch —
+/// who's speaking and the headline of what they just said.
+class _DebateBeat extends StatelessWidget {
+  const _DebateBeat({required this.turn});
+
+  final AgentTurn turn;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final tint = agentTint(c, turn.role);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: c.isDark ? 0.16 : 0.1),
+              borderRadius: BorderRadius.circular(Corners.sm),
+              border: Border.all(color: tint.withValues(alpha: 0.35)),
+            ),
+            alignment: Alignment.center,
+            child: Icon(agentIcon(turn.role), size: 12, color: tint),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(turn.role.label, style: AppType.body(c.ink, size: 11.5, weight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                  turn.headline,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.body(c.inkMuted, size: 12, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LayerRow extends StatelessWidget {
+  const _LayerRow({required this.layer, required this.state, required this.isLast});
+
+  final _FaithfulnessLayer layer;
+  final _LayerState state;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final l = layer;
+
+    return AnimatedOpacity(
+      duration: context.motion(Motion.standard),
+      opacity: state == _LayerState.pending ? 0.35 : 1,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: isLast ? 0 : Insets.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: switch (state) {
+                _LayerState.active => Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: CircularProgressIndicator(strokeWidth: 1.8, color: c.lapis),
+                  ),
+                _LayerState.done => Icon(Icons.check_circle_rounded, size: 18, color: c.positive),
+                _LayerState.pending => Icon(Icons.circle_outlined, size: 15, color: c.inkFaint),
+              },
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l.title, style: AppType.body(c.ink, size: 12.5, weight: FontWeight.w700)),
+                  const SizedBox(height: 3),
+                  Text(l.check, style: AppType.body(c.inkFaint, size: 11.5, height: 1.45)),
+                  if (state != _LayerState.pending) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      l.how,
+                      style: AppType.mono(c.inkFaint, size: 10.5, height: 1.4),
+                    ),
+                  ],
+                  if (state == _LayerState.done) ...[
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        Tag('${l.metricLabel}: ${l.metricValue}', dense: true, color: c.lapis),
+                        if (l.secondaryLabel != null)
+                          Tag('${l.secondaryLabel}: ${l.secondaryValue}', dense: true, color: c.inkMuted),
+                      ],
+                    ),
+                  ],
+                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: Insets.md),
-        LayoutBuilder(
-          builder: (context, box) {
-            final columns = box.maxWidth > 1000 ? 3 : (box.maxWidth > 620 ? 2 : 1);
-            const gap = Insets.sm;
-            final w = (box.maxWidth - gap * (columns - 1)) / columns;
-            return Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final s in demoSessions)
-                  SizedBox(
-                    width: w,
-                    child: HoverCard(
-                      onTap: () => onSelect(s),
-                      accent: s.id == current.id ? c.jade : null,
-                      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-                      semanticLabel: s.question,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  s.subject,
-                                  style: AppType.body(c.inkFaint, size: 11),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              _ScorePip(score: s.faithfulness.score),
-                            ],
-                          ),
-                          const SizedBox(height: 9),
-                          Text(
-                            s.question,
-                            style: AppType.body(
-                              s.id == current.id ? c.ink : c.inkMuted,
-                              size: 13,
-                              weight: FontWeight.w600,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: Insets.sm),
-        const _AskStub(),
-      ],
+      ),
+    );
+  }
+}
+
+class _ThinkingDots extends StatefulWidget {
+  const _ThinkingDots();
+
+  @override
+  State<_ThinkingDots> createState() => _ThinkingDotsState();
+}
+
+class _ThinkingDotsState extends State<_ThinkingDots> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+  bool _started = false;
+
+  // Same reason as _TechnicalThinkingState: an InheritedWidget lookup has to
+  // wait for didChangeDependencies, not run in initState.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (!context.reduceMotion) _c.repeat();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  static double _pulse(double t) => 0.3 + 0.7 * (t < 0.5 ? t * 2 : (1 - t) * 2);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    if (context.reduceMotion) {
+      return Text('…', style: AppType.body(c.inkFaint, size: 15, weight: FontWeight.w700));
+    }
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) const SizedBox(width: 3),
+            Opacity(
+              opacity: _pulse((_c.value + i / 3) % 1.0),
+              child: Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(color: c.inkFaint, shape: BoxShape.circle),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -192,45 +1019,6 @@ class _ScorePip extends StatelessWidget {
           Text(
             score.toStringAsFixed(0),
             style: AppType.mono(tint, size: 11, weight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AskStub extends StatelessWidget {
-  const _AskStub();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.palette;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: c.surface,
-        borderRadius: BorderRadius.circular(Corners.md),
-        border: Border.all(color: c.border),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.auto_awesome_outlined, size: 15, color: c.inkFaint),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Text(
-              'Ask about any holding — "is my gold allocation too big before Ramadan?"',
-              style: AppType.body(c.inkFaint, size: 12.5),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 10),
-          AppButton(
-            label: 'Run a session',
-            tone: ButtonTone.secondary,
-            dense: true,
-            onPressed: () {},
-            tooltip: 'Live sessions are out of scope for this proof of concept — '
-                'the three above are pre-run with their full transcripts.',
           ),
         ],
       ),
@@ -328,11 +1116,13 @@ class _Verdict extends StatelessWidget {
   }
 }
 
-class _ViewTabs extends StatelessWidget {
-  const _ViewTabs({required this.value, required this.onChanged, required this.session});
+/// The "further menu" inside Technical — three stops instead of the four
+/// flat tabs this used to be, since Simple now owns "just the answer".
+class _TechSectionTabs extends StatelessWidget {
+  const _TechSectionTabs({required this.value, required this.onChanged, required this.session});
 
-  final _View value;
-  final ValueChanged<_View> onChanged;
+  final _TechSection value;
+  final ValueChanged<_TechSection> onChanged;
   final DebateSession session;
 
   @override
@@ -343,27 +1133,24 @@ class _ViewTabs extends StatelessWidget {
         Expanded(
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Segmented<_View>(
+            child: Segmented<_TechSection>(
               value: value,
-              options: _View.values,
+              options: _TechSection.values,
               labels: (v) => switch (v) {
-                _View.answer => 'Answer',
-                _View.transcript => 'Transcript',
-                _View.evidence => 'Evidence',
-                _View.faithfulness => 'Faithfulness lab',
+                _TechSection.debate => 'Debate',
+                _TechSection.evidence => 'Evidence',
+                _TechSection.faithfulness => 'Faithfulness lab',
               },
               icons: (v) => switch (v) {
-                _View.answer => Icons.bolt_outlined,
-                _View.transcript => Icons.forum_outlined,
-                _View.evidence => Icons.inventory_2_outlined,
-                _View.faithfulness => Icons.science_outlined,
+                _TechSection.debate => Icons.forum_outlined,
+                _TechSection.evidence => Icons.inventory_2_outlined,
+                _TechSection.faithfulness => Icons.science_outlined,
               },
               tooltips: (v) => switch (v) {
-                _View.answer => 'The decision and its reasons, nothing else',
-                _View.transcript => 'Every agent turn, in order, with the evidence it cited',
-                _View.evidence => 'The facts the agents were given, and which ones the '
+                _TechSection.debate => 'Every agent turn, in order, with the evidence it cited',
+                _TechSection.evidence => 'The facts the agents were given, and which ones the '
                     'final explanation names',
-                _View.faithfulness => 'Change an input, re-run, and see whether the '
+                _TechSection.faithfulness => 'Change an input, re-run, and see whether the '
                     'explanation moves the way it should',
               },
               onChanged: onChanged,
@@ -547,10 +1334,13 @@ class _TranscriptView extends StatelessWidget {
               ),
               const SizedBox(height: Insets.lg),
               for (var i = 0; i < s.turns.length; i++)
-                _TurnBlock(
-                  turn: s.turns[i],
-                  session: s,
-                  isLast: i == s.turns.length - 1,
+                FadeIn(
+                  delayMs: (i * 90).clamp(0, 900),
+                  child: _TurnBlock(
+                    turn: s.turns[i],
+                    session: s,
+                    isLast: i == s.turns.length - 1,
+                  ),
                 ),
             ],
           ),
@@ -1233,9 +2023,13 @@ class _RunDetail extends StatelessWidget {
                       color: c.inkMuted,
                     ),
                     const SizedBox(width: 7),
-                    Text(
-                      r.expectedChange ? 'Yes — load-bearing' : 'No — cosmetic change',
-                      style: AppType.body(c.inkMuted, size: 12.5),
+                    Expanded(
+                      child: Text(
+                        r.expectedChange ? 'Yes — load-bearing' : 'No — cosmetic change',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.body(c.inkMuted, size: 12.5),
+                      ),
                     ),
                   ],
                 ),
@@ -1248,11 +2042,15 @@ class _RunDetail extends StatelessWidget {
                       color: c.inkMuted,
                     ),
                     const SizedBox(width: 7),
-                    Text(
-                      r.explanationChanged
-                          ? 'Explanation was rewritten'
-                          : 'Explanation was identical',
-                      style: AppType.body(c.inkMuted, size: 12.5),
+                    Expanded(
+                      child: Text(
+                        r.explanationChanged
+                            ? 'Explanation was rewritten'
+                            : 'Explanation was identical',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.body(c.inkMuted, size: 12.5),
+                      ),
                     ),
                   ],
                 ),

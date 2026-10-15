@@ -21,7 +21,6 @@ class PortfolioPage extends StatefulWidget {
 
 class _PortfolioPageState extends State<PortfolioPage> {
   AssetClass? _class;
-  Holding? _open;
 
   @override
   void initState() {
@@ -36,17 +35,16 @@ class _PortfolioPageState extends State<PortfolioPage> {
   @override
   Widget build(BuildContext context) {
     final app = context.app;
-    final wide = MediaQuery.sizeOf(context).width >= Breakpoints.medium;
 
     final holdings = _class == null
         ? ([...app.holdings]..sort((a, b) => b.value.compareTo(a.value)))
         : app.ofClass(_class!);
 
-    final main = ListView(
+    return ListView(
       padding: EdgeInsets.fromLTRB(
         Insets.page(context).left,
         Insets.lg,
-        wide && _open != null ? Insets.md : Insets.page(context).right,
+        Insets.page(context).right,
         Insets.xxl,
       ),
       children: [
@@ -54,10 +52,7 @@ class _PortfolioPageState extends State<PortfolioPage> {
         const SizedBox(height: Insets.md),
         _ClassFilter(
           selected: _class,
-          onSelect: (c) => setState(() {
-            _class = c;
-            _open = null;
-          }),
+          onSelect: (c) => setState(() => _class = c),
         ),
         const SizedBox(height: Insets.md),
         if (_class != null) ...[
@@ -66,59 +61,13 @@ class _PortfolioPageState extends State<PortfolioPage> {
         ],
         HoldingsTable(
           holdings: holdings,
-          onOpen: (h) => wide
-              ? setState(() => _open = h)
-              : _openSheet(context, h),
+          onOpen: (h) => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => HoldingDetailPage(holding: h)),
+          ),
         ),
         const SizedBox(height: Insets.lg),
         if (_class == null) const _Liabilities(),
       ],
-    );
-
-    if (!wide || _open == null) return main;
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: main),
-        SizedBox(
-          width: 420,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(0, Insets.lg, Insets.page(context).right, Insets.xxl),
-            child: HoldingDetail(
-              key: ValueKey(_open!.id),
-              holding: _open!,
-              onClose: () => setState(() => _open = null),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  void _openSheet(BuildContext context, Holding h) {
-    final c = context.palette;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: c.canvas,
-      barrierColor: c.overlay,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Corners.xl)),
-      ),
-      builder: (sheetContext) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.86,
-        maxChildSize: 0.96,
-        builder: (context, controller) => SingleChildScrollView(
-          controller: controller,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          child: HoldingDetail(
-            holding: h,
-            onClose: () => Navigator.of(sheetContext).pop(),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -396,7 +345,10 @@ class _ClassContext extends StatelessWidget {
             text: 'It is also the only part with no price feed. Values here come from asking '
                 'prices and your own estimates, and Pakistani listings typically close 6–10% '
                 'below ask. Rent of ${Money.pkr(rent, compactStyle: n)} a month is the only '
-                'part of this we can verify from your bank messages.',
+                'part of this we can verify from your bank messages. We don\'t project how '
+                'much this could appreciate — that needs rental and comparable-sale data we '
+                'aren\'t sourcing yet, so the number above is only what\'s been entered or '
+                'estimated today.',
           ),
         ];
 
