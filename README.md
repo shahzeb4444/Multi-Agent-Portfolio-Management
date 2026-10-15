@@ -71,6 +71,8 @@ flutter run -d chrome --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON
 
 With either key missing the app runs in demo mode. If Supabase is configured but fails to initialise, an error screen shows the message.
 
+In Supabase mode the entry flow is landing, email and password sign-in (or create account), then the risk quiz on a first visit, then the app. The fake MFA screen is demo mode only (D5). The session is kept in the browser, so a refresh stays signed in; Settings has a "Sign out" button. Until the Supabase repository lands (plan step 4) the signed-in app still shows demo data and saves nothing, and Settings says so.
+
 ## Tests
 
 ```bash
