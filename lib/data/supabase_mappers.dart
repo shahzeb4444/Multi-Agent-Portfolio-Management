@@ -1,0 +1,344 @@
+import '../models/models.dart';
+import '../models/profile.dart';
+
+/// ---------------------------------------------------------------------------
+/// DbRow <-> model mapping for the Supabase tables (docs/data-model.md).
+///
+/// Pure functions, no network, so they can be tested on their own.
+/// - Enums are stored by their Dart `name`; the asset class by its `key`.
+/// - `date` columns travel as `YYYY-MM-DD` and become a local midnight
+///   `DateTime`; `timestamptz` columns are sent in UTC and read back as local
+///   time.
+/// - Numeric columns arrive as JSON numbers (a numeric string is accepted too).
+/// - The Dart id of a loaded row is the database uuid. Rows sent to the
+///   database never carry `id`, `user_id` (it defaults to `auth.uid()`),
+///   `demo_key`, `created_at` or `updated_at`.
+/// A row that cannot be read throws a [FormatException] naming the column.
+/// ---------------------------------------------------------------------------
+
+typedef DbRow = Map<String, dynamic>;
+
+// --- holdings ---------------------------------------------------------------
+
+Holding holdingFromRow(DbRow row) => Holding(
+      id: _string(row, 'holdings', 'id'),
+      name: _string(row, 'holdings', 'name'),
+      subtitle: _stringOr(row, 'holdings', 'subtitle', ''),
+      assetClass: _assetClass(row['asset_class']),
+      value: _double(row, 'holdings', 'value'),
+      invested: _doubleOr(row, 'holdings', 'invested', 0),
+      valuationSource:
+          _enum(ValuationSource.values, row, 'holdings', 'valuation_source'),
+      liquidity: _enum(Liquidity.values, row, 'holdings', 'liquidity'),
+      lastPriced: parseTimestamp(row['last_priced'], 'holdings.last_priced'),
+      quantity: _doubleOrNull(row, 'holdings', 'quantity'),
+      unit: _stringOrNull(row, 'holdings', 'unit'),
+      unitPrice: _doubleOrNull(row, 'holdings', 'unit_price'),
+      dayChangePct: _doubleOr(row, 'holdings', 'day_change_pct', 0),
+      shariah: _enum(ShariahStatus.values, row, 'holdings', 'shariah'),
+      zakatable: _bool(row, 'holdings', 'zakatable'),
+      zakatBasisNote: _stringOrNull(row, 'holdings', 'zakat_basis_note'),
+      institution: _stringOr(row, 'holdings', 'institution', ''),
+      notes: _stringOrNull(row, 'holdings', 'notes'),
+      incomePerMonth: _doubleOr(row, 'holdings', 'income_per_month', 0),
+      valueLow: _doubleOrNull(row, 'holdings', 'value_low'),
+      valueHigh: _doubleOrNull(row, 'holdings', 'value_high'),
+      tags: _tags(row['tags']),
+    );
+
+DbRow holdingToRow(Holding h) => {
+      'name': h.name.trim(),
+      'subtitle': h.subtitle,
+      'asset_class': h.assetClass.key,
+      'value': h.value,
+      'invested': h.invested,
+      'valuation_source': h.valuationSource.name,
+      'liquidity': h.liquidity.name,
+      'last_priced': formatTimestamp(h.lastPriced),
+      'quantity': h.quantity,
+      'unit': h.unit,
+      'unit_price': h.unitPrice,
+      'day_change_pct': h.dayChangePct,
+      'shariah': h.shariah.name,
+      'zakatable': h.zakatable,
+      'zakat_basis_note': h.zakatBasisNote,
+      'institution': h.institution,
+      'notes': h.notes,
+      'income_per_month': h.incomePerMonth,
+      'value_low': h.valueLow,
+      'value_high': h.valueHigh,
+      'tags': List<String>.of(h.tags),
+    };
+
+// --- liabilities ------------------------------------------------------------
+
+Liability liabilityFromRow(DbRow row) => Liability(
+      id: _string(row, 'liabilities', 'id'),
+      name: _string(row, 'liabilities', 'name'),
+      institution: _stringOr(row, 'liabilities', 'institution', ''),
+      outstanding: _double(row, 'liabilities', 'outstanding'),
+      monthlyPayment: _doubleOr(row, 'liabilities', 'monthly_payment', 0),
+      ratePct: _doubleOr(row, 'liabilities', 'rate_pct', 0),
+      endsOn: parseDate(row['ends_on'], 'liabilities.ends_on'),
+      isIslamic: _bool(row, 'liabilities', 'is_islamic'),
+      zakatDeductible: _bool(row, 'liabilities', 'zakat_deductible'),
+    );
+
+DbRow liabilityToRow(Liability l) => {
+      'name': l.name.trim(),
+      'institution': l.institution,
+      'outstanding': l.outstanding,
+      'monthly_payment': l.monthlyPayment,
+      'rate_pct': l.ratePct,
+      'ends_on': formatDate(l.endsOn),
+      'is_islamic': l.isIslamic,
+      'zakat_deductible': l.zakatDeductible,
+    };
+
+// --- goals ------------------------------------------------------------------
+
+Goal goalFromRow(DbRow row) => Goal(
+      id: _string(row, 'goals', 'id'),
+      name: _string(row, 'goals', 'name'),
+      icon: _stringOr(row, 'goals', 'icon', '🎯'),
+      targetToday: _double(row, 'goals', 'target_today'),
+      saved: _doubleOr(row, 'goals', 'saved', 0),
+      targetDate: parseDate(row['target_date'], 'goals.target_date'),
+      monthly: _doubleOr(row, 'goals', 'monthly', 0),
+      inflationPct: _doubleOr(row, 'goals', 'inflation_pct', 0),
+      note: _stringOrNull(row, 'goals', 'note'),
+    );
+
+DbRow goalToRow(Goal g) => {
+      'name': g.name.trim(),
+      'icon': g.icon,
+      'target_today': g.targetToday,
+      'saved': g.saved,
+      'target_date': formatDate(g.targetDate),
+      'monthly': g.monthly,
+      'inflation_pct': g.inflationPct,
+      'note': g.note,
+    };
+
+// --- committees -------------------------------------------------------------
+
+Committee committeeFromRow(DbRow row) => Committee(
+      id: _string(row, 'committees', 'id'),
+      name: _string(row, 'committees', 'name'),
+      monthlyAmount: _double(row, 'committees', 'monthly_amount'),
+      members: _int(row, 'committees', 'members'),
+      currentMonth: _int(row, 'committees', 'current_month'),
+      myPayoutMonth: _int(row, 'committees', 'my_payout_month'),
+      organiser: _stringOr(row, 'committees', 'organiser', ''),
+      startedOn: parseDate(row['started_on'], 'committees.started_on'),
+    );
+
+DbRow committeeToRow(Committee c) => {
+      'name': c.name.trim(),
+      'monthly_amount': c.monthlyAmount,
+      'members': c.members,
+      'current_month': c.currentMonth,
+      'my_payout_month': c.myPayoutMonth,
+      'organiser': c.organiser,
+      'started_on': formatDate(c.startedOn),
+    };
+
+// --- profiles ---------------------------------------------------------------
+
+/// `display_name` and `city` are not in [UserProfile] (nothing edits them
+/// yet), so they are ignored here and never overwritten by [profileToRow].
+UserProfile profileFromRow(DbRow row) => UserProfile(
+      explanationMode: _enum(ExplanationMode.values, row, 'profiles', 'explanation_mode'),
+      captureMode: _enum(CaptureMode.values, row, 'profiles', 'capture_mode'),
+      nisabBasis: _enum(NisabBasis.values, row, 'profiles', 'nisab_basis'),
+      islamicOnly: _bool(row, 'profiles', 'islamic_only'),
+      isFiler: _bool(row, 'profiles', 'is_filer'),
+      riskProfile: row['risk_profile'] == null
+          ? null
+          : _enum(RiskProfile.values, row, 'profiles', 'risk_profile'),
+      viewDensity: _enum(ViewDensity.values, row, 'profiles', 'view_density'),
+    );
+
+/// The settings columns only; `user_id` identifies the row in the filter.
+DbRow profileToRow(UserProfile p) => {
+      'explanation_mode': p.explanationMode.name,
+      'capture_mode': p.captureMode.name,
+      'nisab_basis': p.nisabBasis.name,
+      'islamic_only': p.islamicOnly,
+      'is_filer': p.isFiler,
+      'risk_profile': p.riskProfile?.name,
+      'view_density': p.viewDensity.name,
+    };
+
+// --- activity_log -----------------------------------------------------------
+
+ActivityEntry activityFromRow(DbRow row) => ActivityEntry(
+      message: _string(row, 'activity_log', 'message'),
+      createdAt: parseTimestamp(row['created_at'], 'activity_log.created_at'),
+    );
+
+/// Only the message: `created_at` is left to the database clock, so the
+/// audit trail is stamped by the server rather than by the device.
+DbRow activityToRow(ActivityEntry e) => {'message': e.message.trim()};
+
+// --- validation -------------------------------------------------------------
+//
+// The same rules as the check constraints in the migration, checked before
+// sending so the user gets a sentence instead of a constraint name. Each
+// returns null when the model can be saved, else the first problem found.
+
+String? holdingProblem(Holding h) {
+  if (h.name.trim().isEmpty) return 'Give the holding a name.';
+  for (final (label, v) in [
+    ('value', h.value),
+    ('amount invested', h.invested),
+    ('day change', h.dayChangePct),
+    ('monthly income', h.incomePerMonth),
+    ('quantity', h.quantity),
+    ('unit price', h.unitPrice),
+    ('low estimate', h.valueLow),
+    ('high estimate', h.valueHigh),
+  ]) {
+    if (v != null && !v.isFinite) return 'The $label is not a number.';
+  }
+  if (h.value < 0) return 'The value cannot be negative.';
+  if (h.invested < 0) return 'The amount invested cannot be negative.';
+  final low = h.valueLow, high = h.valueHigh;
+  if (low != null && high != null && low > high) {
+    return 'The low estimate cannot be above the high estimate.';
+  }
+  return null;
+}
+
+String? liabilityProblem(Liability l) {
+  if (l.name.trim().isEmpty) return 'Give the liability a name.';
+  if (!l.outstanding.isFinite || !l.monthlyPayment.isFinite || !l.ratePct.isFinite) {
+    return 'Every amount must be a number.';
+  }
+  if (l.outstanding < 0) return 'The amount outstanding cannot be negative.';
+  if (l.monthlyPayment < 0) return 'The monthly payment cannot be negative.';
+  if (l.ratePct < 0) return 'The rate cannot be negative.';
+  return null;
+}
+
+String? goalProblem(Goal g) {
+  if (g.name.trim().isEmpty) return 'Give the goal a name.';
+  if (!g.targetToday.isFinite || !g.saved.isFinite || !g.monthly.isFinite || !g.inflationPct.isFinite) {
+    return 'Every amount must be a number.';
+  }
+  if (g.targetToday <= 0) return 'The target must be more than zero.';
+  if (g.saved < 0) return 'The amount saved cannot be negative.';
+  if (g.monthly < 0) return 'The monthly amount cannot be negative.';
+  return null;
+}
+
+String? committeeProblem(Committee c) {
+  if (c.name.trim().isEmpty) return 'Give the committee a name.';
+  if (!c.monthlyAmount.isFinite) return 'The monthly amount must be a number.';
+  if (c.monthlyAmount <= 0) return 'The monthly amount must be more than zero.';
+  if (c.members < 2) return 'A committee needs at least 2 members.';
+  if (c.currentMonth < 1) return 'The current month starts at 1.';
+  if (c.myPayoutMonth < 1) return 'Your payout month starts at 1.';
+  if (c.myPayoutMonth > c.members) {
+    return 'Your payout month cannot be after the last member\'s month (${c.members}).';
+  }
+  return null;
+}
+
+String? activityProblem(ActivityEntry e) =>
+    e.message.trim().isEmpty ? 'An activity entry needs a message.' : null;
+
+// --- dates ------------------------------------------------------------------
+
+/// A `timestamptz` value, sent as UTC ISO 8601.
+String formatTimestamp(DateTime t) => t.toUtc().toIso8601String();
+
+/// Reads a `timestamptz` value (ISO 8601 with an offset) as local time.
+DateTime parseTimestamp(Object? raw, String column) {
+  if (raw is! String) throw FormatException('$column is missing or not a timestamp', raw);
+  final parsed = DateTime.tryParse(raw);
+  if (parsed == null) throw FormatException('$column is not a timestamp', raw);
+  return parsed.toLocal();
+}
+
+/// A `date` value: the calendar day of [d] as the user sees it, with no zone
+/// conversion (converting to UTC first could move it to the day before).
+String formatDate(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-${_two(d.month)}-${_two(d.day)}';
+
+/// Reads a `date` value (`YYYY-MM-DD`) as local midnight of that day.
+DateTime parseDate(Object? raw, String column) {
+  if (raw is! String) throw FormatException('$column is missing or not a date', raw);
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(raw);
+  if (m == null) throw FormatException('$column is not a date', raw);
+  return DateTime(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!));
+}
+
+String _two(int n) => n.toString().padLeft(2, '0');
+
+// --- field readers ----------------------------------------------------------
+
+AssetClass _assetClass(Object? raw) {
+  for (final c in AssetClass.values) {
+    if (c.key == raw) return c;
+  }
+  throw FormatException('holdings.asset_class has an unknown value', raw);
+}
+
+T _enum<T extends Enum>(List<T> values, DbRow row, String table, String column) {
+  final raw = row[column];
+  for (final v in values) {
+    if (v.name == raw) return v;
+  }
+  throw FormatException('$table.$column has an unknown value', raw);
+}
+
+String _string(DbRow row, String table, String column) {
+  final v = row[column];
+  if (v is String) return v;
+  throw FormatException('$table.$column is missing or not text', v);
+}
+
+String _stringOr(DbRow row, String table, String column, String fallback) =>
+    row[column] == null ? fallback : _string(row, table, column);
+
+String? _stringOrNull(DbRow row, String table, String column) =>
+    row[column] == null ? null : _string(row, table, column);
+
+double? _doubleOrNull(DbRow row, String table, String column) {
+  final v = row[column];
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  // PostgREST sends numeric as a JSON number; accept a numeric string too.
+  if (v is String) {
+    final parsed = double.tryParse(v);
+    if (parsed != null) return parsed;
+  }
+  throw FormatException('$table.$column is not a number', v);
+}
+
+double _double(DbRow row, String table, String column) =>
+    _doubleOrNull(row, table, column) ??
+    (throw FormatException('$table.$column is missing', null));
+
+double _doubleOr(DbRow row, String table, String column, double fallback) =>
+    _doubleOrNull(row, table, column) ?? fallback;
+
+int _int(DbRow row, String table, String column) {
+  final v = row[column];
+  if (v is int) return v;
+  if (v is num && v == v.roundToDouble()) return v.toInt();
+  throw FormatException('$table.$column is missing or not a whole number', v);
+}
+
+bool _bool(DbRow row, String table, String column) {
+  final v = row[column];
+  if (v is bool) return v;
+  throw FormatException('$table.$column is missing or not true/false', v);
+}
+
+List<String> _tags(Object? raw) {
+  if (raw == null) return const [];
+  if (raw is List) return List.unmodifiable(raw.map((t) => t.toString()));
+  throw FormatException('holdings.tags is not a list', raw);
+}
