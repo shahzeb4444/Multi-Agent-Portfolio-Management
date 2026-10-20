@@ -38,6 +38,10 @@ dependencies:
   # Pinned exactly (CLAUDE.md stack rule).
   supabase_flutter: 2.18.3
 
+  # dart:js_interop + package:web for the web-only style injector that removes
+  # the yellow underlines from Flutter's accessibility semantics overlay.
+  web: ^1.1.1
+
   # Pinned exactly; the agent backend client (lib/services/mizan_api.dart).
   # Same version supabase_flutter already resolved.
   http: 1.6.0

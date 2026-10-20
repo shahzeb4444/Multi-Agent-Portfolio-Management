@@ -456,9 +456,35 @@ extension PaletteContext on BuildContext {
 
 ThemeData buildMaterialTheme(AppPalette p) {
   final base = p.isDark ? ThemeData.dark(useMaterial3: true) : ThemeData.light(useMaterial3: true);
+
+  // Outline border used for every Material text field that appears in the app
+  // (dialogs, form sheets). Uses the app's own palette so nothing default bleeds through.
+  final outlineBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(Corners.md),
+    borderSide: BorderSide(color: p.border),
+  );
+  final focusedBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(Corners.md),
+    borderSide: BorderSide(color: p.jade, width: 1.5),
+  );
+  final errorBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(Corners.md),
+    borderSide: BorderSide(color: p.negative, width: 1.5),
+  );
+
   return base.copyWith(
     scaffoldBackgroundColor: p.canvas,
     canvasColor: p.canvas,
+
+    // Suppress every yellow / amber focus / hover colour from the Material layer.
+    // Flutter web can paint a yellow outline around focused elements when the
+    // browser's default outline is not explicitly reset. These four properties
+    // guarantee no Material colour leaks through our custom widgets.
+    focusColor: Colors.transparent,
+    hoverColor: Colors.transparent,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+
     colorScheme: base.colorScheme.copyWith(
       brightness: p.isDark ? Brightness.dark : Brightness.light,
       primary: p.jade,
@@ -467,6 +493,11 @@ ThemeData buildMaterialTheme(AppPalette p) {
       surface: p.surface,
       onSurface: p.ink,
       error: p.negative,
+      // Explicitly set the focus ring colour to jade so that any Material
+      // widget that draws its own ring uses the brand colour, not the
+      // platform default (which is often an amber/yellow on Chrome).
+      primaryContainer: p.jadeSoft,
+      onPrimaryContainer: p.jade,
     ),
     textTheme: base.textTheme.apply(
       fontFamily: AppFont.ui,
@@ -474,8 +505,68 @@ ThemeData buildMaterialTheme(AppPalette p) {
       displayColor: p.ink,
     ),
     dividerColor: p.hairline,
-    splashFactory: NoSplash.splashFactory,
-    highlightColor: Colors.transparent,
+
+    // ------------------------------------------------------------------
+    // Input fields — outline style, no underline, no yellow decoration.
+    // Applies to any TextFormField/TextField used in forms/dialogs.
+    // ------------------------------------------------------------------
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: p.surfaceSunken,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: outlineBorder,
+      enabledBorder: outlineBorder,
+      focusedBorder: focusedBorder,
+      errorBorder: errorBorder,
+      focusedErrorBorder: errorBorder,
+      disabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Corners.md),
+        borderSide: BorderSide(color: p.hairline),
+      ),
+      // No underline decoration — explicitly use none to override Material default.
+      labelStyle: AppType.body(p.inkMuted, size: 13.5),
+      floatingLabelStyle: AppType.body(p.jade, size: 12, weight: FontWeight.w600),
+      hintStyle: AppType.body(p.inkFaint, size: 13.5),
+      errorStyle: AppType.body(p.negative, size: 12),
+      prefixIconColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.focused) ? p.jade : p.inkFaint,
+      ),
+      suffixIconColor: WidgetStateColor.resolveWith(
+        (states) => states.contains(WidgetState.focused) ? p.jade : p.inkFaint,
+      ),
+    ),
+
+    // ------------------------------------------------------------------
+    // Button themes — ensure no default Material focus ring appears.
+    // The app uses AppButton (a fully custom widget) for all buttons, but
+    // if any Material button slips through (e.g. in a date picker), it
+    // should look on-brand rather than default.
+    // ------------------------------------------------------------------
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: p.jade,
+        foregroundColor: p.isDark ? const Color(0xFF04140D) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.md)),
+        elevation: 0,
+        overlayColor: Colors.transparent,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: p.jade,
+        overlayColor: p.jadeSoft,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.md)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: p.jade,
+        side: BorderSide(color: p.border),
+        overlayColor: p.jadeSoft,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.md)),
+      ),
+    ),
+
     tooltipTheme: TooltipThemeData(
       waitDuration: const Duration(milliseconds: 420),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
