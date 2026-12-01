@@ -1,0 +1,27 @@
+{
+ "case": "bad_horizon",
+ "request": {
+  "ticker": "OGDC",
+  "as_of": "2026-10-09",
+  "horizon_days": 3,
+  "faithful": true,
+  "level": "L0"
+ },
+ "status": 422,
+ "body": {
+  "detail": [
+   {
+    "type": "literal_error",
+    "loc": [
+     "body",
+     "horizon_days"
+    ],
+    "msg": "Input should be 1, 2 or 5",
+    "input": 3,
+    "ctx": {
+     "expected": "1, 2 or 5"
+    }
+   }
+  ]
+ }
+}

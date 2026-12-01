@@ -15,6 +15,7 @@ export 'effective_rates.dart';
 // Pages read the live agent state through AppState, never the client.
 export '../models/ask.dart';
 export '../services/mizan_api.dart' show BackendHealth, MizanApiFailure, MizanFailureKind;
+export '../models/debate.dart';
 
 // The settings enums moved to models/profile.dart; re-exported so every file
 // that imports this one keeps compiling.
@@ -25,6 +26,9 @@ enum LoadState { loading, ready, error }
 
 /// Where the live agent question is (plan step 9).
 enum AskStatus { idle, running, answered, failed }
+
+/// Where the live debate is (`POST /debate`).
+enum DebateStatus { idle, running, done, failed }
 
 /// Where a backend lookup (`/tickers`, `/health`) is.
 enum LookupState { idle, loading, ready, error }
@@ -65,6 +69,9 @@ class AppState extends ChangeNotifier {
     final cancel = _askCancel;
     if (cancel != null && !cancel.isCompleted) cancel.complete();
     _askCancel = null;
+    final debateCancel = _debateCancel;
+    if (debateCancel != null && !debateCancel.isCompleted) debateCancel.complete();
+    _debateCancel = null;
     super.dispose();
   }
 
@@ -548,6 +555,139 @@ class AppState extends ChangeNotifier {
     _askFailure = failure;
     _askFinishedAt = _clock();
     _askStatus = result != null ? AskStatus.answered : AskStatus.failed;
+    _notify();
+  }
+
+  // --- live debate (bull / bear / judge with the faithfulness layer) --------
+  //
+  // The same rules as the ask above: pages read these and call the methods,
+  // only [MizanApi] does HTTP, and every failure is kept and shown.
+
+  /// Where debates are sent; null when not live.
+  Uri? get debateApiUrl => _agentApi.debateUrl;
+
+  DebateStatus _debateStatus = DebateStatus.idle;
+  DebateRequest? _debateRequest;
+  DebateResult? _debateResult;
+  MizanApiFailure? _debateFailure;
+  DateTime? _debateStartedAt;
+  DateTime? _debateFinishedAt;
+  Completer<void>? _debateCancel;
+  int _debateRun = 0;
+
+  DebateStatus get debateStatus => _debateStatus;
+  bool get isDebating => _debateStatus == DebateStatus.running;
+  DebateRequest? get debateRequest => _debateRequest;
+
+  /// Set when [debateStatus] is [DebateStatus.done].
+  DebateResult? get debateResult => _debateResult;
+
+  /// Set when [debateStatus] is [DebateStatus.failed].
+  MizanApiFailure? get debateFailure => _debateFailure;
+  DateTime? get debateStartedAt => _debateStartedAt;
+  DateTime? get debateFinishedAt => _debateFinishedAt;
+
+  /// Runs [request] on the debate service. Ignored while another debate
+  /// runs. A request with a [DebateRequest.problem] is not sent.
+  Future<void> runDebate(DebateRequest request) async {
+    if (isDebating) return;
+    final run = ++_debateRun;
+    _debateRequest = request;
+    _debateResult = null;
+    _debateFailure = null;
+    _debateStartedAt = _clock();
+    _debateFinishedAt = null;
+    _resetStoredReport();
+    final problem = request.problem;
+    if (problem != null) {
+      _finishDebate(run, failure: MizanApiFailure(MizanFailureKind.badRequest, 'Debate not sent', problem));
+      return;
+    }
+    final cancel = _debateCancel = Completer<void>();
+    _debateStatus = DebateStatus.running;
+    _notify();
+    try {
+      final result = await _agentApi.debate(request, cancel: cancel.future);
+      _finishDebate(run, result: result);
+    } on MizanApiFailure catch (e) {
+      _finishDebate(run, failure: e);
+    } catch (e) {
+      _finishDebate(run, failure: MizanApiFailure(
+          MizanFailureKind.server, 'Something went wrong', 'The debate failed.', detail: '$e'));
+    }
+  }
+
+  /// Stops the running debate at once; a reply that still arrives is
+  /// dropped. The backend may still finish and store the run.
+  void cancelDebate() {
+    if (!isDebating) return;
+    final cancel = _debateCancel;
+    _finishDebate(_debateRun, failure: MizanApiFailure.cancelled());
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
+  }
+
+  /// Back to the empty state.
+  void clearDebate() {
+    if (isDebating) return;
+    _debateStatus = DebateStatus.idle;
+    _debateRequest = null;
+    _debateResult = null;
+    _debateFailure = null;
+    _debateStartedAt = null;
+    _debateFinishedAt = null;
+    _resetStoredReport();
+    _notify();
+  }
+
+  void _finishDebate(int run, {DebateResult? result, MizanApiFailure? failure}) {
+    if (run != _debateRun || _disposed) return;
+    if (_debateStatus != DebateStatus.running && _debateFinishedAt != null) return;
+    _debateCancel = null;
+    _debateResult = result;
+    _debateFailure = failure;
+    _debateFinishedAt = _clock();
+    _debateStatus = result != null ? DebateStatus.done : DebateStatus.failed;
+    _notify();
+  }
+
+  LookupState _reportState = LookupState.idle;
+  FaithfulnessResult? _storedReport;
+  MizanApiFailure? _reportError;
+  DateTime? _reportCheckedAt;
+
+  /// `GET /debate/{id}/faithfulness` for the shown run: whether the backend
+  /// stored the same report it sent back.
+  LookupState get storedReportState => _reportState;
+  FaithfulnessResult? get storedReport => _storedReport;
+  MizanApiFailure? get storedReportError => _reportError;
+  DateTime? get storedReportCheckedAt => _reportCheckedAt;
+
+  void _resetStoredReport() {
+    _reportState = LookupState.idle;
+    _storedReport = null;
+    _reportError = null;
+    _reportCheckedAt = null;
+  }
+
+  /// Fetches the stored report of the debate on screen.
+  Future<void> loadStoredReport() async {
+    final runId = _debateResult?.run.runId;
+    if (runId == null || _reportState == LookupState.loading) return;
+    final run = _debateRun;
+    _reportState = LookupState.loading;
+    _reportError = null;
+    _notify();
+    try {
+      final r = await _agentApi.faithfulness(runId);
+      if (run != _debateRun || _disposed) return;
+      _storedReport = r;
+      _reportState = LookupState.ready;
+    } on MizanApiFailure catch (e) {
+      if (run != _debateRun || _disposed) return;
+      _reportError = e;
+      _reportState = LookupState.error;
+    }
+    _reportCheckedAt = _clock();
     _notify();
   }
 

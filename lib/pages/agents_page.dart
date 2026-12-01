@@ -9,6 +9,7 @@ import '../theme/app_theme.dart';
 import '../widgets/agent_network.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/live_ask.dart';
+import '../widgets/live_debate.dart';
 import 'dashboard_page.dart' show VerdictBadge;
 
 /// ---------------------------------------------------------------------------
@@ -168,6 +169,11 @@ class _AgentsPageState extends State<AgentsPage> {
         // is exactly the demo it always was.
         if (live) ...[
           const LiveAskSection(),
+          const SizedBox(height: Insets.xl),
+          const Hairline(),
+          const SizedBox(height: Insets.lg),
+          // The bull / bear / judge debate with its faithfulness report (D14).
+          const LiveDebateSection(),
           const SizedBox(height: Insets.xl),
           const Hairline(),
           const SizedBox(height: Insets.lg),

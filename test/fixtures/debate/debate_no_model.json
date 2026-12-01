@@ -1,0 +1,14 @@
+{
+ "case": "no_model",
+ "request": {
+  "ticker": "OGDC",
+  "as_of": "2026-10-09",
+  "horizon_days": 2,
+  "faithful": true,
+  "level": "L0"
+ },
+ "status": 503,
+ "body": {
+  "detail": "LLM_PROVIDER is 'fake', which cannot debate. Set LLM_PROVIDER and LLM_MODEL (and the key) in backend/.env."
+ }
+}
