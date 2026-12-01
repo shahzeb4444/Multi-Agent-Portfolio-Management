@@ -79,3 +79,22 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
 - **Reason:** "demo mode must keep working offline" (CLAUDE.md rule 9). A default of `http://localhost:8000` would make
   every plain `flutter run -d chrome` try the network. Replaces the default stated in D12 and the earlier CLAUDE.md line.
 - **Enforced by:** `AppConfig.hasAgentApi` in `lib/core/config.dart`; `AppState` defaults to `DemoMizanApi`.
+
+## D14. The live debate view reads the FaithfulTrader debate service, through the same client file (Shahzeb, 2026-12-01)
+- **Decision:** the Agents page gains a live debate section (bull, bear, judge, plain vs final prediction, the four
+  faithfulness scores, contested and hold states). Its data comes from the FaithfulTrader API, Shahzeb's earlier debate
+  and faithfulness app, which now lives inside the backend repo under `trader/` (backend decision D19, trader D40). The
+  app calls `POST /debate` and `GET /debate/{id}/faithfulness` through `lib/services/mizan_api.dart` only. Debates go to
+  `MIZAN_DEBATE_URL` when it is set (the FaithfulTrader API runs on its own port, 8001 in the backend's run guide), and
+  otherwise to `MIZAN_API_URL`. `MIZAN_DEBATE_URL` alone does nothing: with no `MIZAN_API_URL` there are no live agents
+  and no network call (D13 still holds).
+- **Reason:** the two backend apps pin different FastAPI and Pydantic versions, so they run as two processes for now;
+  one optional define keeps one client file and leaves demo mode untouched. The contract is owned by the backend repo
+  (D12); the Dart classes in `lib/models/debate.dart` only read it, strictly where the view needs a field.
+- **How it is checked:** the tests read replies recorded from the real FaithfulTrader API with a scripted fake model on
+  a synthetic Mizan snapshot (`test/fixtures/debate/`, made by `trader/backend/tests/record_flutter_samples.py` in the
+  backend repo), so a shape change on the backend side shows up as a failing test after re-recording. Not run against
+  a real model or real data.
+- **Enforced by:** `AppConfig.debateApiBase` in `lib/core/config.dart`; `MizanApi.debate` / `faithfulness`;
+  `MizanApiFailure.fromDebateStatus` (404 "Not Found" = no debate route, 404 = unknown ticker or no report, 422, 502, 503).
+

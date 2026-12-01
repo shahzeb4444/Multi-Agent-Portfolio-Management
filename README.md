@@ -24,6 +24,13 @@ repo) a live question; no model runs inside this app.
   (the app stops waiting at 120 s); every failure (backend not reachable, unknown ticker, answer rejected, model not
   running, timeout) is shown with the backend's own message. Checked with tests and a mocked backend only; not yet
   run against the real backend. Runs are not saved.
+- **Live debate** (plan step 10, D14, with `MIZAN_API_URL` and optionally `MIZAN_DEBATE_URL`): pick a ticker, an
+  optional as-of date, a horizon (1, 2 or 5 days) and a faithfulness level (L0 to L2); the app calls the FaithfulTrader
+  debate service (`POST /debate`, Shahzeb's earlier app, now in the backend repo under `trader/`) and shows the AI
+  warning, the plain and the final prediction, the four faithfulness scores (or why one did not run), contested and
+  hold states, the bull's and bear's claims with their evidence ids and the judge's verdict on each, and the judge's
+  decision. Checked with replies recorded from the real debate service with a fake model, and once in headless Chromium
+  against both backend APIs (fake model, synthetic data); not run against a real model.
 - **Not dynamic** (still demo or sample content): Inbox auto-capture, the three pre-run debate sessions, the
   faithfulness lab scores, KIBOR, CPI and KSE-100 values, the fake MFA (demo mode only) and Settings "connected
   sources". See `docs/progress.md` for the full list.
@@ -103,6 +110,13 @@ flutter run -d chrome --web-port 5000 --dart-define=MIZAN_API_URL=http://localho
 flutter run -d chrome --web-port 5000 --dart-define=MIZAN_API_URL=http://localhost:8000 --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...
 ```
 
+**Live debate** (plan step 10): the debate service runs as its own API (port 8001 in the backend's
+`docs/integration.md`). Pass its URL as well; without `MIZAN_DEBATE_URL` debates go to `MIZAN_API_URL`.
+
+```
+flutter run -d chrome --web-port 5000 --dart-define=MIZAN_API_URL=http://localhost:8000 --dart-define=MIZAN_DEBATE_URL=http://localhost:8001
+```
+
 With either key missing the app runs in demo mode. If Supabase is configured but fails to initialise, an error
 screen shows the message. In Supabase mode the flow is landing, sign-in (or create account), the risk quiz on a
 first visit, then the app; the fake MFA screen is demo mode only (D5). Email confirmation is on by default in
@@ -149,6 +163,10 @@ default run because they depend on the local Flutter version and fonts.
   the real backend, and CORS from the browser is untested. The exact shapes of `GET /tickers` and `GET /health`
   replies are not in the contract the app was given, so several shapes are accepted. Live runs are not saved
   (`debate_sessions` has no migration yet). Without `MIZAN_API_URL` the Agents page shows pre-run examples only.
+- The live debate has only been tested on replies recorded from the debate service with a scripted fake model on a
+  synthetic snapshot, and once in headless Chromium. How long a real debate takes on the local model (the app waits up
+  to 10 minutes) is unknown. The debate service must list the app's origin in `CORS_ORIGINS` (its default is port 3000
+  only), or the browser blocks the call and the app says "Backend not reachable".
 
 ## Not built (deliberately)
 
