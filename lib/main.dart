@@ -33,7 +33,9 @@ Future<void> main() async {
   // The agent backend is independent of Supabase (D13): with no
   // MIZAN_API_URL the Agents page stays on its pre-run sessions.
   final agentBase = config.agentApiBase;
-  final agentApi = agentBase == null ? null : HttpMizanApi(agentBase);
+  // Debates may live on their own service (MIZAN_DEBATE_URL); without it
+  // they go to the same backend.
+  final agentApi = agentBase == null ? null : HttpMizanApi(agentBase, debateUrl: config.debateApiBase);
   // Supabase restores a saved session inside `initialize`, so a browser
   // refresh comes back signed in.
   runApp(config.isConfigured

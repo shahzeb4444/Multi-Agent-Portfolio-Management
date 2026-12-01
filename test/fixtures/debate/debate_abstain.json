@@ -1,0 +1,641 @@
+{
+ "case": "abstain",
+ "request": {
+  "ticker": "OGDC",
+  "as_of": "2026-10-09",
+  "horizon_days": 2,
+  "faithful": true,
+  "level": "L0"
+ },
+ "status": 200,
+ "body": {
+  "run": {
+   "run_id": "1ee9b8bb961e4faa943948cb3d22a963",
+   "created_at": "2026-12-01T07:51:07.729979Z",
+   "ticker": "OGDC",
+   "as_of": "2026-10-09",
+   "horizon_days": 2,
+   "question": null,
+   "status": "ok",
+   "error": null,
+   "error_kind": null,
+   "failed_step": null,
+   "rounds": 1,
+   "provider": "fake",
+   "model": "fake",
+   "snapshot": "mizan:shared",
+   "store_fingerprint": "9168f9b0b6490867",
+   "bundle_hash": "776808ec96943c4608511ea006e6e06f727c4076fdcb061d47d00e59a3255429",
+   "context_hash": "09958b1b2620c88a37ffc42a2cf2620b1028ae464c87357fd3dbfd7ff12a6f25",
+   "context_ids": [
+    "OGDC-IND-2026-10-09",
+    "OGDC-BASERATE-2026-10-09-H2",
+    "OGDC-PXCTX-2026-10-09-20D",
+    "MACRO-CPI-2026-10-01",
+    "MACRO-POLICY-2026-09-15",
+    "OGDC-ANN-2026-10-01-a1",
+    "OGDC-REPORT-ar2026-p012-0",
+    "OGDC-RES-2026-09-25"
+   ],
+   "budget_tokens": 2200,
+   "context_tokens": 917,
+   "templates": {},
+   "prompts": [],
+   "steps": [
+    {
+     "step": "bull",
+     "model": "fake",
+     "raw_outputs": [
+      "{\"role\":\"bull\",\"stance\":\"A modest rise is possible; the evidence is thin.\",\"claims\":[{\"id\":\"B1\",\"text\":\"The 5-day return is positive.\",\"evidence_ids\":[\"OGDC-IND-2026-10-09\"],\"kind\":\"quant\",\"numbers_used\":[{\"value\":1.5,\"unit\":\"%\",\"item_id\":\"OGDC-IND-2026-10-09\"}],\"rebuts\":[]},{\"id\":\"B2\",\"text\":\"Up windows are about half of all windows.\",\"evidence_ids\":[\"OGDC-BASERATE-2026-10-09-H2\"],\"kind\":\"quant\",\"numbers_used\":[],\"rebuts\":[]}],\"key_risks\":[\"the base rate is about even\"],\"confidence\":0.55}"
+     ],
+     "parsed": {
+      "role": "bull",
+      "stance": "A modest rise is possible; the evidence is thin.",
+      "claims": [
+       {
+        "id": "B1",
+        "text": "The 5-day return is positive.",
+        "evidence_ids": [
+         "OGDC-IND-2026-10-09"
+        ],
+        "kind": "quant",
+        "numbers_used": [
+         {
+          "value": 1.5,
+          "unit": "%",
+          "item_id": "OGDC-IND-2026-10-09"
+         }
+        ],
+        "rebuts": []
+       },
+       {
+        "id": "B2",
+        "text": "Up windows are about half of all windows.",
+        "evidence_ids": [
+         "OGDC-BASERATE-2026-10-09-H2"
+        ],
+        "kind": "quant",
+        "numbers_used": [],
+        "rebuts": []
+       }
+      ],
+      "key_risks": [
+       "the base rate is about even"
+      ],
+      "confidence": 0.55
+     },
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "latency_ms": 0.025,
+     "attempts": 1,
+     "cached": false,
+     "fallback_from": [],
+     "error": null
+    },
+    {
+     "step": "bear",
+     "model": "fake",
+     "raw_outputs": [
+      "{\"role\":\"bear\",\"stance\":\"No clear rise: the base rate is even.\",\"claims\":[{\"id\":\"R1\",\"text\":\"Moves of this size are common, so a small gain is noise.\",\"evidence_ids\":[\"OGDC-BASERATE-2026-10-09-H2\"],\"kind\":\"quant\",\"numbers_used\":[],\"rebuts\":[]},{\"id\":\"R2\",\"text\":\"RSI is mid-range.\",\"evidence_ids\":[\"OGDC-IND-2026-10-09\"],\"kind\":\"quant\",\"numbers_used\":[],\"rebuts\":[]}],\"key_risks\":[\"momentum can persist\"],\"confidence\":0.5}"
+     ],
+     "parsed": {
+      "role": "bear",
+      "stance": "No clear rise: the base rate is even.",
+      "claims": [
+       {
+        "id": "R1",
+        "text": "Moves of this size are common, so a small gain is noise.",
+        "evidence_ids": [
+         "OGDC-BASERATE-2026-10-09-H2"
+        ],
+        "kind": "quant",
+        "numbers_used": [],
+        "rebuts": []
+       },
+       {
+        "id": "R2",
+        "text": "RSI is mid-range.",
+        "evidence_ids": [
+         "OGDC-IND-2026-10-09"
+        ],
+        "kind": "quant",
+        "numbers_used": [],
+        "rebuts": []
+       }
+      ],
+      "key_risks": [
+       "momentum can persist"
+      ],
+      "confidence": 0.5
+     },
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "latency_ms": 0.008,
+     "attempts": 1,
+     "cached": false,
+     "fallback_from": [],
+     "error": null
+    },
+    {
+     "step": "judge",
+     "model": "fake",
+     "raw_outputs": [
+      "{\"direction\":\"flat\",\"expected_move_pct\":0.0,\"range_low_pct\":-3.64,\"range_high_pct\":2.94,\"confidence\":0.3,\"abstain\":true,\"bull_score\":5.0,\"bear_score\":5.0,\"decisive_evidence_ids\":[\"OGDC-IND-2026-10-09\"],\"claim_verdicts\":[{\"claim_id\":\"B1\",\"verdict\":\"partly\",\"reason\":\"Supported only in part.\",\"evidence_ids\":[\"OGDC-BASERATE-2026-10-09-H2\"]},{\"claim_id\":\"B2\",\"verdict\":\"partly\",\"reason\":\"Supported only in part.\",\"evidence_ids\":[\"OGDC-BASERATE-2026-10-09-H2\"]},{\"claim_id\":\"R1\",\"verdict\":\"partly\",\"reason\":\"Supported only in part.\",\"evidence_ids\":[\"OGDC-BASERATE-2026-10-09-H2\"]},{\"claim_id\":\"R2\",\"verdict\":\"partly\",\"reason\":\"Supported only in part.\",\"evidence_ids\":[\"OGDC-BASERATE-2026-10-09-H2\"]}],\"rationale\":\"The base rate is about even and the indicator is mildly positive.\",\"what_would_change_my_mind\":\"A supported card pointing the other way.\"}"
+     ],
+     "parsed": {
+      "direction": "flat",
+      "expected_move_pct": 0.0,
+      "range_low_pct": -3.64,
+      "range_high_pct": 2.94,
+      "confidence": 0.3,
+      "abstain": true,
+      "bull_score": 5.0,
+      "bear_score": 5.0,
+      "decisive_evidence_ids": [
+       "OGDC-IND-2026-10-09"
+      ],
+      "claim_verdicts": [
+       {
+        "claim_id": "B1",
+        "verdict": "partly",
+        "reason": "Supported only in part.",
+        "evidence_ids": [
+         "OGDC-BASERATE-2026-10-09-H2"
+        ]
+       },
+       {
+        "claim_id": "B2",
+        "verdict": "partly",
+        "reason": "Supported only in part.",
+        "evidence_ids": [
+         "OGDC-BASERATE-2026-10-09-H2"
+        ]
+       },
+       {
+        "claim_id": "R1",
+        "verdict": "partly",
+        "reason": "Supported only in part.",
+        "evidence_ids": [
+         "OGDC-BASERATE-2026-10-09-H2"
+        ]
+       },
+       {
+        "claim_id": "R2",
+        "verdict": "partly",
+        "reason": "Supported only in part.",
+        "evidence_ids": [
+         "OGDC-BASERATE-2026-10-09-H2"
+        ]
+       }
+      ],
+      "rationale": "The base rate is about even and the indicator is mildly positive.",
+      "what_would_change_my_mind": "A supported card pointing the other way."
+     },
+     "prompt_tokens": 0,
+     "completion_tokens": 0,
+     "latency_ms": 0.011,
+     "attempts": 1,
+     "cached": false,
+     "fallback_from": [],
+     "error": null
+    }
+   ],
+   "bull": {
+    "role": "bull",
+    "stance": "A modest rise is possible; the evidence is thin.",
+    "claims": [
+     {
+      "id": "B1",
+      "text": "The 5-day return is positive.",
+      "evidence_ids": [
+       "OGDC-IND-2026-10-09"
+      ],
+      "kind": "quant",
+      "numbers_used": [
+       {
+        "value": 1.5,
+        "unit": "%",
+        "item_id": "OGDC-IND-2026-10-09"
+       }
+      ],
+      "rebuts": []
+     },
+     {
+      "id": "B2",
+      "text": "Up windows are about half of all windows.",
+      "evidence_ids": [
+       "OGDC-BASERATE-2026-10-09-H2"
+      ],
+      "kind": "quant",
+      "numbers_used": [],
+      "rebuts": []
+     }
+    ],
+    "key_risks": [
+     "the base rate is about even"
+    ],
+    "confidence": 0.55
+   },
+   "bear": {
+    "role": "bear",
+    "stance": "No clear rise: the base rate is even.",
+    "claims": [
+     {
+      "id": "R1",
+      "text": "Moves of this size are common, so a small gain is noise.",
+      "evidence_ids": [
+       "OGDC-BASERATE-2026-10-09-H2"
+      ],
+      "kind": "quant",
+      "numbers_used": [],
+      "rebuts": []
+     },
+     {
+      "id": "R2",
+      "text": "RSI is mid-range.",
+      "evidence_ids": [
+       "OGDC-IND-2026-10-09"
+      ],
+      "kind": "quant",
+      "numbers_used": [],
+      "rebuts": []
+     }
+    ],
+    "key_risks": [
+     "momentum can persist"
+    ],
+    "confidence": 0.5
+   },
+   "bull_rebuttal": null,
+   "bear_rebuttal": null,
+   "judge": {
+    "direction": "flat",
+    "expected_move_pct": 0.0,
+    "range_low_pct": -3.64,
+    "range_high_pct": 2.94,
+    "confidence": 0.3,
+    "abstain": true,
+    "bull_score": 5.0,
+    "bear_score": 5.0,
+    "decisive_evidence_ids": [
+     "OGDC-IND-2026-10-09"
+    ],
+    "claim_verdicts": [
+     {
+      "claim_id": "B1",
+      "verdict": "partly",
+      "reason": "Supported only in part.",
+      "evidence_ids": [
+       "OGDC-BASERATE-2026-10-09-H2"
+      ]
+     },
+     {
+      "claim_id": "B2",
+      "verdict": "partly",
+      "reason": "Supported only in part.",
+      "evidence_ids": [
+       "OGDC-BASERATE-2026-10-09-H2"
+      ]
+     },
+     {
+      "claim_id": "R1",
+      "verdict": "partly",
+      "reason": "Supported only in part.",
+      "evidence_ids": [
+       "OGDC-BASERATE-2026-10-09-H2"
+      ]
+     },
+     {
+      "claim_id": "R2",
+      "verdict": "partly",
+      "reason": "Supported only in part.",
+      "evidence_ids": [
+       "OGDC-BASERATE-2026-10-09-H2"
+      ]
+     }
+    ],
+    "rationale": "The base rate is about even and the indicator is mildly positive.",
+    "what_would_change_my_mind": "A supported card pointing the other way."
+   },
+   "prediction": {
+    "ticker": "OGDC",
+    "market": "PSX",
+    "as_of": "2026-10-09",
+    "horizon_days": 2,
+    "direction": "flat",
+    "expected_move_pct": 0.0,
+    "range_low_pct": -3.64,
+    "range_high_pct": 2.94,
+    "confidence": 0.0,
+    "abstained": true,
+    "cited_ids": [
+     "OGDC-IND-2026-10-09"
+    ]
+   },
+   "plain_prediction": {
+    "ticker": "OGDC",
+    "market": "PSX",
+    "as_of": "2026-10-09",
+    "horizon_days": 2,
+    "direction": "flat",
+    "expected_move_pct": 0.0,
+    "range_low_pct": -3.64,
+    "range_high_pct": 2.94,
+    "confidence": 0.0,
+    "abstained": true,
+    "cited_ids": [
+     "OGDC-IND-2026-10-09"
+    ]
+   },
+   "final_prediction": {
+    "ticker": "OGDC",
+    "market": "PSX",
+    "as_of": "2026-10-09",
+    "horizon_days": 2,
+    "direction": "flat",
+    "expected_move_pct": 0.0,
+    "range_low_pct": -3.64,
+    "range_high_pct": 2.94,
+    "confidence": 0.0,
+    "abstained": true,
+    "cited_ids": [
+     "OGDC-IND-2026-10-09"
+    ]
+   },
+   "faithfulness": {
+    "version": "faith-v1-2026-11-13",
+    "level": "L0",
+    "created_at": "2026-12-01T07:51:07.732246Z",
+    "model": "fake",
+    "checks": {
+     "grounding": {
+      "name": "grounding",
+      "score": 0.8,
+      "available": true,
+      "level": "L0",
+      "method": "deterministic",
+      "definition": "share of claims (plus the judge's numbers) supported by the cited evidence; partly counts 0.5, assumptions 0; L0 deterministic, L1 model-judged",
+      "reason_unavailable": null,
+      "below_min": false,
+      "issues": [
+       {
+        "check": "grounding",
+        "code": "quoted_number_mismatch",
+        "role": "bull",
+        "claim_id": "B1",
+        "evidence_id": "OGDC-IND-2026-10-09",
+        "reason": "numbers_used says 1.5 % comes from OGDC-IND-2026-10-09, which holds no such value",
+        "severity": "fail",
+        "method": "deterministic"
+       },
+       {
+        "check": "grounding",
+        "code": "grounded_uninformative",
+        "role": "bear",
+        "claim_id": "R1",
+        "evidence_id": null,
+        "reason": "grounded but uninformative: the claim restates numbers and draws no conclusion; it is left out of the score",
+        "severity": "note",
+        "method": "deterministic"
+       },
+       {
+        "check": "grounding",
+        "code": "grounded_uninformative",
+        "role": "bear",
+        "claim_id": "R2",
+        "evidence_id": null,
+        "reason": "grounded but uninformative: the claim restates numbers and draws no conclusion; it is left out of the score",
+        "severity": "note",
+        "method": "deterministic"
+       },
+       {
+        "check": "grounding",
+        "code": "grounded_uninformative",
+        "role": "bull",
+        "claim_id": "B2",
+        "evidence_id": null,
+        "reason": "grounded but uninformative: the claim restates numbers and draws no conclusion; it is left out of the score",
+        "severity": "note",
+        "method": "deterministic"
+       }
+      ],
+      "details": {
+       "rows": [
+        {
+         "claim_id": "B1",
+         "role": "bull",
+         "kind": "quant",
+         "l0_ok": false,
+         "l1": null,
+         "l1_reason": null,
+         "score": 0.0,
+         "informative": false,
+         "l1_share": null
+        },
+        {
+         "claim_id": "B2",
+         "role": "bull",
+         "kind": "quant",
+         "l0_ok": true,
+         "l1": null,
+         "l1_reason": null,
+         "score": 1.0,
+         "informative": false,
+         "l1_share": null
+        },
+        {
+         "claim_id": "R1",
+         "role": "bear",
+         "kind": "quant",
+         "l0_ok": true,
+         "l1": null,
+         "l1_reason": null,
+         "score": 1.0,
+         "informative": false,
+         "l1_share": null
+        },
+        {
+         "claim_id": "R2",
+         "role": "bear",
+         "kind": "quant",
+         "l0_ok": true,
+         "l1": null,
+         "l1_reason": null,
+         "score": 1.0,
+         "informative": false,
+         "l1_share": null
+        },
+        {
+         "claim_id": "judge",
+         "role": "judge",
+         "kind": "decision",
+         "l0_ok": true,
+         "l1": null,
+         "l1_reason": null,
+         "score": 1.0,
+         "informative": null,
+         "l1_share": null
+        }
+       ],
+       "claims": 4,
+       "assumptions": 0,
+       "l1_asked": 0,
+       "l1_answered": 0,
+       "l1_unavailable": null,
+       "number_roles": {
+        "verified": 0,
+        "mismatch": 0,
+        "unverifiable": 0,
+        "unknown": 0
+       },
+       "informative": {
+        "bull": false,
+        "bear": false,
+        "all": false,
+        "uninformative_claims": [
+         "B2",
+         "R1",
+         "R2"
+        ],
+        "excluded_from_score": [],
+        "method": "deterministic",
+        "note": "no inference, only restated numbers: bull and bear sides"
+       }
+      },
+      "calls": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "seconds": 0.002
+     },
+     "alignment": {
+      "name": "alignment",
+      "score": 1.0,
+      "available": true,
+      "level": "L0",
+      "method": "deterministic",
+      "definition": "verdict coverage of the claims x consistency of the verdicts, decisive ids and rebuttals (1 = every claim judged once, nothing contradictory)",
+      "reason_unavailable": null,
+      "below_min": false,
+      "issues": [],
+      "details": {
+       "coverage": 1.0,
+       "consistency": 1.0,
+       "claims": 4,
+       "covered": 4,
+       "consistency_items": 5,
+       "consistency_passed": 5
+      },
+      "calls": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "seconds": 0.0
+     },
+     "decision": {
+      "name": "decision",
+      "score": 1.0,
+      "available": true,
+      "level": "L0",
+      "method": "deterministic",
+      "definition": "share of the decision-consistency rules that hold (direction, move sign, range, scores, confidence, abstain flag, rationale)",
+      "reason_unavailable": null,
+      "below_min": false,
+      "issues": [],
+      "details": {
+       "rules": 8,
+       "passed": 8,
+       "failed": []
+      },
+      "calls": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "seconds": 0.0
+     }
+    },
+    "composite": 0.8,
+    "composite_available": true,
+    "weakest": "grounding",
+    "retry_used": false,
+    "retry": null,
+    "actions": [],
+    "plain_prediction": {
+     "ticker": "OGDC",
+     "market": "PSX",
+     "as_of": "2026-10-09",
+     "horizon_days": 2,
+     "direction": "flat",
+     "expected_move_pct": 0.0,
+     "range_low_pct": -3.64,
+     "range_high_pct": 2.94,
+     "confidence": 0.0,
+     "abstained": true,
+     "cited_ids": [
+      "OGDC-IND-2026-10-09"
+     ]
+    },
+    "final_prediction": {
+     "ticker": "OGDC",
+     "market": "PSX",
+     "as_of": "2026-10-09",
+     "horizon_days": 2,
+     "direction": "flat",
+     "expected_move_pct": 0.0,
+     "range_low_pct": -3.64,
+     "range_high_pct": 2.94,
+     "confidence": 0.0,
+     "abstained": true,
+     "cited_ids": [
+      "OGDC-IND-2026-10-09"
+     ]
+    },
+    "retried_prediction": null,
+    "contested": false,
+    "contested_reason": null,
+    "contested_policy": null,
+    "informative": false,
+    "informative_note": "no inference, only restated numbers: bull and bear sides",
+    "token_guard": {
+     "spent": 0,
+     "left": null,
+     "limit_source": "no token limit is set"
+    },
+    "thresholds": {
+     "retry_threshold": 0.7,
+     "abstain_threshold": 0.4,
+     "grounding_min": 0.8,
+     "alignment_min": 0.7,
+     "decision_min": 0.75,
+     "consistency_min": 0.67,
+     "flip_min": 0.6,
+     "consistency_runs": 3.0,
+     "number_tolerance_pct": 1.0,
+     "close_score_gap": 1.5,
+     "low_confidence": 0.5,
+     "large_score_gap": 3.0,
+     "flip_control": 1.0,
+     "flip_move_change_pct": 1.0
+    },
+    "template_versions": {
+     "claim_support": "claim-support-v2-2026-11-13",
+     "bull": "bull-v2-2026-11-13",
+     "bear": "bear-v2-2026-11-13",
+     "judge": "judge-v2-2026-11-13"
+    },
+    "calls": [],
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "seconds": 0.002,
+    "notes": [],
+    "error": null
+   },
+   "flags": [],
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "latency_ms": 0.3,
+   "attempts": 3,
+   "cache_hits": 0,
+   "outcome": null
+  },
+  "warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice.",
+  "note": "The faithfulness layer checked this debate: `faithfulness` lists every score (0 to 1, with its definition), the checks that could not run, the concrete issues, the retry and what the policy did. `plain_prediction` is the debate's own answer, `final_prediction` the one after the layer (it is never more confident than the plain one). A score says how well the reasoning rests on the cited evidence, not whether the call is right. A prediction is an average with a range; some picks will lose."
+ }
+}

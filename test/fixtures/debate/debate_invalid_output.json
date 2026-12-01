@@ -1,0 +1,16 @@
+{
+ "case": "invalid_output",
+ "request": {
+  "ticker": "OGDC",
+  "as_of": "2026-10-09",
+  "horizon_days": 2,
+  "faithful": true,
+  "level": "L0"
+ },
+ "status": 502,
+ "body": {
+  "detail": "bull: reply does not match AgentArgument: 1 error(s)",
+  "error_kind": "invalid_output",
+  "run_id": "c935bd4232a64b698f9c10bc8d92c41e"
+ }
+}

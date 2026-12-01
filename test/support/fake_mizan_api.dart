@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:portfolio_app/services/mizan_api.dart';
 
@@ -13,7 +15,22 @@ class FakeMizanApi implements MizanApi {
     List<AgentTicker>? tickerList,
     this.tickersFailure,
     this.healthFailure,
+    this.debateFailure,
+    this.onDebate,
+    this.reportFailure,
   }) : tickerList = tickerList ?? sampleTickers;
+
+  /// Debates fail with this when set.
+  MizanApiFailure? debateFailure;
+
+  /// Answers each debate; by default the recorded `debate_ok.json`.
+  Future<DebateResult> Function(DebateRequest request)? onDebate;
+  MizanApiFailure? reportFailure;
+
+  /// When set, debates wait for it before answering.
+  Completer<void>? holdDebate;
+  final List<DebateRequest> debates = [];
+  final List<String> reportCalls = [];
 
   MizanApiFailure? failure;
   Future<AskResult> Function(AskRequest request)? onAsk;
@@ -67,7 +84,48 @@ class FakeMizanApi implements MizanApi {
     if (f != null) throw f;
     return const BackendHealth(status: 'ok');
   }
+
+  @override
+  Uri get debateUrl => Uri.parse('http://fake-debate.test');
+
+  @override
+  Future<DebateResult> debate(DebateRequest request, {Future<void>? cancel}) async {
+    debates.add(request);
+    final gate = holdDebate;
+    if (gate != null) {
+      var cancelled = false;
+      await Future.any([
+        gate.future,
+        if (cancel != null) cancel.then((_) => cancelled = true),
+      ]);
+      if (cancelled) throw MizanApiFailure.cancelled();
+    }
+    final f = debateFailure;
+    if (f != null) throw f;
+    final custom = onDebate;
+    return custom != null ? custom(request) : recordedDebate('ok');
+  }
+
+  @override
+  Future<FaithfulnessResult> faithfulness(String runId) async {
+    reportCalls.add(runId);
+    final f = reportFailure;
+    if (f != null) throw f;
+    return FaithfulnessResult.fromJson(recordedBody('faithfulness_ok'));
+  }
 }
+
+/// A recorded reply of the FaithfulTrader API (`test/fixtures/debate/`),
+/// made with a scripted fake model on a synthetic Mizan snapshot by
+/// `trader/backend/tests/record_flutter_samples.py` in the backend repo.
+Map<String, Object?> recordedFile(String name) =>
+    jsonDecode(File('test/fixtures/debate/$name.json').readAsStringSync()) as Map<String, Object?>;
+
+/// The recorded HTTP body only.
+Object? recordedBody(String name) => recordedFile(name)['body'];
+
+/// `debate_<case>.json` read as the app reads it.
+DebateResult recordedDebate(String kase) => DebateResult.fromJson(recordedBody('debate_$kase'));
 
 const sampleTickers = [
   AgentTicker(symbol: 'SYS', name: 'Systems Ltd'),

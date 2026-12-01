@@ -5,13 +5,16 @@ import 'package:http/http.dart' as http;
 
 import '../data/demo_data.dart';
 import '../models/ask.dart';
+import '../models/debate.dart';
 import '../models/models.dart';
 
 export '../models/ask.dart';
+export '../models/debate.dart';
 
 /// The one place the app talks to the agent backend (CLAUDE.md, D12). The
-/// backend owns the contract: `POST /ask`, `GET /tickers`, `GET /health`.
-/// Pages never use this directly; they go through `AppState`.
+/// backend owns the contract: `POST /ask`, `GET /tickers`, `GET /health`, and
+/// the debate service's `POST /debate` and `GET /debate/{id}/faithfulness`
+/// (D14). Pages never use this directly; they go through `AppState`.
 abstract class MizanApi {
   /// False for [DemoMizanApi]: the Agents page then keeps its pre-run
   /// sessions and nothing is sent anywhere.
@@ -30,6 +33,17 @@ abstract class MizanApi {
 
   /// Whether the backend answers at all. Throws a [MizanApiFailure] if not.
   Future<BackendHealth> health();
+
+  /// Where debates go (`MIZAN_DEBATE_URL`, else [baseUrl]); null when not live.
+  Uri? get debateUrl;
+
+  /// Runs one bull / bear / judge debate with the faithfulness layer on top.
+  /// Completing [cancel] abandons it. Every failure is a [MizanApiFailure]
+  /// worded for a debate ([MizanApiFailure.fromDebateStatus]).
+  Future<DebateResult> debate(DebateRequest request, {Future<void>? cancel});
+
+  /// The stored faithfulness report of debate [runId].
+  Future<FaithfulnessResult> faithfulness(String runId);
 }
 
 /// What `GET /health` said. Its body is not specified in the contract
@@ -65,6 +79,15 @@ enum MizanFailureKind {
 
   /// Any other error status.
   server,
+
+  /// 404 "Not Found" from a debate call: the URL answers but has no
+  /// `/debate` route (for example the retrieval API instead of the debate
+  /// service).
+  debateServiceMissing,
+
+  /// 404 from `GET /debate/{id}/faithfulness`: no such run, or a run with no
+  /// report.
+  reportMissing,
 
   /// A 200 whose body does not match the contract.
   badResponse,
@@ -150,6 +173,71 @@ class MizanApiFailure implements Exception {
           ),
       };
 
+  /// Maps an error status of `POST /debate` or `GET /debate/...` and the
+  /// backend's `detail` text. [base] is the debate service's URL, for the
+  /// message.
+  factory MizanApiFailure.fromDebateStatus(int status, String? detail, {Uri? base, bool report = false}) {
+    final at = base == null ? '' : ' at $base';
+    return switch (status) {
+      404 when detail == null || detail == 'Not Found' => MizanApiFailure(
+          MizanFailureKind.debateServiceMissing,
+          'Debate service not found',
+          'The backend$at answered but has no debate route. Debates run on the FaithfulTrader '
+              'API (port 8001 in the backend\'s run guide): start it and set '
+              '--dart-define=MIZAN_DEBATE_URL=... to its address.',
+          detail: detail,
+          statusCode: status,
+        ),
+      404 when report => MizanApiFailure(
+          MizanFailureKind.reportMissing,
+          'No faithfulness report',
+          'The backend has no faithfulness report for this run (an unknown run, or one run '
+              'without the layer).',
+          detail: detail,
+          statusCode: status,
+        ),
+      404 => MizanApiFailure(
+          MizanFailureKind.unknownTicker,
+          'Unknown ticker',
+          'The debate service does not know this ticker. Pick one from the list.',
+          detail: detail,
+          statusCode: status,
+        ),
+      422 => MizanApiFailure(
+          MizanFailureKind.badRequest,
+          'Debate not accepted',
+          'The debate service refused the request as sent. Check the ticker, the date (not '
+              'after its newest data) and the horizon (1, 2 or 5 days).',
+          detail: detail,
+          statusCode: status,
+        ),
+      502 => MizanApiFailure(
+          MizanFailureKind.answerRejected,
+          'Debate output rejected',
+          'The model replied, but an agent\'s answer still did not match the required shape '
+              'after one corrective retry, so no debate is shown. The run is stored on the '
+              'backend. Try again.',
+          detail: detail,
+          statusCode: status,
+        ),
+      503 => MizanApiFailure(
+          MizanFailureKind.modelUnavailable,
+          'Model or data not available',
+          'The debate service is up but could not run: the model is not configured or not '
+              'reachable, or its evidence snapshot is not usable. The backend\'s message says which.',
+          detail: detail,
+          statusCode: status,
+        ),
+      _ => MizanApiFailure(
+          MizanFailureKind.server,
+          'Debate service error (HTTP $status)',
+          'The debate service could not run this debate.',
+          detail: detail,
+          statusCode: status,
+        ),
+    };
+  }
+
   final MizanFailureKind kind;
 
   /// A few words, for a heading.
@@ -200,14 +288,23 @@ String? errorDetail(String body) {
 class HttpMizanApi implements MizanApi {
   HttpMizanApi(
     Uri baseUrl, {
+    Uri? debateUrl,
     http.Client? client,
     this.askTimeout = const Duration(seconds: 120),
     this.lookupTimeout = const Duration(seconds: 15),
+    this.debateTimeout = const Duration(minutes: 10),
   })  : _base = baseUrl,
+        _debateBase = debateUrl ?? baseUrl,
         _client = client ?? http.Client();
 
   final Uri _base;
+  final Uri _debateBase;
   final http.Client _client;
+
+  /// A debate is three model calls at least (bull, bear, judge), plus one at
+  /// L1 and several reruns at L2, each up to a few minutes on the local
+  /// model. Not measured on the real model yet [to confirm].
+  final Duration debateTimeout;
 
   /// A real ask takes about 25 to 45 seconds on the local model.
   final Duration askTimeout;
@@ -221,8 +318,13 @@ class HttpMizanApi implements MizanApi {
   @override
   Uri get baseUrl => _base;
 
-  Uri _endpoint(String path) =>
-      _base.replace(path: '${_base.path.endsWith('/') ? _base.path : '${_base.path}/'}$path');
+  @override
+  Uri get debateUrl => _debateBase;
+
+  Uri _endpoint(String path, [Uri? base]) {
+    final b = base ?? _base;
+    return b.replace(path: '${b.path.endsWith('/') ? b.path : '${b.path}/'}$path');
+  }
 
   @override
   Future<AskResult> ask(AskRequest request, {Future<void>? cancel}) async {
@@ -251,22 +353,48 @@ class HttpMizanApi implements MizanApi {
     return BackendHealth(status: status?.toString());
   }
 
+  @override
+  Future<DebateResult> debate(DebateRequest request, {Future<void>? cancel}) async {
+    final body = await _call('POST', 'debate',
+        body: request.toJson(), timeout: debateTimeout, cancel: cancel, debate: true);
+    try {
+      return DebateResult.fromJson(body);
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
+  @override
+  Future<FaithfulnessResult> faithfulness(String runId) async {
+    final body = await _call('GET', 'debate/${Uri.encodeComponent(runId)}/faithfulness',
+        timeout: lookupTimeout, debate: true, report: true);
+    try {
+      return FaithfulnessResult.fromJson(body);
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
   /// Sends one request and returns its decoded JSON body, or throws a
   /// [MizanApiFailure]. A timeout or [cancel] also aborts the request, so the
-  /// browser does not keep waiting for it.
+  /// browser does not keep waiting for it. [debate] sends it to the debate
+  /// service and words its errors for a debate.
   Future<Object?> _call(
     String method,
     String path, {
     Object? body,
     required Duration timeout,
     Future<void>? cancel,
+    bool debate = false,
+    bool report = false,
   }) async {
+    final base = debate ? _debateBase : _base;
     final abort = Completer<void>();
     void stop() {
       if (!abort.isCompleted) abort.complete();
     }
 
-    final request = http.AbortableRequest(method, _endpoint(path), abortTrigger: abort.future)
+    final request = http.AbortableRequest(method, _endpoint(path, base), abortTrigger: abort.future)
       ..headers['accept'] = 'application/json';
     if (body != null) {
       request.headers['content-type'] = 'application/json';
@@ -294,13 +422,16 @@ class HttpMizanApi implements MizanApi {
       throw MizanApiFailure.timeout(timeout);
     } on http.ClientException catch (e) {
       if (cancelled) throw MizanApiFailure.cancelled();
-      throw MizanApiFailure.unreachable(_base, e);
+      throw MizanApiFailure.unreachable(base, e);
     }
     if (cancelled) throw MizanApiFailure.cancelled();
 
     final text = utf8.decode(response.bodyBytes, allowMalformed: true);
     if (response.statusCode != 200) {
-      throw MizanApiFailure.fromStatus(response.statusCode, errorDetail(text));
+      final detail = errorDetail(text);
+      throw debate
+          ? MizanApiFailure.fromDebateStatus(response.statusCode, detail, base: base, report: report)
+          : MizanApiFailure.fromStatus(response.statusCode, detail);
     }
     try {
       return jsonDecode(text);
@@ -331,6 +462,16 @@ class DemoMizanApi implements MizanApi {
 
   @override
   Future<BackendHealth> health() async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Uri? get debateUrl => null;
+
+  @override
+  Future<DebateResult> debate(DebateRequest request, {Future<void>? cancel}) async =>
+      throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<FaithfulnessResult> faithfulness(String runId) async => throw MizanApiFailure.notConfigured();
 }
 
 /// The equities in the demo portfolio, as tickers.
