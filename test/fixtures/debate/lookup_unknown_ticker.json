@@ -1,0 +1,12 @@
+{
+ "case": "lookup_unknown_ticker",
+ "path": "/lookup",
+ "request": {
+  "text": "ZZZZ price",
+  "ticker": "ZZZZ"
+ },
+ "status": 404,
+ "body": {
+  "detail": "unknown ticker 'ZZZZ': it is not in the configured universe"
+ }
+}

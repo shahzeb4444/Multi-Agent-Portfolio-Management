@@ -1,0 +1,160 @@
+{
+ "case": "lookup_ok",
+ "path": "/lookup",
+ "request": {
+  "text": "OGDC closing price last 5 days",
+  "backend": "codex"
+ },
+ "status": 200,
+ "body": {
+  "redirect": null,
+  "route": {
+   "route": "lookup",
+   "reason": "The question asks for data (prices, dates, announcements): it is answered from the dated data, no debate needed.",
+   "tickers": [
+    "OGDC"
+   ],
+   "dates": [],
+   "window_days": 5
+  },
+  "result": {
+   "ticker": "OGDC",
+   "company": "Oil & Gas Development Company Limited",
+   "as_of": "2026-10-20",
+   "window_days": 5,
+   "prices": [
+    {
+     "id": "OGDC-PRICE-2026-10-06",
+     "date": "2026-10-06",
+     "open": 114.25,
+     "high": 115.75,
+     "low": 113.75,
+     "close": 114.75,
+     "volume": 102950.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-07",
+     "date": "2026-10-07",
+     "open": 114.3,
+     "high": 115.8,
+     "low": 113.8,
+     "close": 114.8,
+     "volume": 102960.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-08",
+     "date": "2026-10-08",
+     "open": 117.35,
+     "high": 118.85,
+     "low": 116.85,
+     "close": 117.85,
+     "volume": 102970.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-09",
+     "date": "2026-10-09",
+     "open": 117.4,
+     "high": 118.9,
+     "low": 116.9,
+     "close": 117.9,
+     "volume": 102980.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-12",
+     "date": "2026-10-12",
+     "open": 117.45,
+     "high": 118.95,
+     "low": 116.95,
+     "close": 117.95,
+     "volume": 102990.0,
+     "source": "psxdata"
+    }
+   ],
+   "items": [
+    {
+     "id": "OGDC-ANN-2026-10-14-future",
+     "date": "2026-10-14",
+     "kind": "announcement",
+     "source": "psx_announcement",
+     "source_url": null,
+     "text": "FUTURE ITEM: OGDC reported a large one-off loss. Must never appear in a bundle as of 2026-10-09."
+    },
+    {
+     "id": "OGDC-ANN-2026-10-01-a1",
+     "date": "2026-10-01",
+     "kind": "announcement",
+     "source": "psx_announcement",
+     "source_url": null,
+     "text": "OGDC announced a new oil and gas discovery in Sindh; flow test 1,200 barrels per day."
+    },
+    {
+     "id": "OGDC-RES-2026-09-25",
+     "date": "2026-09-25",
+     "kind": "filing",
+     "source": "psx_results",
+     "source_url": null,
+     "text": "OGDC annual results FY2026: profit after tax 210.5 billion PKR, EPS 48.94 PKR, final cash dividend 4.00 PKR per share."
+    },
+    {
+     "id": "OGDC-REPORT-ar2026-p012-0",
+     "date": "2026-09-25",
+     "kind": "filing",
+     "source": "psx_report",
+     "source_url": null,
+     "text": "Directors' report: production of crude oil averaged 33,000 barrels per day during the year."
+    },
+    {
+     "id": "MACRO-CPI-2026-10-01",
+     "date": "2026-10-01",
+     "kind": "macro",
+     "source": "sbp_easydata",
+     "source_url": null,
+     "text": "CPI inflation for September 2026 was 4.20% year on year."
+    },
+    {
+     "id": "MACRO-POLICY-2026-10-20",
+     "date": "2026-10-20",
+     "kind": "macro",
+     "source": "sbp_easydata",
+     "source_url": null,
+     "text": "FUTURE ITEM: SBP raised the policy rate on 2026-10-20."
+    }
+   ],
+   "summary": "OGDC closed at 117.95 PKR on 2026-10-12 [OGDC-PRICE-2026-10-12]. Over the 5 trading days from 2026-10-06 [OGDC-PRICE-2026-10-06] the close moved +2.79%; highest close 117.95 on 2026-10-12 [OGDC-PRICE-2026-10-12], lowest 114.75 on 2026-10-06 [OGDC-PRICE-2026-10-06].",
+   "answer": "OGDC closed at 117.95 on 2026-10-12.",
+   "claims": [
+    {
+     "text": "Close 117.95 on 2026-10-12.",
+     "evidence_ids": [
+      "OGDC-PRICE-2026-10-12"
+     ],
+     "unverified_ids": []
+    },
+    {
+     "text": "A made-up figure.",
+     "evidence_ids": [],
+     "unverified_ids": [
+      "OGDC-PRICE-2099-01-01"
+     ]
+    }
+   ],
+   "general_knowledge": [
+    "Oil and Gas Development Company is a state-owned exploration and production company."
+   ],
+   "insufficient_data": false,
+   "provider": "fake",
+   "model": "fake",
+   "latency_ms": 0.1,
+   "prompt_tokens": 0,
+   "completion_tokens": 0,
+   "model_error": null
+  },
+  "model_note": "",
+  "warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice.",
+  "note": "Model knowledge is the model's own background, not from our dated data: it may be out of date or wrong. Every price and date shown comes from the snapshot, with its evidence id."
+ }
+}

@@ -113,3 +113,18 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
   switch set to Claude, debate run against the real debate service with a stand-in Claude CLI, run details showing
   `claude_cli · sonnet`, "Saved debates (1)". **Not checked:** the migration was not applied to the real Supabase project
   from here, and no real Claude or Codex model answered.
+
+## D16. Two search bars on the Agents page: Market data and Analysis, each sending the other kind of question across (Shahzeb, 2026-12-05)
+- **Decision:** "Market data" (`POST /lookup` on the debate service, trader D42) answers data questions cheaply: dated prices
+  with their evidence ids and source, announcements and results, a summary written by the backend's code, and one short model
+  answer on the menu's AI models with each cited id checked (ids not in the data marked "Not in the data"). The model's own
+  background knowledge is shown in its own box, "Model knowledge, not from our data". "Analysis" runs the bull / bear / judge
+  debate with the faithfulness checks (D14) on the stock the question names, else the ticker field, else it asks which (the
+  user's own stocks first).
+- **Redirect:** the debate service decides with rules (`POST /route`, no model call). An analysis typed in Market data is not
+  looked up; a card says why and offers "Send to analysis" (one click, because a debate costs several model calls) or
+  "Answer from data anyway". A data question typed in Analysis is answered under Market data at once, with the reason shown.
+- **Calls:** only through `lib/services/mizan_api.dart` (`route`, `lookup`), to the debate service URL; demo mode sends nothing.
+- **Checked:** 22 tests (`test/search_test.dart`, on replies recorded from the real service); the web build in headless
+  Chromium against the debate service with a stand-in Codex CLI. **Not checked:** no real Claude or Codex answer.
+

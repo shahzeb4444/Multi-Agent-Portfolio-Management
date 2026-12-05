@@ -1,0 +1,11 @@
+{
+ "case": "lookup_no_stock",
+ "path": "/lookup",
+ "request": {
+  "text": "what is the price"
+ },
+ "status": 422,
+ "body": {
+  "detail": "Name a stock in the question (for example OGDC or Oil and Gas Development), or pick one."
+ }
+}

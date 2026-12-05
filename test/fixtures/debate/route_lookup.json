@@ -1,0 +1,17 @@
+{
+ "case": "route_lookup",
+ "path": "/route",
+ "request": {
+  "text": "OGDC closing price last 5 days"
+ },
+ "status": 200,
+ "body": {
+  "route": "lookup",
+  "reason": "The question asks for data (prices, dates, announcements): it is answered from the dated data, no debate needed.",
+  "tickers": [
+   "OGDC"
+  ],
+  "dates": [],
+  "window_days": 5
+ }
+}

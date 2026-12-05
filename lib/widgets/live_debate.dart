@@ -33,6 +33,8 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
   final _ticker = TextEditingController();
   final _asOf = TextEditingController();
   final _question = TextEditingController();
+  final _analysis = TextEditingController();
+  int _seenDraft = 0;
   int _horizon = 2;
   String _level = 'L1';
   bool _started = false;
@@ -48,6 +50,7 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
     _question.text = last?.question ?? '';
     _horizon = last?.horizonDays ?? 2;
     _level = last?.level ?? 'L1';
+    _seenDraft = AppScope.read(context).analysisDraftCount;
   }
 
   @override
@@ -55,7 +58,45 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
     _ticker.dispose();
     _asOf.dispose();
     _question.dispose();
+    _analysis.dispose();
     super.dispose();
+  }
+
+  /// The analysis bar (D16): the debate service decides whether the question
+  /// is an analysis (debate with the faithfulness checks) or a data question
+  /// (answered under Market data). The stock is the one the question names,
+  /// else the ticker field.
+  void _analyse() {
+    final app = AppScope.read(context);
+    if (app.isDebating || app.isRouting) return;
+    final t = _ticker.text.trim();
+    final asOfProblem = _validateAsOf(_asOf.text);
+    if (asOfProblem != null || (t.isNotEmpty && _validateTicker(t) != null)) {
+      _form.currentState?.validate();
+      return;
+    }
+    app.askAnalysis(
+      _analysis.text,
+      ticker: t.isEmpty ? null : t,
+      asOf: _asOf.text.trim().isEmpty ? null : parseDay(_asOf.text),
+      horizonDays: _horizon,
+      level: _level,
+    );
+  }
+
+  /// A question sent over from Market data: show it, and run it when asked.
+  void _takeDraft(AppState app) {
+    if (app.analysisDraftCount == _seenDraft) return;
+    _seenDraft = app.analysisDraftCount;
+    final d = app.analysisDraft;
+    if (d == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _analysis.text = d.text;
+      if (d.ticker != null) _ticker.text = d.ticker!;
+      if (d.asOf != null) _asOf.text = formatDay(d.asOf!);
+      if (d.run) _analyse();
+    });
   }
 
   void _submit() {
@@ -110,6 +151,9 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
     final app = context.app;
     final compact = Breakpoints.isCompact(context);
     final tickers = app.agentTickers;
+    _takeDraft(app);
+    final busy = app.isDebating || app.isRouting;
+    final analysisFailure = app.analysisFailure;
 
     return Column(
       key: const ValueKey('live-debate'),
@@ -149,6 +193,87 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        EntryField(
+                          key: const ValueKey('analysis-text'),
+                          controller: _analysis,
+                          label: 'Analysis question',
+                          hint: 'e.g. Should I keep holding OGDC?',
+                          help: 'Runs the debate and the faithfulness checks on the stock the question '
+                              'names (or the ticker below). A data question is answered under Market data instead.',
+                        ),
+                        const SizedBox(height: Insets.sm),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            AppButton(
+                              key: const ValueKey('analysis-submit'),
+                              label: app.isRouting ? 'Checking the question…' : 'Analyse',
+                              tone: ButtonTone.primary,
+                              icon: Icons.manage_search_rounded,
+                              onPressed: busy ? null : _analyse,
+                            ),
+                            if (analysisFailure != null || app.analysisNotice != null)
+                              AppButton(
+                                label: 'Dismiss',
+                                tone: ButtonTone.ghost,
+                                dense: true,
+                                onPressed: app.clearAnalysisNotice,
+                              ),
+                          ],
+                        ),
+                        if (app.analysisNotice != null) ...[
+                          const SizedBox(height: Insets.sm),
+                          Callout(
+                            key: const ValueKey('analysis-notice'),
+                            tone: CalloutTone.info,
+                            text: app.analysisNotice!,
+                            dense: true,
+                          ),
+                        ],
+                        if (analysisFailure != null) ...[
+                          const SizedBox(height: Insets.sm),
+                          Callout(
+                            key: const ValueKey('analysis-failure'),
+                            tone: analysisFailure.kind == MizanFailureKind.badRequest ? CalloutTone.warn : CalloutTone.danger,
+                            title: analysisFailure.title,
+                            text: analysisFailure.detail == null
+                                ? analysisFailure.explanation
+                                : '${analysisFailure.explanation} Backend said: ${analysisFailure.detail}',
+                            dense: true,
+                          ),
+                          if (app.analysisChoices.isNotEmpty) ...[
+                            const SizedBox(height: Insets.sm),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final t in app.analysisChoices)
+                                  AppButton(
+                                    key: ValueKey('analysis-pick-$t'),
+                                    label: app.myStockTickers.contains(t) ? '$t (yours)' : t,
+                                    tone: ButtonTone.secondary,
+                                    dense: true,
+                                    onPressed: busy
+                                        ? null
+                                        : () {
+                                            _ticker.text = t;
+                                            _analyse();
+                                          },
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                        const SizedBox(height: Insets.md),
+                        const Hairline(),
+                        const SizedBox(height: Insets.md),
+                        Text(
+                          'Or set the debate up yourself',
+                          style: AppType.body(c.inkFaint, size: 11.5, weight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: Insets.sm),
                         FieldPair(
                           first: EntryField(
                             key: const ValueKey('debate-ticker'),

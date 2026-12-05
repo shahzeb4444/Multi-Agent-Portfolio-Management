@@ -1,0 +1,15 @@
+{
+ "case": "route_analysis",
+ "path": "/route",
+ "request": {
+  "text": "According to my stocks, what should I do?"
+ },
+ "status": 200,
+ "body": {
+  "route": "analysis",
+  "reason": "The question asks what to do and is about your own holdings: that needs the debate and the faithfulness checks.",
+  "tickers": [],
+  "dates": [],
+  "window_days": null
+ }
+}

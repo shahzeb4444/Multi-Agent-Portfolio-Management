@@ -108,6 +108,11 @@ Future<void> _tap(WidgetTester tester, String key) async {
 Future<void> _ask(WidgetTester tester, {String? ticker, String question = 'Is revenue growing?'}) async {
   if (ticker != null) await tester.enterText(_field('ask-ticker'), ticker);
   await tester.enterText(_field('ask-question'), question);
+  // Leave the field before pressing the button, as a click does: a focused
+  // field scrolls itself back on screen, and the list ignores taps while it
+  // scrolls.
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pump();
   await _tap(tester, 'ask-submit');
 }
 

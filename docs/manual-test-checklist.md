@@ -92,3 +92,11 @@ Codex CLIs signed in (backend `docs/integration.md`, "Model backends"), then
 - [ ] N7. Add a PSX stock holding (Portfolio, Add holding, Equities): it is in `holdings` after a reload.
 - [ ] N8. Second test user: sees none of the first user's debates, holdings or choice (RLS).
 - [ ] N9. Sign the Claude CLI out on the backend machine (`claude /logout`) and run a debate on Claude: a readable 503 that says how to sign in.
+
+## O. Two search bars (plan step 12, D16; needs the debate service with a signed-in Codex or Claude CLI)
+- [ ] O1. AI models: Codex. Agents page, Market data: "OGDC closing price last 5 days", Look up. Prices have dates, ids and a source; the model answer's ids are blue tags; anything the model knows itself is in "Model knowledge, not from our data".
+- [ ] O2. Market data: "Should I sell OGDC now?". A card says it is an analysis and nothing was looked up. "Send to analysis" runs the debate on OGDC with that question.
+- [ ] O3. Analysis: "What was HBL high and low last week?". It is answered under Market data, with "Moved here from the analysis bar".
+- [ ] O4. Analysis: "According to my stocks, what should I do?" with the ticker field empty. "Which stock?" lists your stocks first; a pick runs the debate.
+- [ ] O5. Market data: "ZZZZ price" gives a readable error; stopping the debate service gives "Backend not reachable".
+

@@ -1,0 +1,25 @@
+{
+ "case": "lookup_redirect",
+ "path": "/lookup",
+ "request": {
+  "text": "Should I sell OGDC now?",
+  "backend": "codex"
+ },
+ "status": 200,
+ "body": {
+  "redirect": "analysis",
+  "route": {
+   "route": "analysis",
+   "reason": "The question asks what to do and asks about buying, selling or holding: that needs the debate and the faithfulness checks.",
+   "tickers": [
+    "OGDC"
+   ],
+   "dates": [],
+   "window_days": null
+  },
+  "result": null,
+  "model_note": "",
+  "warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice.",
+  "note": "Model knowledge is the model's own background, not from our dated data: it may be out of date or wrong. Every price and date shown comes from the snapshot, with its evidence id."
+ }
+}
