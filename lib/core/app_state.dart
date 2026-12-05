@@ -16,6 +16,7 @@ export 'effective_rates.dart';
 export '../models/ask.dart';
 export '../services/mizan_api.dart' show BackendHealth, MizanApiFailure, MizanFailureKind;
 export '../models/debate.dart';
+export '../models/model_backend.dart';
 
 // The settings enums moved to models/profile.dart; re-exported so every file
 // that imports this one keeps compiling.
@@ -188,6 +189,8 @@ class AppState extends ChangeNotifier {
       final history = _fetchHistory();
       _apply(await fetch);
       await history;
+      // After the main load, so a load that fails or never answers leaves nothing behind.
+      await _fetchAgentData();
       _loadState = LoadState.ready;
       _saveSnapshotSoon();
     } catch (e) {
@@ -591,6 +594,18 @@ class AppState extends ChangeNotifier {
   /// runs. A request with a [DebateRequest.problem] is not sent.
   Future<void> runDebate(DebateRequest request) async {
     if (isDebating) return;
+    // The menu switch decides which models debate, unless the request names a backend itself.
+    if (request.backend == null) {
+      request = DebateRequest(
+        ticker: request.ticker,
+        asOf: request.asOf,
+        horizonDays: request.horizonDays,
+        question: request.question,
+        level: request.level,
+        backend: _modelBackend.id,
+      );
+    }
+    _debateSaveError = null;
     final run = ++_debateRun;
     _debateRequest = request;
     _debateResult = null;
@@ -647,6 +662,163 @@ class AppState extends ChangeNotifier {
     _debateFailure = failure;
     _debateFinishedAt = _clock();
     _debateStatus = result != null ? DebateStatus.done : DebateStatus.failed;
+    _notify();
+    final request = _debateRequest;
+    if (result != null && request != null) _saveDebate(result, request);
+  }
+
+  // --- model backend (Local / Claude / Codex) and saved debates (D15) -------
+
+  ModelBackend _modelBackend = ModelBackend.local;
+  String? _modelBackendError;
+
+  /// Which models run the debate agents. Saved per user; sent with every
+  /// debate as `backend`.
+  ModelBackend get modelBackend => _modelBackend;
+
+  /// Set when the last change of [modelBackend] could not be saved (it was
+  /// rolled back).
+  String? get modelBackendError => _modelBackendError;
+
+  /// Switches the backend at once and saves it; on failure the previous one
+  /// comes back and [modelBackendError] says why.
+  Future<void> setModelBackend(ModelBackend backend) async {
+    if (backend == _modelBackend) return;
+    final before = _modelBackend;
+    _modelBackend = backend;
+    _modelBackendError = null;
+    _notify();
+    try {
+      await _repository.saveModelBackend(backend);
+    } catch (e) {
+      _noteFailure(e);
+      if (_modelBackend == backend) _modelBackend = before;
+      _modelBackendError = 'Not saved: $e';
+      _notify();
+    }
+  }
+
+  LookupState _backendsState = LookupState.idle;
+  List<BackendStatus> _backendStatuses = const [];
+  MizanApiFailure? _backendsError;
+
+  /// `GET /model/backends`: which backends the debate service has set up.
+  LookupState get backendsState => _backendsState;
+  List<BackendStatus> get backendStatuses => _backendStatuses;
+  MizanApiFailure? get backendsError => _backendsError;
+
+  /// What the debate service said about [backend], or null if not checked.
+  BackendStatus? statusOf(ModelBackend backend) {
+    for (final s in _backendStatuses) {
+      if (s.backend == backend) return s;
+    }
+    return null;
+  }
+
+  Future<void> checkBackends() async {
+    if (!_agentApi.isLive || _backendsState == LookupState.loading) return;
+    _backendsState = LookupState.loading;
+    _backendsError = null;
+    _notify();
+    try {
+      _backendStatuses = List.unmodifiable(await _agentApi.backends());
+      _backendsState = LookupState.ready;
+    } on MizanApiFailure catch (e) {
+      _backendsError = e;
+      _backendsState = LookupState.error;
+    }
+    _notify();
+  }
+
+  List<SavedDebate> _savedDebates = [];
+  String? _savedDebatesError;
+  String? _debateSaveError;
+
+  /// The user's saved debates, newest first.
+  List<SavedDebate> get savedDebates => List.unmodifiable(_savedDebates);
+
+  /// Why the saved debates could not be loaded (the rest of the app still loads).
+  String? get savedDebatesError => _savedDebatesError;
+
+  /// Why the debate on screen was not saved; null when it was (or none ran).
+  String? get debateSaveError => _debateSaveError;
+
+  Future<void> _fetchAgentData() async {
+    try {
+      _modelBackend = await _repository.loadModelBackend();
+    } catch (e) {
+      _noteFailure(e);
+      _modelBackendError = 'Your model choice could not be loaded: $e';
+    }
+    try {
+      _savedDebates = List.of(await _repository.loadDebates());
+      _savedDebatesError = null;
+    } catch (e) {
+      _noteFailure(e);
+      _savedDebatesError = e.toString();
+    }
+  }
+
+  Future<void> _saveDebate(DebateResult result, DebateRequest request) async {
+    final debate = SavedDebate.fromResult(result, request, ModelBackend.fromId(request.backend));
+    if (debate == null) return;
+    try {
+      final saved = await _repository.saveDebate(debate);
+      _savedDebates = [saved, for (final d in _savedDebates) if (d.runId != saved.runId) d];
+      _debateSaveError = null;
+    } catch (e) {
+      _noteFailure(e);
+      _debateSaveError = 'This debate was not saved to your account: $e';
+    }
+    _notify();
+  }
+
+  /// Shows a saved debate as the current result (no network call).
+  void showSavedDebate(SavedDebate debate) {
+    if (isDebating) return;
+    final DebateResult result;
+    try {
+      result = debate.result;
+    } on FormatException catch (e) {
+      _debateFailure = MizanApiFailure(MizanFailureKind.badResponse, 'Saved debate unreadable',
+          'This saved debate no longer matches the app.', detail: e.message);
+      _debateStatus = DebateStatus.failed;
+      _notify();
+      return;
+    }
+    _debateRun++;
+    _resetStoredReport();
+    _debateRequest = DebateRequest(
+      ticker: debate.ticker,
+      asOf: debate.asOf,
+      horizonDays: debate.horizonDays,
+      level: debate.level,
+      backend: debate.backend.id,
+    );
+    _debateResult = result;
+    _debateFailure = null;
+    _debateSaveError = null;
+    _debateStartedAt = debate.createdAt;
+    _debateFinishedAt = debate.createdAt;
+    _debateStatus = DebateStatus.done;
+    _notify();
+  }
+
+  /// Deletes a saved debate; on failure it stays and [savedDebatesError] says why.
+  Future<void> deleteSavedDebate(SavedDebate debate) async {
+    final id = debate.id;
+    if (id == null) return;
+    final before = _savedDebates;
+    _savedDebates = [for (final d in _savedDebates) if (d.id != id) d];
+    _notify();
+    try {
+      await _repository.deleteDebate(id);
+      _savedDebatesError = null;
+    } catch (e) {
+      _noteFailure(e);
+      _savedDebates = before;
+      _savedDebatesError = 'Not deleted: $e';
+    }
     _notify();
   }
 

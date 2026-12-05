@@ -98,3 +98,18 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
 - **Enforced by:** `AppConfig.debateApiBase` in `lib/core/config.dart`; `MizanApi.debate` / `faithfulness`;
   `MizanApiFailure.fromDebateStatus` (404 "Not Found" = no debate route, 404 = unknown ticker or no report, 422, 502, 503).
 
+## D15. A menu switch picks which models run the debate agents: Local, Claude or Codex; choice and debates saved per user (Shahzeb, 2026-12-05)
+- **Decision:** an "AI models" switch (Local / Claude / Codex) at the bottom of the side menu (and the phone drawer), in
+  Settings ("AI models for debates", with what the debate service has set up) and in the command palette. The choice is
+  sent with every debate as `backend`; the backend (trader D41) runs bull, bear, judge and every faithfulness call on it.
+  Claude and Codex run through the Claude Code and Codex CLI logins (Pro plans) on the machine that runs the debate
+  service; the app never sees those credentials. Default: Local, so nothing changes for an existing user.
+- **Storage:** `profiles.model_backend` and a new `debate_sessions` table (one row per finished debate: summary columns,
+  the backend's whole reply in `payload`, RLS `user_id = auth.uid()`), migration `20261205000005`. Every finished debate is
+  saved; "Saved debates (n)" on the Agents page opens them again or deletes them. In demo mode both live in memory.
+- **Failures shown:** a choice that cannot be saved rolls back with "Not saved: ..."; a debate that cannot be saved is
+  still shown with "This debate was not saved to your account: ..."; saved debates that cannot be loaded say so.
+- **Checked:** 13 new tests (`test/model_backend_test.dart`), 485 passed overall; web build opened in headless Chromium:
+  switch set to Claude, debate run against the real debate service with a stand-in Claude CLI, run details showing
+  `claude_cli · sonnet`, "Saved debates (1)". **Not checked:** the migration was not applied to the real Supabase project
+  from here, and no real Claude or Codex model answered.

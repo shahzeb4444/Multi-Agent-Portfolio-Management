@@ -1,3 +1,4 @@
+import '../models/model_backend.dart';
 import '../models/models.dart';
 import '../models/profile.dart';
 import 'demo_data.dart';
@@ -102,6 +103,17 @@ abstract class PortfolioRepository {
     double netWorth, {
     required DateTime today,
   });
+
+  /// The user's model backend for debates (Local, Claude or Codex; D15).
+  Future<ModelBackend> loadModelBackend();
+  Future<void> saveModelBackend(ModelBackend backend);
+
+  /// The user's saved debates, newest first (D15).
+  Future<List<SavedDebate>> loadDebates();
+
+  /// Stores [debate] and returns it with its id and time.
+  Future<SavedDebate> saveDebate(SavedDebate debate);
+  Future<void> deleteDebate(String id);
 }
 
 /// Everything `AppState` loads in one go.
@@ -343,6 +355,52 @@ class DemoRepository implements PortfolioRepository {
     _snapshots = [for (final x in _snapshots) if (x.date != s.date) x, s]
       ..sort((a, b) => a.date.compareTo(b.date));
     return s;
+  }
+
+  // --- model backend and saved debates (in memory) -----------------------------
+
+  ModelBackend _backend = ModelBackend.local;
+  List<SavedDebate> _debates = [];
+  int _debateIds = 0;
+
+  @override
+  Future<ModelBackend> loadModelBackend() async => _backend;
+
+  @override
+  Future<void> saveModelBackend(ModelBackend backend) async => _backend = backend;
+
+  @override
+  Future<List<SavedDebate>> loadDebates() async => List.of(_debates);
+
+  @override
+  Future<SavedDebate> saveDebate(SavedDebate debate) async {
+    final saved = SavedDebate(
+      id: 'debate-${++_debateIds}',
+      runId: debate.runId,
+      ticker: debate.ticker,
+      asOf: debate.asOf,
+      horizonDays: debate.horizonDays,
+      level: debate.level,
+      backend: debate.backend,
+      provider: debate.provider,
+      model: debate.model,
+      plainDirection: debate.plainDirection,
+      finalDirection: debate.finalDirection,
+      finalConfidence: debate.finalConfidence,
+      abstained: debate.abstained,
+      faithComposite: debate.faithComposite,
+      payload: debate.payload,
+      createdAt: DateTime.now(),
+    );
+    _debates = [saved, for (final d in _debates) if (d.runId != saved.runId) d];
+    return saved;
+  }
+
+  @override
+  Future<void> deleteDebate(String id) async {
+    final before = _debates.length;
+    _debates = [for (final d in _debates) if (d.id != id) d];
+    _requireId(_debates.length < before, 'debate');
   }
 
   static void _requireId(bool found, String what) {

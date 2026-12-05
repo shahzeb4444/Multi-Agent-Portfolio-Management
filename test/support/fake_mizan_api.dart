@@ -113,6 +113,24 @@ class FakeMizanApi implements MizanApi {
     if (f != null) throw f;
     return FaithfulnessResult.fromJson(recordedBody('faithfulness_ok'));
   }
+
+  /// What `GET /model/backends` answers; [backendsFailure] makes it fail.
+  List<BackendStatus> backendList = const [
+    BackendStatus(backend: ModelBackend.local, provider: 'ollama', model: 'qwen3:8b', configured: true, isDefault: true),
+    BackendStatus(backend: ModelBackend.claude, provider: 'claude_cli', model: 'sonnet', configured: true),
+    BackendStatus(backend: ModelBackend.codex, provider: 'codex_cli', model: '', configured: false,
+        problem: "'codex' is not on PATH."),
+  ];
+  MizanApiFailure? backendsFailure;
+  int backendsCalls = 0;
+
+  @override
+  Future<List<BackendStatus>> backends() async {
+    backendsCalls++;
+    final f = backendsFailure;
+    if (f != null) throw f;
+    return backendList;
+  }
 }
 
 /// A recorded reply of the FaithfulTrader API (`test/fixtures/debate/`),

@@ -6,10 +6,12 @@ import 'package:http/http.dart' as http;
 import '../data/demo_data.dart';
 import '../models/ask.dart';
 import '../models/debate.dart';
+import '../models/model_backend.dart';
 import '../models/models.dart';
 
 export '../models/ask.dart';
 export '../models/debate.dart';
+export '../models/model_backend.dart';
 
 /// The one place the app talks to the agent backend (CLAUDE.md, D12). The
 /// backend owns the contract: `POST /ask`, `GET /tickers`, `GET /health`, and
@@ -44,6 +46,10 @@ abstract class MizanApi {
 
   /// The stored faithfulness report of debate [runId].
   Future<FaithfulnessResult> faithfulness(String runId);
+
+  /// `GET /model/backends` on the debate service: which of Local, Claude and
+  /// Codex are set up there.
+  Future<List<BackendStatus>> backends();
 }
 
 /// What `GET /health` said. Its body is not specified in the contract
@@ -375,6 +381,16 @@ class HttpMizanApi implements MizanApi {
     }
   }
 
+  @override
+  Future<List<BackendStatus>> backends() async {
+    final body = await _call('GET', 'model/backends', timeout: lookupTimeout, debate: true);
+    try {
+      return BackendStatus.listFromJson(body);
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
   /// Sends one request and returns its decoded JSON body, or throws a
   /// [MizanApiFailure]. A timeout or [cancel] also aborts the request, so the
   /// browser does not keep waiting for it. [debate] sends it to the debate
@@ -472,6 +488,9 @@ class DemoMizanApi implements MizanApi {
 
   @override
   Future<FaithfulnessResult> faithfulness(String runId) async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<List<BackendStatus>> backends() async => throw MizanApiFailure.notConfigured();
 }
 
 /// The equities in the demo portfolio, as tickers.

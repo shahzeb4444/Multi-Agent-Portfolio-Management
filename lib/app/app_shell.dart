@@ -91,6 +91,14 @@ class _AppShellState extends State<AppShell> {
                     : ExplanationMode.answer,
               ),
             ),
+            for (final b in ModelBackend.values)
+              if (b != app.modelBackend)
+                PaletteAction(
+                  label: 'Use ${b.label} models for debates',
+                  hint: b.description,
+                  icon: Icons.memory_rounded,
+                  run: () => app.setModelBackend(b),
+                ),
             PaletteAction(
               label: theme.palette.isDark ? 'Switch to light theme' : 'Switch to dark theme',
               hint: 'Changes the appearance of the whole app',

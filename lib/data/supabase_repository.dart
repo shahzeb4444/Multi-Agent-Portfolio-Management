@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../models/model_backend.dart';
 import '../models/models.dart';
 import '../models/profile.dart';
 import 'repository.dart';
@@ -121,6 +122,7 @@ class SupabaseRepository implements PortfolioRepository {
   static const _committees = 'committees';
   static const _activity = 'activity_log';
   static const _snapshots = 'net_worth_snapshots';
+  static const _debates = 'debate_sessions';
 
   /// Oldest first, then by name: rows seeded in one statement share their
   /// `created_at`, and the name keeps their order stable between loads.
@@ -173,6 +175,40 @@ class SupabaseRepository implements PortfolioRepository {
     _profileWrites = write.then((_) {}, onError: (_) {});
     return write;
   }
+
+  // --- model backend and saved debates (D15, migration 000005) -----------------
+
+  @override
+  Future<ModelBackend> loadModelBackend() => _guard(() async {
+        final row = await _db.loadProfile();
+        return row == null ? ModelBackend.local : modelBackendFromProfileRow(row);
+      });
+
+  /// Only the `model_backend` column, through the profile write queue.
+  @override
+  Future<void> saveModelBackend(ModelBackend backend) {
+    final write = _profileWrites.then((_) => _guard(() async {
+          if (!await _db.updateProfile({'model_backend': backend.id})) {
+            throw const RepositoryException(
+              'Your model choice could not be saved because your profile was not found. Sign out and sign in again.',
+              code: 'profile_missing',
+            );
+          }
+        }));
+    _profileWrites = write.then((_) {}, onError: (_) {});
+    return write;
+  }
+
+  @override
+  Future<List<SavedDebate>> loadDebates() => _guard(() async =>
+      (await _db.select(_debates, orderBy: const [('created_at', false)])).map(savedDebateFromRow).toList());
+
+  @override
+  Future<SavedDebate> saveDebate(SavedDebate debate) =>
+      _guard(() async => savedDebateFromRow(await _db.insert(_debates, savedDebateToRow(debate))));
+
+  @override
+  Future<void> deleteDebate(String id) => _delete(_debates, id, 'debate');
 
   // --- holdings ---------------------------------------------------------------
 

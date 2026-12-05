@@ -40,6 +40,7 @@ class DebateRequest {
     required this.horizonDays,
     String? question,
     this.level = 'L1',
+    this.backend,
   }) : ticker = ticker.trim().toUpperCase(),
        asOf = asOf == null ? null : DateTime(asOf.year, asOf.month, asOf.day),
        question = (question ?? '').trim().isEmpty ? null : question!.trim();
@@ -54,6 +55,10 @@ class DebateRequest {
   final String? question;
   final String level;
 
+  /// `local`, `claude` or `codex` (the menu switch); null lets the debate
+  /// service use its own default.
+  final String? backend;
+
   Map<String, Object?> toJson() => {
     'ticker': ticker,
     if (asOf != null) 'as_of': isoDate(asOf!),
@@ -61,6 +66,7 @@ class DebateRequest {
     if (question != null) 'question': question,
     'faithful': true,
     'level': level,
+    if (backend != null) 'backend': backend,
   };
 
   /// Why this request cannot be sent, or null.
@@ -402,9 +408,13 @@ class DebateRun {
 
 /// A `200` reply from `POST /debate` or `GET /debate/{id}`.
 class DebateResult {
-  const DebateResult({required this.run, required this.warning, this.note = ''});
+  const DebateResult({required this.run, required this.warning, this.note = '', this.raw});
 
   final DebateRun run;
+
+  /// The reply as received, kept so the run can be saved and shown again
+  /// (`debate_sessions.payload`). Null for a result built in code.
+  final Map<String, Object?>? raw;
 
   /// The AI warning the backend sends with every result; always shown.
   final String warning;
@@ -418,6 +428,7 @@ class DebateResult {
       run: _run(_map(m['run'], 'run')),
       warning: _string(m, 'warning'),
       note: _string(m, 'note', orEmpty: true),
+      raw: Map<String, Object?>.from(m),
     );
   }
 }

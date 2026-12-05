@@ -100,6 +100,21 @@ class _FakeRepository implements PortfolioRepository {
     if (failSeed) throw const RepositoryException('seed rejected');
     return _source.seedDemoPortfolio();
   }
+
+  @override
+  Future<ModelBackend> loadModelBackend() => _source.loadModelBackend();
+
+  @override
+  Future<void> saveModelBackend(ModelBackend backend) => _source.saveModelBackend(backend);
+
+  @override
+  Future<List<SavedDebate>> loadDebates() => _source.loadDebates();
+
+  @override
+  Future<SavedDebate> saveDebate(SavedDebate debate) => _source.saveDebate(debate);
+
+  @override
+  Future<void> deleteDebate(String id) => _source.deleteDebate(id);
 }
 
 /// Stores added holdings under a new id, as a database would.

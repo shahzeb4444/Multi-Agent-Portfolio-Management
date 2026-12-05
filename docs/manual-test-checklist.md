@@ -77,3 +77,18 @@ Start the backend (separate repo) on port 8000, then run
 - [ ] Model not running: stop only the model. Expect "Model not running" (HTTP 503) on Check again and on Ask.
 - [ ] Without `MIZAN_API_URL` (plain `flutter run -d chrome`), the Agents page is the old demo: no live bar, and the
       browser's network tab shows no call to port 8000.
+
+## N. AI models and saved debates (plan step 11, D15; needs migration 000005 and the debate service)
+Setup once: apply `supabase/migrations/20261205000005_model_backend_and_debates.sql` in the Supabase SQL editor. Create a
+test user (Authentication, Add user, e.g. `test1@example.com`, auto-confirm). Run the debate service with the Claude and
+Codex CLIs signed in (backend `docs/integration.md`, "Model backends"), then
+`flutter run -d chrome --web-port 5000 --dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=... --dart-define=MIZAN_API_URL=http://localhost:8000 --dart-define=MIZAN_DEBATE_URL=http://localhost:8001`.
+- [ ] N1. Sign in as the test user. Side menu, bottom: "AI models" shows Local selected.
+- [ ] N2. Settings, "AI models for debates": each option says "Set up: ..." or "Not set up: ..." as the service reports.
+- [ ] N3. Pick Claude in the side menu. Reload the page: Claude is still selected. In SQL: `select model_backend from profiles;` gives `claude`.
+- [ ] N4. Agents page: the debate form says "Runs on Claude models". Run OGDC, 2 days, L1. Run details show `claude_cli` and the model.
+- [ ] N5. "Saved debates (1)": the row says Claude; Open shows it again. In SQL: `select ticker, backend, provider, model, final_direction from debate_sessions;` has the row.
+- [ ] N6. Pick Codex and run again: the new row says Codex and `codex_cli`.
+- [ ] N7. Add a PSX stock holding (Portfolio, Add holding, Equities): it is in `holdings` after a reload.
+- [ ] N8. Second test user: sees none of the first user's debates, holdings or choice (RLS).
+- [ ] N9. Sign the Claude CLI out on the backend machine (`claude /logout`) and run a debate on Claude: a readable 503 that says how to sign in.

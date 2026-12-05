@@ -34,6 +34,7 @@ class FakeSupabaseGateway implements SupabaseGateway {
     'committees': [],
     'activity_log': [],
     'net_worth_snapshots': [],
+    'debate_sessions': [],
   };
 
   /// Every upsert, in order, as (table, row, onConflict). Kept apart from
