@@ -56,7 +56,37 @@ class ModelBackendSwitch extends StatelessWidget {
           const SizedBox(height: 6),
           Text(app.modelBackendError!, style: AppType.body(c.negative, size: 10.5, height: 1.4)),
         ],
+        if (current == ModelBackend.codex) ...[
+          const SizedBox(height: 10),
+          Text('CODEX EFFORT', style: AppType.eyebrow(c.inkFaint, size: 10)),
+          const SizedBox(height: 6),
+          const ReasoningEffortControl(),
+        ],
       ],
+    );
+  }
+}
+
+/// Codex's reasoning effort: Default, Low, Medium or High. Lower is faster
+/// and cheaper; the choice is sent with each debate and lookup and shows in
+/// the run details.
+class ReasoningEffortControl extends StatelessWidget {
+  const ReasoningEffortControl({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    return KeyedSubtree(
+      key: const Key('reasoning-effort'),
+      child: Segmented<ReasoningEffort>(
+        value: app.reasoningEffort,
+        options: ReasoningEffort.values,
+        dense: true,
+        expand: true,
+        labels: (e) => e.label,
+        tooltips: (e) => e.description,
+        onChanged: app.setReasoningEffort,
+      ),
     );
   }
 }
@@ -101,6 +131,17 @@ class _ModelBackendPanelState extends State<ModelBackendPanel> {
           if (app.modelBackendError != null) ...[
             const SizedBox(height: 6),
             Text(app.modelBackendError!, style: AppType.body(c.negative, size: 11.5, height: 1.4)),
+          ],
+          if (app.modelBackend == ModelBackend.codex) ...[
+            const SizedBox(height: Insets.sm),
+            Text('Codex reasoning effort', style: AppType.body(c.ink, size: 13, weight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(
+              'How long Codex thinks before each answer. Lower is faster and cheaper; check the answers and the faithfulness scores before you rely on a low setting. Kept for this session only.',
+              style: AppType.body(c.inkFaint, size: 11, height: 1.45),
+            ),
+            const SizedBox(height: 6),
+            const ReasoningEffortControl(),
           ],
           const SizedBox(height: Insets.sm),
           if (!app.hasLiveAgents)

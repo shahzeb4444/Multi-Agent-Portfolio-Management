@@ -611,6 +611,7 @@ class AppState extends ChangeNotifier {
         question: request.question,
         level: request.level,
         backend: _modelBackend.id,
+        effort: request.effort ?? _effortFor(_modelBackend.id),
       );
     }
     _debateSaveError = null;
@@ -715,6 +716,7 @@ class AppState extends ChangeNotifier {
       ticker: request.ticker,
       asOf: request.asOf,
       backend: request.backend ?? _modelBackend.id,
+      effort: request.effort ?? _effortFor(request.backend ?? _modelBackend.id),
       force: request.force,
     );
     final run = ++_lookupRun;
@@ -939,6 +941,21 @@ class AppState extends ChangeNotifier {
       _notify();
     }
   }
+
+  ReasoningEffort _reasoningEffort = ReasoningEffort.standard;
+
+  /// Codex's reasoning effort for the next debates and lookups. Kept for this
+  /// session only (not saved to the account); it is sent only with the Codex
+  /// backend.
+  ReasoningEffort get reasoningEffort => _reasoningEffort;
+
+  void setReasoningEffort(ReasoningEffort effort) {
+    if (effort == _reasoningEffort) return;
+    _reasoningEffort = effort;
+    _notify();
+  }
+
+  String? _effortFor(String backendId) => backendId == ModelBackend.codex.id ? _reasoningEffort.id : null;
 
   LookupState _backendsState = LookupState.idle;
   List<BackendStatus> _backendStatuses = const [];

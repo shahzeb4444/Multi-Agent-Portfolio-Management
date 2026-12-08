@@ -41,6 +41,7 @@ class DebateRequest {
     String? question,
     this.level = 'L1',
     this.backend,
+    this.effort,
   }) : ticker = ticker.trim().toUpperCase(),
        asOf = asOf == null ? null : DateTime(asOf.year, asOf.month, asOf.day),
        question = (question ?? '').trim().isEmpty ? null : question!.trim();
@@ -59,6 +60,10 @@ class DebateRequest {
   /// service use its own default.
   final String? backend;
 
+  /// `low`, `medium` or `high`: Codex's reasoning effort, sent only with the
+  /// `codex` backend. Null leaves it to the Codex CLI's own setting.
+  final String? effort;
+
   Map<String, Object?> toJson() => {
     'ticker': ticker,
     if (asOf != null) 'as_of': isoDate(asOf!),
@@ -67,6 +72,7 @@ class DebateRequest {
     'faithful': true,
     'level': level,
     if (backend != null) 'backend': backend,
+    if (effort != null) 'effort': effort,
   };
 
   /// Why this request cannot be sent, or null.

@@ -128,3 +128,8 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
 - **Checked:** 22 tests (`test/search_test.dart`, on replies recorded from the real service); the web build in headless
   Chromium against the debate service with a stand-in Codex CLI. **Not checked:** no real Claude or Codex answer.
 
+
+## D17. Codex reasoning effort selector (Shahzeb, 2026-12-08)
+- **Decision:** when the AI-models switch is on Codex, an effort control (Default, Low, Medium, High) appears under it and in Settings. The value is sent as `effort` with each debate and each Market data lookup (Codex only; never with Claude or Local; "Default" sends nothing). It is kept for the session, not saved to the account (no migration). The run details already show the model the backend recorded, which now includes the effort.
+- **Reason:** a high-effort Codex debate took about 160 s; lower effort is faster and cheaper, and the report can compare them.
+- **Not checked:** against a real Codex; whether quality holds at low effort. Backend side: trader D43.

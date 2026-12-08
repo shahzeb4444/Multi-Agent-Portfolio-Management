@@ -37,7 +37,7 @@ class RouteResult {
 }
 
 class LookupRequest {
-  LookupRequest({required String text, this.ticker, DateTime? asOf, this.backend, this.force = false})
+  LookupRequest({required String text, this.ticker, DateTime? asOf, this.backend, this.effort, this.force = false})
       : text = text.trim(),
         asOf = asOf == null ? null : DateTime(asOf.year, asOf.month, asOf.day);
 
@@ -48,6 +48,9 @@ class LookupRequest {
   /// `local`, `claude` or `codex` (the AI-models switch).
   final String? backend;
 
+  /// Codex's reasoning effort (`low`, `medium`, `high`); null = its own setting.
+  final String? effort;
+
   /// Answer from the data even when the question reads as an analysis.
   final bool force;
 
@@ -56,6 +59,7 @@ class LookupRequest {
         if (ticker != null && ticker!.trim().isNotEmpty) 'ticker': ticker!.trim().toUpperCase(),
         if (asOf != null) 'as_of': isoDate(asOf!),
         if (backend != null) 'backend': backend,
+        if (effort != null) 'effort': effort,
         if (force) 'force': true,
       };
 

@@ -24,6 +24,24 @@ enum ModelBackend {
       ModelBackend.values.firstWhere((b) => b.id == id, orElse: () => ModelBackend.local);
 }
 
+/// How hard Codex thinks before it answers (backend `trader/` D43). It is a
+/// speed against care choice: low is faster and cheaper, high is slower. Only
+/// the Codex backend takes it; Claude and the local model ignore it. [standard]
+/// sends nothing, so the Codex CLI keeps its own setting.
+enum ReasoningEffort {
+  standard(null, 'Default', 'Send nothing: Codex keeps the effort set in its own config.'),
+  low('low', 'Low', 'Fastest and cheapest. Check that the answers and faithfulness scores hold up.'),
+  medium('medium', 'Medium', 'In between.'),
+  high('high', 'High', 'Slowest. Thinks the longest before each answer.');
+
+  const ReasoningEffort(this.id, this.label, this.description);
+
+  /// The value of `effort` in the request, or null for [standard].
+  final String? id;
+  final String label;
+  final String description;
+}
+
 /// One row of `GET /model/backends`: whether the debate service has this
 /// backend set up.
 class BackendStatus {
