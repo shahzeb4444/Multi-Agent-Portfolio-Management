@@ -1266,3 +1266,121 @@ class AutoCaptureComingLater extends StatelessWidget {
     );
   }
 }
+
+/// Editorial sub-tab bar for progressive disclosure on dense screens.
+/// Keeps each tab focused on a single workflow without hiding features.
+class EditorialSubTabBar extends StatelessWidget {
+  const EditorialSubTabBar({
+    super.key,
+    required this.tabs,
+    required this.selectedIndex,
+    required this.onChanged,
+  });
+
+  final List<String> tabs;
+  final int selectedIndex;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    return Container(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.hairline, width: 1.0)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (int i = 0; i < tabs.length; i++) ...[
+              InkWell(
+                onTap: () => onChanged(i),
+                borderRadius: BorderRadius.circular(Corners.sm),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: i == selectedIndex ? c.jade : Colors.transparent,
+                        width: 2.0,
+                      ),
+                    ),
+                  ),
+                  child: Text(
+                    tabs[i],
+                    style: AppType.body(
+                      i == selectedIndex ? c.ink : c.inkMuted,
+                      size: 13.5,
+                      weight: i == selectedIndex ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+              if (i < tabs.length - 1) const SizedBox(width: 8),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Progressive disclosure wrapper: shows a clean, minimal summary by default
+/// with an explicit "Show details" / "Hide details" toggle for extra detail.
+class DetailDisclosure extends StatefulWidget {
+  const DetailDisclosure({
+    super.key,
+    required this.child,
+    this.showLabel = 'Show details',
+    this.hideLabel = 'Hide details',
+    this.initiallyExpanded = false,
+  });
+
+  final Widget child;
+  final String showLabel;
+  final String hideLabel;
+  final bool initiallyExpanded;
+
+  @override
+  State<DetailDisclosure> createState() => _DetailDisclosureState();
+}
+
+class _DetailDisclosureState extends State<DetailDisclosure> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          borderRadius: BorderRadius.circular(Corners.sm),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _expanded ? widget.hideLabel : widget.showLabel,
+                  style: AppType.body(c.jade, size: 12.5, weight: FontWeight.w600),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  _expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                  size: 16,
+                  color: c.jade,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_expanded) ...[
+          const SizedBox(height: 8),
+          widget.child,
+        ],
+      ],
+    );
+  }
+}

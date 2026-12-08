@@ -219,6 +219,7 @@ void main() {
 
       await tester.tap(find.text('Dismiss'));
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
       expect(find.text('Not saved'), findsNothing);
     });
 

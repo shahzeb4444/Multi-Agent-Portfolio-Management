@@ -43,6 +43,7 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late Destination _current = widget.initial;
+  bool _menuHidden = false;
 
   /// Deep links between pages — e.g. an insight on the dashboard opening the
   /// exact agent session it came from.
@@ -299,14 +300,43 @@ class _AppShellState extends State<AppShell> {
               : SafeArea(
                   child: Row(
                     children: [
-                      NavRail(
-                        current: _current,
-                        expanded: railExpanded,
-                        pendingCount: app.pendingCount,
-                        onOpenPalette: _openPalette,
-                        onSelect: (d) => _go(d),
+                      if (!_menuHidden)
+                        NavRail(
+                          current: _current,
+                          expanded: railExpanded,
+                          pendingCount: app.pendingCount,
+                          onOpenPalette: _openPalette,
+                          onSelect: (d) => _go(d),
+                        ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Tooltip(
+                                  message: _menuHidden ? 'Show menu' : 'Hide menu',
+                                  child: IconButton(
+                                    icon: Icon(
+                                      _menuHidden ? Icons.menu_rounded : Icons.menu_open_rounded,
+                                      size: 18,
+                                      color: context.palette.inkMuted,
+                                    ),
+                                    onPressed: () => setState(() => _menuHidden = !_menuHidden),
+                                    style: IconButton.styleFrom(
+                                      backgroundColor: context.palette.surface.withValues(alpha: 0.9),
+                                      side: BorderSide(color: context.palette.border),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(child: body),
+                          ],
+                        ),
                       ),
-                      Expanded(child: body),
                     ],
                   ),
                 ),

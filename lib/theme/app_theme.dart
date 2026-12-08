@@ -87,52 +87,52 @@ class AppPalette {
 
   static const AppPalette dark = AppPalette(
     brightness: AppBrightness.dark,
-    canvas: Color(0xFF0A0F0D),
-    surface: Color(0xFF111815),
-    surfaceRaised: Color(0xFF18211D),
-    surfaceSunken: Color(0xFF0D1411),
-    hairline: Color(0x14FFFFFF),
-    border: Color(0x1FFFFFFF),
-    borderStrong: Color(0x38FFFFFF),
-    ink: Color(0xFFEDF2EF),
-    inkMuted: Color(0xFF9AA8A2),
-    inkFaint: Color(0xFF66746E),
-    jade: Color(0xFF3FCB8E),
-    jadeSoft: Color(0x1F3FCB8E),
-    brass: Color(0xFFE0AE55),
-    brassSoft: Color(0x1FE0AE55),
-    lapis: Color(0xFF7BA6F0),
-    lapisSoft: Color(0x1F7BA6F0),
-    positive: Color(0xFF3FCB8E),
-    negative: Color(0xFFEE7A72),
-    caution: Color(0xFFE0AE55),
-    overlay: Color(0xCC050907),
-    focus: Color(0xFF8FD9BC),
+    canvas: Color(0xFF141716),
+    surface: Color(0xFF1E2220),
+    surfaceRaised: Color(0xFF262B28),
+    surfaceSunken: Color(0xFF101312),
+    hairline: Color(0x1FF4F3EF),
+    border: Color(0x29F4F3EF),
+    borderStrong: Color(0x42F4F3EF),
+    ink: Color(0xFFF4F3EF),
+    inkMuted: Color(0xFFB9B2A6),
+    inkFaint: Color(0xFF8D9A90),
+    jade: Color(0xFF6E9484),
+    jadeSoft: Color(0x2E4A6B5D),
+    brass: Color(0xFFD4AF6A),
+    brassSoft: Color(0x24C5A059),
+    lapis: Color(0xFF6E9484),
+    lapisSoft: Color(0x244A6B5D),
+    positive: Color(0xFF6E9484),
+    negative: Color(0xFFD46A5E),
+    caution: Color(0xFFD4AF6A),
+    overlay: Color(0xCC0A0C0B),
+    focus: Color(0xFF6E9484),
   );
 
   static const AppPalette light = AppPalette(
     brightness: AppBrightness.light,
-    canvas: Color(0xFFF6F5F0),
+    canvas: Color(0xFFF4F3EF),
     surface: Color(0xFFFFFFFF),
     surfaceRaised: Color(0xFFFFFFFF),
-    surfaceSunken: Color(0xFFEFEEE7),
-    hairline: Color(0x11101A16),
-    border: Color(0xFFE2E0D6),
-    borderStrong: Color(0xFFC9C6B8),
-    ink: Color(0xFF121815),
-    inkMuted: Color(0xFF56635C),
-    inkFaint: Color(0xFF8A948F),
-    jade: Color(0xFF0E6E48),
-    jadeSoft: Color(0x140E6E48),
-    brass: Color(0xFF8A5D0C),
-    brassSoft: Color(0x148A5D0C),
-    lapis: Color(0xFF2B5FBF),
-    lapisSoft: Color(0x142B5FBF),
-    positive: Color(0xFF0E6E48),
-    negative: Color(0xFFB2382F),
-    caution: Color(0xFF8A5D0C),
-    overlay: Color(0x99101A16),
-    focus: Color(0xFF0E6E48),
+    surfaceSunken: Color(0xFFEAECE8),
+    hairline: Color(0xFFE2E1DC),
+    border: Color(0xFFE2E1DC),
+    borderStrong: Color(0xFFB9B2A6),
+    ink: Color(0xFF1E2220),
+    inkMuted: Color(0xFF727673),
+    inkFaint: Color(0xFF8D9A90),
+    jade: Color(0xFF4A6B5D),
+    jadeSoft: Color(0x2E4A6B5D),
+    brass: Color(0xFFC5A059),
+    brassSoft: Color(0x1FC5A059),
+    lapis: Color(0xFF4A6B5D),
+    lapisSoft: Color(0x1F4A6B5D),
+    positive: Color(0xFF4A6B5D),
+    negative: Color(0xFFB85042),
+    caution: Color(0xFFC5A059),
+    overlay: Color(0x991E2220),
+    focus: Color(0xFF4A6B5D),
   );
 
   /// Categorical series colours, one slot per asset class.
@@ -385,7 +385,7 @@ class Motion {
 /// ---------------------------------------------------------------------------
 class AppPrefs {
   const AppPrefs({
-    this.brightness = AppBrightness.dark,
+    this.brightness = AppBrightness.light,
     this.reduceMotion = false,
     this.compactNumbers = true,
     this.largeText = false,
@@ -475,6 +475,27 @@ ThemeData buildMaterialTheme(AppPalette p) {
   return base.copyWith(
     scaffoldBackgroundColor: p.canvas,
     canvasColor: p.canvas,
+    extensions: <ThemeExtension<dynamic>>[
+      MizanPalette.fromAppPalette(p),
+    ],
+    cardTheme: CardThemeData(
+      color: p.surface,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Corners.md),
+        side: BorderSide(color: p.border, width: 1.0),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: p.surface,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Corners.lg),
+        side: BorderSide(color: p.border, width: 1.0),
+      ),
+    ),
 
     // Suppress every yellow / amber focus / hover colour from the Material layer.
     // Flutter web can paint a yellow outline around focused elements when the
@@ -503,6 +524,7 @@ ThemeData buildMaterialTheme(AppPalette p) {
       fontFamily: AppFont.ui,
       bodyColor: p.inkMuted,
       displayColor: p.ink,
+      decoration: TextDecoration.none,
     ),
     dividerColor: p.hairline,
 
@@ -583,4 +605,141 @@ ThemeData buildMaterialTheme(AppPalette p) {
       radius: const Radius.circular(4),
     ),
   );
+}
+
+/// Centralized ThemeExtension for the Warm Minimal Monochrome & Sage
+/// editorial design system.
+@immutable
+class MizanPalette extends ThemeExtension<MizanPalette> {
+  const MizanPalette({
+    required this.sidebarSurface,
+    required this.canvas,
+    required this.cardSurface,
+    required this.sageAccent,
+    required this.sageHighlight,
+    required this.greigeSand,
+    required this.stoneSage,
+    required this.ochreBrass,
+    required this.primaryInk,
+    required this.secondaryInk,
+    required this.hairlineBorder,
+    required this.positive,
+    required this.caution,
+    required this.negative,
+    required this.sourceHighlight,
+  });
+
+  final Color sidebarSurface;
+  final Color canvas;
+  final Color cardSurface;
+  final Color sageAccent;
+  final Color sageHighlight;
+  final Color greigeSand;
+  final Color stoneSage;
+  final Color ochreBrass;
+  final Color primaryInk;
+  final Color secondaryInk;
+  final Color hairlineBorder;
+  final Color positive;
+  final Color caution;
+  final Color negative;
+  final Color sourceHighlight;
+
+  static const MizanPalette editorial = MizanPalette(
+    sidebarSurface: Color(0xFF1E2220),
+    canvas: Color(0xFFF4F3EF),
+    cardSurface: Color(0xFFFFFFFF),
+    sageAccent: Color(0xFF4A6B5D),
+    sageHighlight: Color(0x2E4A6B5D),
+    greigeSand: Color(0xFFB9B2A6),
+    stoneSage: Color(0xFF8D9A90),
+    ochreBrass: Color(0xFFC5A059),
+    primaryInk: Color(0xFF1E2220),
+    secondaryInk: Color(0xFF727673),
+    hairlineBorder: Color(0xFFE2E1DC),
+    positive: Color(0xFF4A6B5D),
+    caution: Color(0xFFC5A059),
+    negative: Color(0xFFB85042),
+    sourceHighlight: Color(0xFFEAECE8),
+  );
+
+  factory MizanPalette.fromAppPalette(AppPalette p) {
+    if (!p.isDark) return editorial;
+    return MizanPalette(
+      sidebarSurface: const Color(0xFF1E2220),
+      canvas: p.canvas,
+      cardSurface: p.surface,
+      sageAccent: p.jade,
+      sageHighlight: p.jadeSoft,
+      greigeSand: const Color(0xFFB9B2A6),
+      stoneSage: p.inkFaint,
+      ochreBrass: p.brass,
+      primaryInk: p.ink,
+      secondaryInk: p.inkMuted,
+      hairlineBorder: p.border,
+      positive: p.positive,
+      caution: p.caution,
+      negative: p.negative,
+      sourceHighlight: p.surfaceSunken,
+    );
+  }
+
+  @override
+  MizanPalette copyWith({
+    Color? sidebarSurface,
+    Color? canvas,
+    Color? cardSurface,
+    Color? sageAccent,
+    Color? sageHighlight,
+    Color? greigeSand,
+    Color? stoneSage,
+    Color? ochreBrass,
+    Color? primaryInk,
+    Color? secondaryInk,
+    Color? hairlineBorder,
+    Color? positive,
+    Color? caution,
+    Color? negative,
+    Color? sourceHighlight,
+  }) {
+    return MizanPalette(
+      sidebarSurface: sidebarSurface ?? this.sidebarSurface,
+      canvas: canvas ?? this.canvas,
+      cardSurface: cardSurface ?? this.cardSurface,
+      sageAccent: sageAccent ?? this.sageAccent,
+      sageHighlight: sageHighlight ?? this.sageHighlight,
+      greigeSand: greigeSand ?? this.greigeSand,
+      stoneSage: stoneSage ?? this.stoneSage,
+      ochreBrass: ochreBrass ?? this.ochreBrass,
+      primaryInk: primaryInk ?? this.primaryInk,
+      secondaryInk: secondaryInk ?? this.secondaryInk,
+      hairlineBorder: hairlineBorder ?? this.hairlineBorder,
+      positive: positive ?? this.positive,
+      caution: caution ?? this.caution,
+      negative: negative ?? this.negative,
+      sourceHighlight: sourceHighlight ?? this.sourceHighlight,
+    );
+  }
+
+  @override
+  MizanPalette lerp(ThemeExtension<MizanPalette>? other, double t) {
+    if (other is! MizanPalette) return this;
+    return MizanPalette(
+      sidebarSurface: Color.lerp(sidebarSurface, other.sidebarSurface, t)!,
+      canvas: Color.lerp(canvas, other.canvas, t)!,
+      cardSurface: Color.lerp(cardSurface, other.cardSurface, t)!,
+      sageAccent: Color.lerp(sageAccent, other.sageAccent, t)!,
+      sageHighlight: Color.lerp(sageHighlight, other.sageHighlight, t)!,
+      greigeSand: Color.lerp(greigeSand, other.greigeSand, t)!,
+      stoneSage: Color.lerp(stoneSage, other.stoneSage, t)!,
+      ochreBrass: Color.lerp(ochreBrass, other.ochreBrass, t)!,
+      primaryInk: Color.lerp(primaryInk, other.primaryInk, t)!,
+      secondaryInk: Color.lerp(secondaryInk, other.secondaryInk, t)!,
+      hairlineBorder: Color.lerp(hairlineBorder, other.hairlineBorder, t)!,
+      positive: Color.lerp(positive, other.positive, t)!,
+      caution: Color.lerp(caution, other.caution, t)!,
+      negative: Color.lerp(negative, other.negative, t)!,
+      sourceHighlight: Color.lerp(sourceHighlight, other.sourceHighlight, t)!,
+    );
+  }
 }

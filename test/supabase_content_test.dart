@@ -87,6 +87,9 @@ void main() {
       expect(find.textContaining('Real return'), findsNothing);
       expect(_key('auto-capture-coming-later'), findsOneWidget);
       expect(find.textContaining('waiting for you'), findsNothing);
+      await tester.ensureVisible(find.text('Show details'));
+      await tester.tap(find.text('Show details'));
+      await tester.pumpAndSettle();
       expect(_key('insights-coming-later'), findsOneWidget);
       for (final i in demoInsights) {
         expect(find.text(i.title), findsNothing);
@@ -198,6 +201,9 @@ void main() {
       expect(_key('auto-capture-coming-later'), findsNothing);
       expect(_key('insights-coming-later'), findsNothing);
       expect(find.byType(SampleLabel), findsNothing);
+      await tester.ensureVisible(find.text('Show details'));
+      await tester.tap(find.text('Show details'));
+      await tester.pumpAndSettle();
       expect(find.text(demoInsights.first.title), findsOneWidget);
       expect(find.textContaining('09 September 2026'), findsOneWidget);
       expect(find.text(Persona.initials), findsOneWidget);

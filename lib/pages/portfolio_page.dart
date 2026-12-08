@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/charts.dart';
+
 import '../core/app_state.dart';
 import '../data/demo_data.dart';
 import '../models/models.dart';
@@ -185,6 +187,28 @@ class _Summary extends StatelessWidget {
               ),
             ],
           ),
+          if (app.holdings.isNotEmpty) ...[
+            const SizedBox(height: Insets.lg),
+            const Hairline(),
+            const SizedBox(height: Insets.md),
+            Text(
+              'Unrealised gain by holding',
+              style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600),
+            ),
+            const SizedBox(height: 10),
+            RankedBars(
+              compactNumbers: n,
+              rows: [
+                for (final h in ([...app.holdings]..sort((a, b) => b.gain.abs().compareTo(a.gain.abs()))).take(6))
+                  RankedRow(
+                    key: h.id,
+                    label: h.name,
+                    value: h.gain.abs(),
+                    color: h.gain >= 0 ? c.positive : c.negative,
+                  ),
+              ],
+            ),
+          ],
           if (staleList.isNotEmpty) ...[
             const SizedBox(height: Insets.md),
             Callout(

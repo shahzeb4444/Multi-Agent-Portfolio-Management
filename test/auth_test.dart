@@ -143,6 +143,11 @@ void main() {
 
       // Leave to the landing page and come back: still signed in, profile set.
       await _openSettings(tester);
+      await tester.scrollUntilVisible(
+        find.text('Exit to landing'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.ensureVisible(find.text('Exit to landing'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Exit to landing'));

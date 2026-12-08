@@ -36,6 +36,7 @@ class InboxPage extends StatefulWidget {
 }
 
 class _InboxPageState extends State<InboxPage> {
+  int _tabIndex = 0;
   _Filter _filter = _Filter.needsYou;
   String? _selectedId;
 
@@ -91,6 +92,28 @@ class _InboxPageState extends State<InboxPage> {
       onNavigate: widget.onNavigate,
     );
 
+    final tabBar = EditorialSubTabBar(
+      tabs: const ['Messages', 'Alerts'],
+      selectedIndex: _tabIndex,
+      onChanged: (i) => setState(() => _tabIndex = i),
+    );
+
+    if (_tabIndex == 1) {
+      return ListView(
+        padding: EdgeInsets.fromLTRB(
+          Insets.page(context).left,
+          Insets.lg,
+          Insets.page(context).right,
+          Insets.xxl,
+        ),
+        children: [
+          tabBar,
+          const SizedBox(height: Insets.md),
+          _AlertsTab(onNavigate: widget.onNavigate),
+        ],
+      );
+    }
+
     if (!wide) {
       return ListView(
         padding: EdgeInsets.fromLTRB(
@@ -100,6 +123,8 @@ class _InboxPageState extends State<InboxPage> {
           Insets.xxl,
         ),
         children: [
+          tabBar,
+          const SizedBox(height: Insets.md),
           header,
           const SizedBox(height: Insets.md),
           if (list.isEmpty)
@@ -128,6 +153,8 @@ class _InboxPageState extends State<InboxPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          tabBar,
+          const SizedBox(height: Insets.md),
           header,
           const SizedBox(height: Insets.md),
           Expanded(
@@ -1047,6 +1074,107 @@ class _RuleTrace extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _AlertsTab extends StatelessWidget {
+  const _AlertsTab({required this.onNavigate});
+
+  final NavigateTo onNavigate;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final app = context.app;
+    final stale = app.stale();
+    final needsAttention = app.signals
+        .where((s) => s.status == SignalStatus.needsInput || s.status == SignalStatus.pending)
+        .toList();
+
+    if (stale.isEmpty && needsAttention.isEmpty) {
+      return Panel(
+        padding: const EdgeInsets.all(Insets.lg),
+        child: Text(
+          'No active alerts. All valuations and captured entries are up to date.',
+          style: AppType.body(c.inkMuted, size: 13.5),
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (stale.isNotEmpty) ...[
+          Text(
+            'Stale valuations',
+            style: AppType.body(c.ink, size: 14, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          for (final h in stale) ...[
+            Panel(
+              padding: const EdgeInsets.all(Insets.md),
+              child: Row(
+                children: [
+                  Icon(Icons.schedule_rounded, size: 18, color: c.caution),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(h.name, style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600)),
+                        Text(
+                          'Valuation is ${h.stalenessDays(app.today)} days old',
+                          style: AppType.body(c.inkMuted, size: 12.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => onNavigate(Destination.portfolio, classKey: h.assetClass.key),
+                    child: const Text('Update'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          const SizedBox(height: Insets.md),
+        ],
+        if (needsAttention.isNotEmpty) ...[
+          Text(
+            'Pending confirmations (${needsAttention.length})',
+            style: AppType.body(c.ink, size: 14, weight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          for (final s in needsAttention) ...[
+            Panel(
+              padding: const EdgeInsets.all(Insets.md),
+              child: Row(
+                children: [
+                  Icon(Icons.notifications_active_outlined, size: 18, color: c.jade),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s.sender, style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600)),
+                        Text(
+                          s.kind.label,
+                          style: AppType.body(c.inkMuted, size: 12.5),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ],
     );
   }
 }

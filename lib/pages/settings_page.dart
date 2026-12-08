@@ -44,13 +44,7 @@ class SettingsPage extends StatelessWidget {
         Insets.xxl,
       ),
       children: [
-        Responsive(
-          flexes: const [7, 5],
-          gap: Insets.md,
-          children: [
-            Column(
-              children: [
-                if (onSignOut != null) ...[
+        if (onSignOut != null) ...[
                   _AccountPanel(account: account, onSignOut: onSignOut!),
                   const SizedBox(height: Insets.md),
                 ],
@@ -63,19 +57,12 @@ class SettingsPage extends StatelessWidget {
                   const SizedBox(height: Insets.md),
                 ],
                 const _Sources(),
-              ],
-            ),
-            Column(
-              children: [
+                const SizedBox(height: Insets.md),
                 const ModelBackendPanel(),
                 const SizedBox(height: Insets.md),
                 const _Privacy(),
                 const SizedBox(height: Insets.md),
                 _Display(onExit: onExit),
-              ],
-            ),
-          ],
-        ),
         const SizedBox(height: Insets.lg),
         const _Roster(),
       ],

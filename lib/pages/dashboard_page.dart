@@ -164,36 +164,39 @@ class _DashboardPageState extends State<DashboardPage> {
         const SizedBox(height: Insets.lg),
         FadeIn(
           delayMs: 80,
-          child: Responsive(
-            flexes: const [7, 5],
-            gap: Insets.md,
-            children: [
-              _AllocationPanel(onNavigate: widget.onNavigate),
-              Column(
-                children: [
-                  if (!simple) ...[
+          child: _AllocationPanel(onNavigate: widget.onNavigate),
+        ),
+        const SizedBox(height: Insets.md),
+        FadeIn(
+          delayMs: 100,
+          child: simple
+              ? _ZakatMini(onNavigate: widget.onNavigate)
+              : Responsive(
+                  flexes: const [6, 6],
+                  gap: Insets.md,
+                  children: [
+                    _ZakatMini(onNavigate: widget.onNavigate),
                     _LiquidityPanel(onNavigate: widget.onNavigate),
-                    const SizedBox(height: Insets.md),
                   ],
-                  _ZakatMini(onNavigate: widget.onNavigate),
-                ],
-              ),
-            ],
-          ),
+                ),
         ),
         const SizedBox(height: Insets.lg),
         FadeIn(
           delayMs: 120,
-          // The insights are written about the demo portfolio, so on a real
-          // account they would describe holdings it does not have.
-          child: app.isDemoMode
-              ? _InsightsSection(
+          child: DetailDisclosure(
+            showLabel: 'Show details',
+            hideLabel: 'Hide details',
+            // The insights are written about the demo portfolio, so on a real
+            // account they would describe holdings it does not have.
+            child: app.isDemoMode
+                ? _InsightsSection(
                   onNavigate: widget.onNavigate,
                   compact: compact,
                   limit: simple && !_showAllInsights ? 2 : null,
                   onShowAll: () => setState(() => _showAllInsights = true),
                 )
               : const _InsightsComingLater(),
+          ),
         ),
         const SizedBox(height: Insets.lg),
         FadeIn(delayMs: 160, child: _AgentBrief(onNavigate: widget.onNavigate)),

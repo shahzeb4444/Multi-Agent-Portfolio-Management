@@ -131,7 +131,7 @@ class _RiskOnboardingFlowState extends State<RiskOnboardingFlow> {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    return ColoredBox(
+    return Material(
       color: c.canvas,
       child: Stack(
         children: [

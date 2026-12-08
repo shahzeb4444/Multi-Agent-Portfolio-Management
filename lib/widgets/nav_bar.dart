@@ -66,7 +66,7 @@ class NavRail extends StatelessWidget {
     return Container(
       width: expanded ? 236 : 68,
       decoration: BoxDecoration(
-        color: c.isDark ? c.surfaceSunken : c.surface,
+        color: const Color(0xFF1E2220),
         border: Border(right: BorderSide(color: c.hairline)),
       ),
       child: Column(
@@ -74,7 +74,7 @@ class NavRail extends StatelessWidget {
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(expanded ? 20 : 14, 22, expanded ? 20 : 14, 16),
-            child: Wordmark(compact: !expanded),
+            child: Wordmark(compact: !expanded, onDarkSurface: true),
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: expanded ? 14 : 10),
@@ -160,8 +160,8 @@ class _RailItemState extends State<_RailItem> {
       padding: EdgeInsets.symmetric(horizontal: widget.expanded ? 11 : 0, vertical: 10),
       decoration: BoxDecoration(
         color: active
-            ? c.jadeSoft
-            : (_hover ? c.ink.withValues(alpha: c.isDark ? 0.05 : 0.035) : Colors.transparent),
+            ? const Color(0x2E4A6B5D)
+            : (_hover ? const Color(0x14F4F3EF) : Colors.transparent),
         borderRadius: BorderRadius.circular(Corners.md),
         border: Border.all(color: _focus ? c.focus : Colors.transparent, width: 2),
       ),
@@ -175,7 +175,7 @@ class _RailItemState extends State<_RailItem> {
               Icon(
                 active ? d.activeIcon : d.icon,
                 size: 18,
-                color: active ? c.jade : (_hover ? c.ink : c.inkMuted),
+                color: active ? const Color(0xFFF4F3EF) : (_hover ? const Color(0xFFF4F3EF) : const Color(0xFF8D9A90)),
               ),
               // Collapsed, there is no room for a count beside the icon, so the
               // badge becomes a dot the tooltip explains.
@@ -197,7 +197,7 @@ class _RailItemState extends State<_RailItem> {
               child: Text(
                 d.label,
                 style: AppType.body(
-                  active ? c.ink : c.inkMuted,
+                  active ? const Color(0xFFF4F3EF) : const Color(0xFF8D9A90),
                   size: 13,
                   weight: active ? FontWeight.w600 : FontWeight.w500,
                   height: 1.2,
@@ -303,18 +303,26 @@ class _SearchStub extends StatelessWidget {
 /// The brand. A serif wordmark with the Urdu gloss underneath — the product is
 /// for Pakistan and says so in the first thing you read.
 class Wordmark extends StatelessWidget {
-  const Wordmark({super.key, this.compact = false, this.size = 21, this.gloss = true});
+  const Wordmark({
+    super.key,
+    this.compact = false,
+    this.size = 21,
+    this.gloss = true,
+    this.onDarkSurface = false,
+  });
 
   final bool compact;
   final double size;
 
   /// The Urdu gloss. Dropped on narrow bars, where the name has to win.
   final bool gloss;
+  final bool onDarkSurface;
 
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    final ink = c.ink;
+    final ink = onDarkSurface ? const Color(0xFFF4F3EF) : c.ink;
+    final dividerColor = onDarkSurface ? const Color(0x33F4F3EF) : c.border;
     if (compact) {
       return Tooltip(
         message: 'Mizan',
@@ -332,7 +340,7 @@ class Wordmark extends StatelessWidget {
         Text('Mizan', style: AppType.title(ink, size: size, tracking: -0.6)),
         if (gloss) ...[
           const SizedBox(width: 8),
-          Container(width: 1, height: size * 0.72, color: c.border),
+          Container(width: 1, height: size * 0.72, color: dividerColor),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
