@@ -23,6 +23,8 @@ enum Destination {
       'Transactions we found in your SMS and email'),
   portfolio('Portfolio', Icons.account_balance_wallet_outlined, Icons.account_balance_wallet_rounded,
       'Everything you own and owe, by asset class'),
+  markets('Markets', Icons.candlestick_chart_outlined, Icons.candlestick_chart_rounded,
+      'Live TradingView charts for PSX, currencies and commodities'),
   agents('Agents', Icons.forum_outlined, Icons.forum_rounded,
       'Ask the analyst team, and audit how it answered'),
   zakat('Zakat & tax', Icons.balance_outlined, Icons.balance_rounded,
@@ -574,8 +576,8 @@ class BottomNav extends StatelessWidget {
     Destination.overview,
     Destination.inbox,
     Destination.portfolio,
+    Destination.markets,
     Destination.agents,
-    Destination.zakat,
   ];
 
   @override

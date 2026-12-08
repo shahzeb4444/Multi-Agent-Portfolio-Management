@@ -227,6 +227,7 @@ class _NetWorthBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.palette;
     final app = context.app;
+    final compact = Breakpoints.isCompact(context);
     final compactNums = context.prefs.compactNumbers;
     // Demo mode draws the demo series. A real account draws its own daily
     // snapshots (D11) once there are two; before that it gets a message.
@@ -356,7 +357,7 @@ class _NetWorthBlock extends StatelessWidget {
                 TrendChart(
                   values: series,
                   labels: labels,
-                  height: 168,
+                  height: compact ? 180 : 220,
                   compactNumbers: compactNums,
                 ),
                 const SizedBox(height: 6),
@@ -397,7 +398,7 @@ class _AttentionStrip extends StatelessWidget {
         title: 'Inbox clear',
         text: 'Every detected transaction has been reviewed. '
             'New bank and broker messages will appear here as they arrive.',
-        dense: true,
+        dense: false,
       );
     }
 
@@ -405,12 +406,13 @@ class _AttentionStrip extends StatelessWidget {
       accent: c.brass,
       onTap: () => onNavigate(Destination.inbox),
       semanticLabel: '$n transactions waiting for review. Open the inbox.',
-      padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Row(
                   children: [
@@ -420,11 +422,9 @@ class _AttentionStrip extends StatelessWidget {
                       decoration: BoxDecoration(color: c.brass, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 8),
-                    Flexible(
+                    Expanded(
                       child: Text(
                         '$n found, waiting for you',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600),
                       ),
                     ),

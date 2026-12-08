@@ -32,6 +32,64 @@
     html, body { margin: 0; padding: 0; height: 100%; background: #0A0F0D; }
     @media (prefers-color-scheme: light) { html, body { background: #F6F5F0; } }
 
+    /* -----------------------------------------------------------------------
+       Focus outline suppression — three layers so nothing slips through.
+
+       Layer 1: Static CSS covering everything present at parse time.
+       Flutter Web injects its semantics nodes (flt-semantics,
+       flt-glass-pane, flt-semantics-container) AFTER this runs, so
+       we target them by tag name too.
+       Layer 2: Dynamic injection (see the <script> block below) that fires
+       after flutter-first-frame and re-applies the rule to whatever
+       Flutter has added to the DOM.
+       Layer 3: Flutter-level — focusColor / hoverColor are set to
+       transparent in buildMaterialTheme() in app_theme.dart.
+    ----------------------------------------------------------------------- */
+    *,
+    *::before,
+    *::after,
+    flt-glass-pane,
+    flt-semantics,
+    flt-semantics-container,
+    flt-semantics-placeholder,
+    flt-platform-view-slot,
+    [tabindex] {
+      outline: none !important;
+      /* Some browsers substitute a box-shadow for outline when outline is
+         removed; clear that too so nothing yellow bleeds through. */
+      -webkit-tap-highlight-color: transparent !important;
+    }
+
+    /* THE REAL FIX: Flutter Web HTML renderer wraps interactive semantics
+       nodes in <a> anchor tags for accessibility. Browsers then apply their
+       default link style: colour (yellow/blue) + text-decoration: underline.
+       Strip both so Flutter's own painted text is the only thing visible. */
+    a,
+    a:link,
+    a:visited,
+    a:hover,
+    a:active,
+    a:focus,
+    flt-semantics a,
+    flt-glass-pane a,
+    flt-semantics-container a,
+    [tabindex] a {
+      text-decoration: none !important;
+      color: inherit !important;
+    }
+
+    /* Also suppress text-decoration on the semantics nodes themselves,
+       in case some renderers put the decoration on the parent element. */
+    flt-semantics,
+    flt-semantics-container,
+    flt-semantics-placeholder {
+      text-decoration: none !important;
+      color: inherit !important;
+    }
+
+    /* Brand-coloured text selection */
+    ::selection { background: rgba(63, 203, 142, 0.22); color: inherit; }
+
     /* A quiet first paint. Flutter web's cold start is a blank screen
        otherwise, and a blank screen reads as a broken page. */
     #boot {
@@ -66,11 +124,75 @@
   </div>
 
   <script>
+    // Layer 2: Dynamic outline suppression.
+    // Flutter Web renders its UI onto a <canvas> element and places an
+    // accessibility semantics tree on top. These flt-semantics elements
+    // are injected into a shadow root AFTER page load, so static CSS
+    // cannot reach them. We inject a <style> sheet after the first frame
+    // and watch for new nodes with a MutationObserver.
+    function suppressFlutterOutlines() {
+      // Inject a stylesheet that targets all possible Flutter semantics nodes.
+      var s = document.createElement('style');
+      s.textContent = [
+        /* Outlines */
+        'flt-glass-pane, flt-semantics, flt-semantics-container,',
+        'flt-semantics-placeholder, flt-platform-view-slot,',
+        '[tabindex], canvas, flt-scene-host {',
+        '  outline: none !important;',
+        '  -webkit-tap-highlight-color: transparent !important;',
+        '}',
+        /* Yellow underlines — anchor tags injected by Flutter accessibility */
+        'a, a:link, a:visited, a:hover, a:active, a:focus,',
+        'flt-semantics a, flt-glass-pane a, [tabindex] a {',
+        '  text-decoration: none !important;',
+        '  color: inherit !important;',
+        '}',
+        'flt-semantics, flt-semantics-container, flt-semantics-placeholder {',
+        '  text-decoration: none !important;',
+        '  color: inherit !important;',
+        '}'
+      ].join('\n');
+      document.head.appendChild(s);
+
+      // Also walk into any shadow roots Flutter may have created and inject
+      // the same rule there.
+      function injectIntoShadow(root) {
+        root.querySelectorAll('*').forEach(function(el) {
+          if (el.shadowRoot) {
+            var ss = document.createElement('style');
+            ss.textContent = s.textContent;
+            el.shadowRoot.appendChild(ss);
+            injectIntoShadow(el.shadowRoot);
+          }
+        });
+      }
+      injectIntoShadow(document);
+
+      // Watch for future shadow-root attachments (Flutter can add them lazily).
+      var observer = new MutationObserver(function(mutations) {
+        mutations.forEach(function(m) {
+          m.addedNodes.forEach(function(node) {
+            if (node.nodeType !== 1) return;
+            // Force inline style on every new node to override anything.
+            node.style && (node.style.outline = 'none');
+            if (node.shadowRoot) {
+              var ss2 = document.createElement('style');
+              ss2.textContent = s.textContent;
+              node.shadowRoot.appendChild(ss2);
+            }
+          });
+        });
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+
     window.addEventListener('flutter-first-frame', function () {
       var b = document.getElementById('boot');
-      if (!b) return;
-      b.style.opacity = '0';
-      setTimeout(function () { b.remove(); }, 320);
+      if (b) {
+        b.style.opacity = '0';
+        setTimeout(function () { b.remove(); }, 320);
+      }
+      suppressFlutterOutlines();
     });
   </script>
   <script src="flutter_bootstrap.js" async></script>

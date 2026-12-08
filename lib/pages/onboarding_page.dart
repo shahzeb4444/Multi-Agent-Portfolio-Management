@@ -304,7 +304,7 @@ class _RiskOnboardingFlowState extends State<RiskOnboardingFlow> {
   }
 }
 
-class _OptionRow extends StatelessWidget {
+class _OptionRow extends StatefulWidget {
   const _OptionRow({
     required this.label,
     required this.detail,
@@ -318,35 +318,129 @@ class _OptionRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_OptionRow> createState() => _OptionRowState();
+}
+
+class _OptionRowState extends State<_OptionRow> {
+  bool _hover = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    return HoverCard(
-      onTap: onTap,
-      accent: selected ? c.jade : null,
-      padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
-      semanticLabel: '$label. $detail',
-      child: Row(
-        children: [
-          Icon(
-            selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
-            size: 18,
-            color: selected ? c.jade : c.inkFaint,
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final selected = widget.selected;
+
+    // Gradient fill on the selected card: a vivid jade wash that makes the
+    // choice unmistakable without being garish.
+    final decoration = BoxDecoration(
+      gradient: selected
+          ? LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                c.jade.withValues(alpha: c.isDark ? 0.18 : 0.12),
+                c.jade.withValues(alpha: c.isDark ? 0.06 : 0.04),
+              ],
+            )
+          : null,
+      color: selected ? null : (_hover ? c.surfaceRaised : c.surface),
+      borderRadius: BorderRadius.circular(Corners.lg),
+      border: Border.all(
+        color: selected ? c.jade.withValues(alpha: 0.55) : (_hover ? c.borderStrong : c.border),
+        width: selected ? 1.5 : 1,
+      ),
+      // A subtle jade glow on the selected card to draw the eye.
+      boxShadow: selected && c.isDark
+          ? [BoxShadow(color: c.jade.withValues(alpha: 0.12), blurRadius: 14, spreadRadius: 0)]
+          : null,
+    );
+
+    return Semantics(
+      button: true,
+      label: '${widget.label}. ${widget.detail}',
+      selected: selected,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+            decoration: decoration,
+            child: Row(
               children: [
-                Text(
-                  label,
-                  style: AppType.body(c.ink, size: 13.5, weight: FontWeight.w600),
+                // Accent strip on the left edge of selected cards.
+                if (selected)
+                  Container(
+                    width: 3,
+                    height: 34,
+                    margin: const EdgeInsets.only(right: 13),
+                    decoration: BoxDecoration(
+                      color: c.jade,
+                      borderRadius: BorderRadius.circular(Corners.pill),
+                      boxShadow: [
+                        BoxShadow(
+                          color: c.jade.withValues(alpha: 0.45),
+                          blurRadius: 6,
+                          spreadRadius: 0,
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.label,
+                        style: AppType.body(
+                          selected ? c.jade : c.ink,
+                          size: 13.5,
+                          weight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        widget.detail,
+                        style: AppType.body(
+                          selected ? c.jade.withValues(alpha: 0.7) : c.inkFaint,
+                          size: 11.5,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 3),
-                Text(detail, style: AppType.body(c.inkFaint, size: 11.5, height: 1.4)),
+                // Check indicator on the right.
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: selected
+                      ? Container(
+                          key: const ValueKey('checked'),
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: c.jade,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(Icons.check_rounded, size: 12,
+                              color: c.isDark ? const Color(0xFF04140D) : Colors.white),
+                        )
+                      : Icon(
+                          key: const ValueKey('unchecked'),
+                          Icons.circle_outlined,
+                          size: 20,
+                          color: c.inkFaint,
+                        ),
+                ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -361,21 +455,68 @@ class _ProgressDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    final progress = (current + 1) / total;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < total; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
-          AnimatedContainer(
-            duration: context.motion(Motion.quick),
-            width: i == current ? 20 : 7,
-            height: 7,
-            decoration: BoxDecoration(
-              color: i <= current ? c.jade : c.border,
-              borderRadius: BorderRadius.circular(Corners.pill),
+        // Step label
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Step ${current + 1} of $total',
+              style: AppType.body(c.inkFaint, size: 11.5, weight: FontWeight.w600),
             ),
+            Text(
+              '${((progress) * 100).toStringAsFixed(0)}%',
+              style: AppType.body(c.jade, size: 11.5, weight: FontWeight.w700),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        // Sleek progress bar replacing the dots.
+        ClipRRect(
+          borderRadius: BorderRadius.circular(Corners.pill),
+          child: Stack(
+            children: [
+              // Track
+              Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  color: c.border,
+                  borderRadius: BorderRadius.circular(Corners.pill),
+                ),
+              ),
+              // Fill
+              AnimatedContainer(
+                duration: context.motion(Motion.standard),
+                curve: Curves.easeOutCubic,
+                height: 4,
+                width: double.infinity,
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(
+                  widthFactor: progress.clamp(0.04, 1.0),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [c.jade, c.jade.withValues(alpha: 0.65)],
+                      ),
+                      borderRadius: BorderRadius.circular(Corners.pill),
+                      boxShadow: [
+                        BoxShadow(
+                          color: c.jade.withValues(alpha: 0.40),
+                          blurRadius: 8,
+                          spreadRadius: 0,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ],
     );
   }

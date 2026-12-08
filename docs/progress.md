@@ -5,6 +5,8 @@ Be honest: "done" means it was run and checked, and the check is written here.
 
 Last updated: 2026-12-05 by Shahzeb (with Claude Code), after step 12 (two search bars, D16); before that step 11 (AI-models switch and saved debates, D15) on branch `claude/project-thread-o5t6gt`. Earlier: 2026-12-01, step 10.
 
+Merged 2026-12-08: branch `temp` (Aaiz's Markets page with TradingView charts, plus onboarding, theme, dashboard and `web/index.html` changes; on narrow screens the bottom bar now shows Markets instead of Zakat & tax). No conflicts. `flutter test` 520 passed, 1 skipped; `flutter analyze` no errors or warnings (59 `material.dart` deprecation notices on Flutter 3.50). The Markets page was not checked in a browser.
+
 ## Status by plan step
 | # | Step | Status | How it was checked / notes |
 |---|---|---|---|

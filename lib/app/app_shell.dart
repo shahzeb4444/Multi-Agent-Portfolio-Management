@@ -7,6 +7,7 @@ import '../pages/agents_page.dart';
 import '../pages/dashboard_page.dart';
 import '../pages/goals_page.dart';
 import '../pages/inbox_page.dart';
+import '../pages/markets_page.dart';
 import '../pages/portfolio_page.dart';
 import '../pages/settings_page.dart';
 import '../pages/zakat_page.dart';
@@ -145,6 +146,7 @@ class _AppShellState extends State<AppShell> {
         Destination.inbox => InboxPage(onNavigate: _go),
         Destination.portfolio =>
           PortfolioPage(initialClassKey: _portfolioClassKey, onNavigate: _go),
+        Destination.markets => const MarketsPage(),
         Destination.agents => AgentsPage(initialSessionId: _agentSessionId),
         Destination.zakat => ZakatPage(onNavigate: _go),
         Destination.goals => const GoalsPage(),
@@ -171,6 +173,10 @@ class _AppShellState extends State<AppShell> {
         Destination.portfolio => (
             title: 'Portfolio',
             subtitle: 'Every asset and liability, priced and sourced'
+          ),
+        Destination.markets => (
+            title: 'Markets',
+            subtitle: 'Live TradingView charts for PSX, currencies and commodities'
           ),
         Destination.agents => (
             title: 'Agents',

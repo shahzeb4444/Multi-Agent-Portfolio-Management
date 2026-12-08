@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
@@ -15,10 +16,21 @@ import 'pages/onboarding_page.dart';
 import 'pages/sign_in_page.dart';
 import 'services/mizan_api.dart';
 import 'theme/app_theme.dart';
+import 'web_utils.dart' if (dart.library.io) 'web_utils_stub.dart';
 import 'widgets/load_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // On Flutter Web, the CanvasKit renderer places an accessibility semantics
+  // overlay (flt-semantics nodes rendered as <a> tags) above the canvas.
+  // Browsers apply default link styling — yellow colour + text-decoration:
+  // underline — to those anchor tags, making all text appear yellow and
+  // underlined. Inject a <style> into the shadow root that hosts the semantics
+  // tree so the fix reaches elements that are isolated from the page CSS.
+  if (kIsWeb) {
+    injectFlutterWebStyles();
+  }
 
   const config = AppConfig.fromEnvironment;
   // No keys means demo mode: nothing is initialised and the app runs as before.
