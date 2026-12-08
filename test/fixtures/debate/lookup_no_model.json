@@ -1,0 +1,192 @@
+{
+ "case": "lookup_no_model",
+ "path": "/lookup",
+ "request": {
+  "text": "OGDC price"
+ },
+ "status": 200,
+ "body": {
+  "redirect": null,
+  "route": {
+   "route": "lookup",
+   "reason": "The question asks for data (prices, dates, announcements): it is answered from the dated data, no debate needed.",
+   "tickers": [
+    "OGDC"
+   ],
+   "dates": [],
+   "window_days": null
+  },
+  "result": {
+   "ticker": "OGDC",
+   "company": "Oil & Gas Development Company Limited",
+   "as_of": "2026-10-20",
+   "window_days": 10,
+   "prices": [
+    {
+     "id": "OGDC-PRICE-2026-09-29",
+     "date": "2026-09-29",
+     "open": 115.0,
+     "high": 116.5,
+     "low": 114.5,
+     "close": 115.5,
+     "volume": 102900.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-09-30",
+     "date": "2026-09-30",
+     "open": 118.05,
+     "high": 119.55,
+     "low": 117.55,
+     "close": 118.55,
+     "volume": 102910.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-01",
+     "date": "2026-10-01",
+     "open": 118.1,
+     "high": 119.6,
+     "low": 117.6,
+     "close": 118.6,
+     "volume": 102920.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-02",
+     "date": "2026-10-02",
+     "open": 118.15,
+     "high": 119.65,
+     "low": 117.65,
+     "close": 118.65,
+     "volume": 102930.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-05",
+     "date": "2026-10-05",
+     "open": 114.2,
+     "high": 115.7,
+     "low": 113.7,
+     "close": 114.7,
+     "volume": 102940.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-06",
+     "date": "2026-10-06",
+     "open": 114.25,
+     "high": 115.75,
+     "low": 113.75,
+     "close": 114.75,
+     "volume": 102950.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-07",
+     "date": "2026-10-07",
+     "open": 114.3,
+     "high": 115.8,
+     "low": 113.8,
+     "close": 114.8,
+     "volume": 102960.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-08",
+     "date": "2026-10-08",
+     "open": 117.35,
+     "high": 118.85,
+     "low": 116.85,
+     "close": 117.85,
+     "volume": 102970.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-09",
+     "date": "2026-10-09",
+     "open": 117.4,
+     "high": 118.9,
+     "low": 116.9,
+     "close": 117.9,
+     "volume": 102980.0,
+     "source": "psxdata"
+    },
+    {
+     "id": "OGDC-PRICE-2026-10-12",
+     "date": "2026-10-12",
+     "open": 117.45,
+     "high": 118.95,
+     "low": 116.95,
+     "close": 117.95,
+     "volume": 102990.0,
+     "source": "psxdata"
+    }
+   ],
+   "items": [
+    {
+     "id": "OGDC-ANN-2026-10-14-future",
+     "date": "2026-10-14",
+     "kind": "announcement",
+     "source": "psx_announcement",
+     "source_url": null,
+     "text": "FUTURE ITEM: OGDC reported a large one-off loss. Must never appear in a bundle as of 2026-10-09."
+    },
+    {
+     "id": "OGDC-ANN-2026-10-01-a1",
+     "date": "2026-10-01",
+     "kind": "announcement",
+     "source": "psx_announcement",
+     "source_url": null,
+     "text": "OGDC announced a new oil and gas discovery in Sindh; flow test 1,200 barrels per day."
+    },
+    {
+     "id": "OGDC-RES-2026-09-25",
+     "date": "2026-09-25",
+     "kind": "filing",
+     "source": "psx_results",
+     "source_url": null,
+     "text": "OGDC annual results FY2026: profit after tax 210.5 billion PKR, EPS 48.94 PKR, final cash dividend 4.00 PKR per share."
+    },
+    {
+     "id": "OGDC-REPORT-ar2026-p012-0",
+     "date": "2026-09-25",
+     "kind": "filing",
+     "source": "psx_report",
+     "source_url": null,
+     "text": "Directors' report: production of crude oil averaged 33,000 barrels per day during the year."
+    },
+    {
+     "id": "MACRO-CPI-2026-10-01",
+     "date": "2026-10-01",
+     "kind": "macro",
+     "source": "sbp_easydata",
+     "source_url": null,
+     "text": "CPI inflation for September 2026 was 4.20% year on year."
+    },
+    {
+     "id": "MACRO-POLICY-2026-10-20",
+     "date": "2026-10-20",
+     "kind": "macro",
+     "source": "sbp_easydata",
+     "source_url": null,
+     "text": "FUTURE ITEM: SBP raised the policy rate on 2026-10-20."
+    }
+   ],
+   "summary": "OGDC closed at 117.95 PKR on 2026-10-12 [OGDC-PRICE-2026-10-12]. Over the 10 trading days from 2026-09-29 [OGDC-PRICE-2026-09-29] the close moved +2.12%; highest close 118.65 on 2026-10-02 [OGDC-PRICE-2026-10-02], lowest 114.70 on 2026-10-05 [OGDC-PRICE-2026-10-05].",
+   "answer": null,
+   "claims": [],
+   "general_knowledge": [],
+   "insufficient_data": false,
+   "provider": "",
+   "model": "",
+   "latency_ms": null,
+   "prompt_tokens": null,
+   "completion_tokens": null,
+   "model_error": null
+  },
+  "model_note": "No model answer: no model backend is set up (LLM_PROVIDER is 'fake'). The dated facts below are complete.",
+  "warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice.",
+  "note": "Model knowledge is the model's own background, not from our dated data: it may be out of date or wrong. Every price and date shown comes from the snapshot, with its evidence id."
+ }
+}

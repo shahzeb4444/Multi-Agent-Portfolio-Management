@@ -10,6 +10,7 @@ import '../widgets/agent_network.dart';
 import '../widgets/common_widgets.dart';
 import '../widgets/live_ask.dart';
 import '../widgets/live_debate.dart';
+import '../widgets/market_search.dart';
 import 'dashboard_page.dart' show VerdictBadge;
 
 /// ---------------------------------------------------------------------------
@@ -168,11 +169,18 @@ class _AgentsPageState extends State<AgentsPage> {
         // and the pre-run sessions follow as examples. Without it the page
         // is exactly the demo it always was.
         if (live) ...[
+          // The cited one-shot answer on the Mizan API (plan step 9).
           const LiveAskSection(),
           const SizedBox(height: Insets.xl),
           const Hairline(),
           const SizedBox(height: Insets.lg),
-          // The bull / bear / judge debate with its faithfulness report (D14).
+          // The two search bars (D16): market data (cheap, from the dated
+          // data) and the analysis (the debate with its faithfulness report,
+          // D14). A question typed in either goes where it belongs.
+          const MarketSearchSection(),
+          const SizedBox(height: Insets.xl),
+          const Hairline(),
+          const SizedBox(height: Insets.lg),
           const LiveDebateSection(),
           const SizedBox(height: Insets.xl),
           const Hairline(),

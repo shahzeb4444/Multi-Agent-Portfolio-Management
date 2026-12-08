@@ -8,6 +8,7 @@ import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/agent_network.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/model_backend_switch.dart';
 import '../widgets/rates_panel.dart';
 
 /// Sources, privacy and display.
@@ -66,6 +67,8 @@ class SettingsPage extends StatelessWidget {
             ),
             Column(
               children: [
+                const ModelBackendPanel(),
+                const SizedBox(height: Insets.md),
                 const _Privacy(),
                 const SizedBox(height: Insets.md),
                 _Display(onExit: onExit),

@@ -16,6 +16,8 @@ export 'effective_rates.dart';
 export '../models/ask.dart';
 export '../services/mizan_api.dart' show BackendHealth, MizanApiFailure, MizanFailureKind;
 export '../models/debate.dart';
+export '../models/model_backend.dart';
+export '../models/search.dart';
 
 // The settings enums moved to models/profile.dart; re-exported so every file
 // that imports this one keeps compiling.
@@ -23,6 +25,10 @@ export '../models/profile.dart';
 
 /// Whether the data behind [AppState] has arrived.
 enum LoadState { loading, ready, error }
+
+/// Where the market-data search is (D16). [redirected] means the question
+/// reads as an analysis, so nothing was looked up.
+enum SearchStatus { idle, running, done, redirected, failed }
 
 /// Where the live agent question is (plan step 9).
 enum AskStatus { idle, running, answered, failed }
@@ -72,6 +78,9 @@ class AppState extends ChangeNotifier {
     final debateCancel = _debateCancel;
     if (debateCancel != null && !debateCancel.isCompleted) debateCancel.complete();
     _debateCancel = null;
+    final lookupCancel = _lookupCancel;
+    if (lookupCancel != null && !lookupCancel.isCompleted) lookupCancel.complete();
+    _lookupCancel = null;
     super.dispose();
   }
 
@@ -188,6 +197,8 @@ class AppState extends ChangeNotifier {
       final history = _fetchHistory();
       _apply(await fetch);
       await history;
+      // After the main load, so a load that fails or never answers leaves nothing behind.
+      await _fetchAgentData();
       _loadState = LoadState.ready;
       _saveSnapshotSoon();
     } catch (e) {
@@ -591,6 +602,19 @@ class AppState extends ChangeNotifier {
   /// runs. A request with a [DebateRequest.problem] is not sent.
   Future<void> runDebate(DebateRequest request) async {
     if (isDebating) return;
+    // The menu switch decides which models debate, unless the request names a backend itself.
+    if (request.backend == null) {
+      request = DebateRequest(
+        ticker: request.ticker,
+        asOf: request.asOf,
+        horizonDays: request.horizonDays,
+        question: request.question,
+        level: request.level,
+        backend: _modelBackend.id,
+        effort: request.effort ?? _effortFor(_modelBackend.id),
+      );
+    }
+    _debateSaveError = null;
     final run = ++_debateRun;
     _debateRequest = request;
     _debateResult = null;
@@ -647,6 +671,413 @@ class AppState extends ChangeNotifier {
     _debateFailure = failure;
     _debateFinishedAt = _clock();
     _debateStatus = result != null ? DebateStatus.done : DebateStatus.failed;
+    _notify();
+    final request = _debateRequest;
+    if (result != null && request != null) _saveDebate(result, request);
+  }
+
+  // --- the two search bars (D16) ---------------------------------------------
+  //
+  // Market data: dated facts from the debate service's snapshot plus a short
+  // model answer (`POST /lookup`), cheap. Analysis: the debate with the
+  // faithfulness layer. The debate service decides with rules which one a
+  // question needs (`POST /route`), so typing in either bar ends up in the
+  // right place: an analysis typed in Market data is offered to the debate
+  // (one click, because a debate costs several model calls), and a data
+  // question typed in Analysis is answered as market data at once.
+
+  SearchStatus _lookupStatus = SearchStatus.idle;
+  LookupRequest? _lookupRequest;
+  LookupResult? _lookupResult;
+  MizanApiFailure? _lookupFailure;
+  DateTime? _lookupStartedAt;
+  Completer<void>? _lookupCancel;
+  int _lookupRun = 0;
+  String? _lookupNotice;
+
+  SearchStatus get lookupStatus => _lookupStatus;
+  bool get isLookingUp => _lookupStatus == SearchStatus.running;
+  LookupRequest? get lookupRequest => _lookupRequest;
+
+  /// Set when [lookupStatus] is done or redirected.
+  LookupResult? get lookupResult => _lookupResult;
+  MizanApiFailure? get lookupFailure => _lookupFailure;
+  DateTime? get lookupStartedAt => _lookupStartedAt;
+
+  /// Why the question landed in Market data when it was typed in the
+  /// analysis bar; null otherwise.
+  String? get lookupNotice => _lookupNotice;
+
+  /// Runs [request] on the debate service with the menu's model backend.
+  Future<void> runLookup(LookupRequest request, {String? notice}) async {
+    if (isLookingUp) return;
+    request = LookupRequest(
+      text: request.text,
+      ticker: request.ticker,
+      asOf: request.asOf,
+      backend: request.backend ?? _modelBackend.id,
+      effort: request.effort ?? _effortFor(request.backend ?? _modelBackend.id),
+      force: request.force,
+    );
+    final run = ++_lookupRun;
+    _lookupRequest = request;
+    _lookupResult = null;
+    _lookupFailure = null;
+    _lookupNotice = notice;
+    _lookupStartedAt = _clock();
+    final problem = request.problem;
+    if (problem != null) {
+      _lookupStatus = SearchStatus.running;
+      _finishLookup(run, failure: MizanApiFailure(MizanFailureKind.badRequest, 'Search not sent', problem));
+      return;
+    }
+    final cancel = _lookupCancel = Completer<void>();
+    _lookupStatus = SearchStatus.running;
+    _notify();
+    try {
+      _finishLookup(run, result: await _agentApi.lookup(request, cancel: cancel.future));
+    } on MizanApiFailure catch (e) {
+      _finishLookup(run, failure: e);
+    } catch (e) {
+      _finishLookup(run, failure: MizanApiFailure(
+          MizanFailureKind.server, 'Something went wrong', 'The search failed.', detail: '$e'));
+    }
+  }
+
+  void _finishLookup(int run, {LookupResult? result, MizanApiFailure? failure}) {
+    if (run != _lookupRun || _disposed || _lookupStatus != SearchStatus.running) return;
+    _lookupCancel = null;
+    _lookupResult = result;
+    _lookupFailure = failure;
+    _lookupStatus = result == null
+        ? SearchStatus.failed
+        : result.redirectToAnalysis
+            ? SearchStatus.redirected
+            : SearchStatus.done;
+    _notify();
+  }
+
+  void cancelLookup() {
+    if (!isLookingUp) return;
+    final cancel = _lookupCancel;
+    _finishLookup(_lookupRun, failure: MizanApiFailure.cancelled());
+    if (cancel != null && !cancel.isCompleted) cancel.complete();
+  }
+
+  void clearLookup() {
+    if (isLookingUp) return;
+    _lookupStatus = SearchStatus.idle;
+    _lookupRequest = null;
+    _lookupResult = null;
+    _lookupFailure = null;
+    _lookupNotice = null;
+    _lookupStartedAt = null;
+    _notify();
+  }
+
+  /// The redirect card's "Answer from data anyway": the same question with
+  /// `force`, so the backend looks it up instead of redirecting.
+  Future<void> answerLookupAnyway() async {
+    final r = _lookupRequest;
+    if (r == null || isLookingUp) return;
+    await runLookup(LookupRequest(text: r.text, ticker: r.ticker, asOf: r.asOf, force: true));
+  }
+
+  // The analysis bar.
+
+  bool _routing = false;
+  MizanApiFailure? _analysisFailure;
+  String? _analysisNotice;
+  List<String> _analysisChoices = const [];
+  AnalysisDraft? _analysisDraft;
+  int _analysisDraftCount = 0;
+
+  /// True while `POST /route` is deciding where an analysis question goes.
+  bool get isRouting => _routing;
+
+  /// Why the analysis bar did not start a debate (no stock named, route
+  /// call failed); null otherwise.
+  MizanApiFailure? get analysisFailure => _analysisFailure;
+
+  /// A note under the analysis bar: where the question went and why.
+  String? get analysisNotice => _analysisNotice;
+
+  /// Stocks the user can pick when the question named none (their own
+  /// equities first, then the backend's list).
+  List<String> get analysisChoices => _analysisChoices;
+
+  /// The question the market-data bar sent over, for the analysis bar to
+  /// show; [analysisDraftCount] changes each time one arrives.
+  AnalysisDraft? get analysisDraft => _analysisDraft;
+  int get analysisDraftCount => _analysisDraftCount;
+
+  /// The tickers of the user's own equity holdings.
+  List<String> get myStockTickers => [
+        for (final h in _holdings)
+          if (h.assetClass == AssetClass.equity) h.name.trim().toUpperCase(),
+      ];
+
+  /// The analysis bar: asks `POST /route` where [text] goes. A data
+  /// question runs as market data; an analysis runs the debate on the stock
+  /// the question names, else on [ticker] (the form's), else asks which.
+  Future<void> askAnalysis(
+    String text, {
+    String? ticker,
+    DateTime? asOf,
+    int horizonDays = 2,
+    String level = 'L1',
+  }) async {
+    final question = text.trim();
+    if (_routing || isDebating) return;
+    _analysisFailure = null;
+    _analysisNotice = null;
+    _analysisChoices = const [];
+    if (question.isEmpty) {
+      _analysisFailure = const MizanApiFailure(MizanFailureKind.badRequest, 'No question',
+          'Type a question, for example "Should I keep holding OGDC?".');
+      _notify();
+      return;
+    }
+    _routing = true;
+    _notify();
+    final RouteResult route;
+    try {
+      route = await _agentApi.route(question);
+    } on MizanApiFailure catch (e) {
+      _routing = false;
+      _analysisFailure = e;
+      _notify();
+      return;
+    }
+    _routing = false;
+    if (_disposed) return;
+    if (route.route == SearchRoute.lookup) {
+      _analysisNotice = 'Answered under Market data instead: ${route.reason}';
+      _notify();
+      await runLookup(
+        LookupRequest(text: question, ticker: route.tickers.isEmpty ? ticker : null, asOf: asOf),
+        notice: 'Moved here from the analysis bar. ${route.reason}',
+      );
+      return;
+    }
+    final named = route.tickers;
+    final stock = named.isNotEmpty ? named.first : (ticker ?? '').trim().toUpperCase();
+    if (stock.isEmpty) {
+      final mine = myStockTickers;
+      _analysisChoices = [
+        ...mine,
+        for (final t in _agentTickers)
+          if (!mine.contains(t.symbol)) t.symbol,
+      ].take(8).toList();
+      _analysisFailure = MizanApiFailure(
+        MizanFailureKind.badRequest,
+        'Which stock?',
+        'A debate is about one stock. ${mine.isEmpty ? 'Name one in the question or pick one below.' : 'Your stocks are listed first: pick one, and the debate runs on it with your question.'}',
+      );
+      _analysisDraft = AnalysisDraft(text: question);
+      _notify();
+      return;
+    }
+    _analysisNotice = named.length > 1
+        ? 'The debate covers one stock at a time: running ${named.first}. Ask again for ${named.skip(1).join(', ')}.'
+        : null;
+    await runDebate(DebateRequest(ticker: stock, asOf: asOf, horizonDays: horizonDays, question: question, level: level));
+  }
+
+  /// The redirect card's "Send to analysis": hands the question to the
+  /// analysis bar, which runs it (with its own horizon and level).
+  void sendLookupToAnalysis() {
+    final r = _lookupRequest;
+    final res = _lookupResult;
+    if (r == null) return;
+    final named = res?.route.tickers ?? const <String>[];
+    _analysisDraft = AnalysisDraft(
+      text: r.text,
+      ticker: r.ticker ?? (named.isEmpty ? null : named.first),
+      asOf: r.asOf,
+      run: true,
+    );
+    _analysisDraftCount++;
+    _lookupStatus = SearchStatus.idle;
+    _lookupResult = null;
+    _lookupNotice = null;
+    _notify();
+  }
+
+  void clearAnalysisNotice() {
+    _analysisFailure = null;
+    _analysisNotice = null;
+    _analysisChoices = const [];
+    _notify();
+  }
+
+  // --- model backend (Local / Claude / Codex) and saved debates (D15) -------
+
+  ModelBackend _modelBackend = ModelBackend.local;
+  String? _modelBackendError;
+
+  /// Which models run the debate agents. Saved per user; sent with every
+  /// debate as `backend`.
+  ModelBackend get modelBackend => _modelBackend;
+
+  /// Set when the last change of [modelBackend] could not be saved (it was
+  /// rolled back).
+  String? get modelBackendError => _modelBackendError;
+
+  /// Switches the backend at once and saves it; on failure the previous one
+  /// comes back and [modelBackendError] says why.
+  Future<void> setModelBackend(ModelBackend backend) async {
+    if (backend == _modelBackend) return;
+    final before = _modelBackend;
+    _modelBackend = backend;
+    _modelBackendError = null;
+    _notify();
+    try {
+      await _repository.saveModelBackend(backend);
+    } catch (e) {
+      _noteFailure(e);
+      if (_modelBackend == backend) _modelBackend = before;
+      _modelBackendError = 'Not saved: $e';
+      _notify();
+    }
+  }
+
+  ReasoningEffort _reasoningEffort = ReasoningEffort.standard;
+
+  /// Codex's reasoning effort for the next debates and lookups. Kept for this
+  /// session only (not saved to the account); it is sent only with the Codex
+  /// backend.
+  ReasoningEffort get reasoningEffort => _reasoningEffort;
+
+  void setReasoningEffort(ReasoningEffort effort) {
+    if (effort == _reasoningEffort) return;
+    _reasoningEffort = effort;
+    _notify();
+  }
+
+  String? _effortFor(String backendId) => backendId == ModelBackend.codex.id ? _reasoningEffort.id : null;
+
+  LookupState _backendsState = LookupState.idle;
+  List<BackendStatus> _backendStatuses = const [];
+  MizanApiFailure? _backendsError;
+
+  /// `GET /model/backends`: which backends the debate service has set up.
+  LookupState get backendsState => _backendsState;
+  List<BackendStatus> get backendStatuses => _backendStatuses;
+  MizanApiFailure? get backendsError => _backendsError;
+
+  /// What the debate service said about [backend], or null if not checked.
+  BackendStatus? statusOf(ModelBackend backend) {
+    for (final s in _backendStatuses) {
+      if (s.backend == backend) return s;
+    }
+    return null;
+  }
+
+  Future<void> checkBackends() async {
+    if (!_agentApi.isLive || _backendsState == LookupState.loading) return;
+    _backendsState = LookupState.loading;
+    _backendsError = null;
+    _notify();
+    try {
+      _backendStatuses = List.unmodifiable(await _agentApi.backends());
+      _backendsState = LookupState.ready;
+    } on MizanApiFailure catch (e) {
+      _backendsError = e;
+      _backendsState = LookupState.error;
+    }
+    _notify();
+  }
+
+  List<SavedDebate> _savedDebates = [];
+  String? _savedDebatesError;
+  String? _debateSaveError;
+
+  /// The user's saved debates, newest first.
+  List<SavedDebate> get savedDebates => List.unmodifiable(_savedDebates);
+
+  /// Why the saved debates could not be loaded (the rest of the app still loads).
+  String? get savedDebatesError => _savedDebatesError;
+
+  /// Why the debate on screen was not saved; null when it was (or none ran).
+  String? get debateSaveError => _debateSaveError;
+
+  Future<void> _fetchAgentData() async {
+    try {
+      _modelBackend = await _repository.loadModelBackend();
+    } catch (e) {
+      _noteFailure(e);
+      _modelBackendError = 'Your model choice could not be loaded: $e';
+    }
+    try {
+      _savedDebates = List.of(await _repository.loadDebates());
+      _savedDebatesError = null;
+    } catch (e) {
+      _noteFailure(e);
+      _savedDebatesError = e.toString();
+    }
+  }
+
+  Future<void> _saveDebate(DebateResult result, DebateRequest request) async {
+    final debate = SavedDebate.fromResult(result, request, ModelBackend.fromId(request.backend));
+    if (debate == null) return;
+    try {
+      final saved = await _repository.saveDebate(debate);
+      _savedDebates = [saved, for (final d in _savedDebates) if (d.runId != saved.runId) d];
+      _debateSaveError = null;
+    } catch (e) {
+      _noteFailure(e);
+      _debateSaveError = 'This debate was not saved to your account: $e';
+    }
+    _notify();
+  }
+
+  /// Shows a saved debate as the current result (no network call).
+  void showSavedDebate(SavedDebate debate) {
+    if (isDebating) return;
+    final DebateResult result;
+    try {
+      result = debate.result;
+    } on FormatException catch (e) {
+      _debateFailure = MizanApiFailure(MizanFailureKind.badResponse, 'Saved debate unreadable',
+          'This saved debate no longer matches the app.', detail: e.message);
+      _debateStatus = DebateStatus.failed;
+      _notify();
+      return;
+    }
+    _debateRun++;
+    _resetStoredReport();
+    _debateRequest = DebateRequest(
+      ticker: debate.ticker,
+      asOf: debate.asOf,
+      horizonDays: debate.horizonDays,
+      level: debate.level,
+      backend: debate.backend.id,
+    );
+    _debateResult = result;
+    _debateFailure = null;
+    _debateSaveError = null;
+    _debateStartedAt = debate.createdAt;
+    _debateFinishedAt = debate.createdAt;
+    _debateStatus = DebateStatus.done;
+    _notify();
+  }
+
+  /// Deletes a saved debate; on failure it stays and [savedDebatesError] says why.
+  Future<void> deleteSavedDebate(SavedDebate debate) async {
+    final id = debate.id;
+    if (id == null) return;
+    final before = _savedDebates;
+    _savedDebates = [for (final d in _savedDebates) if (d.id != id) d];
+    _notify();
+    try {
+      await _repository.deleteDebate(id);
+      _savedDebatesError = null;
+    } catch (e) {
+      _noteFailure(e);
+      _savedDebates = before;
+      _savedDebatesError = 'Not deleted: $e';
+    }
     _notify();
   }
 
@@ -1335,4 +1766,15 @@ class AppScope extends InheritedNotifier<AppState> {
 
 extension AppStateContext on BuildContext {
   AppState get app => AppScope.of(this);
+}
+
+/// A question for the analysis bar, sent over from Market data. [run] means
+/// the bar should start it at once (the user pressed "Send to analysis").
+class AnalysisDraft {
+  const AnalysisDraft({required this.text, this.ticker, this.asOf, this.run = false});
+
+  final String text;
+  final String? ticker;
+  final DateTime? asOf;
+  final bool run;
 }

@@ -33,6 +33,8 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
   final _ticker = TextEditingController();
   final _asOf = TextEditingController();
   final _question = TextEditingController();
+  final _analysis = TextEditingController();
+  int _seenDraft = 0;
   int _horizon = 2;
   String _level = 'L1';
   bool _started = false;
@@ -48,6 +50,7 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
     _question.text = last?.question ?? '';
     _horizon = last?.horizonDays ?? 2;
     _level = last?.level ?? 'L1';
+    _seenDraft = AppScope.read(context).analysisDraftCount;
   }
 
   @override
@@ -55,7 +58,45 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
     _ticker.dispose();
     _asOf.dispose();
     _question.dispose();
+    _analysis.dispose();
     super.dispose();
+  }
+
+  /// The analysis bar (D16): the debate service decides whether the question
+  /// is an analysis (debate with the faithfulness checks) or a data question
+  /// (answered under Market data). The stock is the one the question names,
+  /// else the ticker field.
+  void _analyse() {
+    final app = AppScope.read(context);
+    if (app.isDebating || app.isRouting) return;
+    final t = _ticker.text.trim();
+    final asOfProblem = _validateAsOf(_asOf.text);
+    if (asOfProblem != null || (t.isNotEmpty && _validateTicker(t) != null)) {
+      _form.currentState?.validate();
+      return;
+    }
+    app.askAnalysis(
+      _analysis.text,
+      ticker: t.isEmpty ? null : t,
+      asOf: _asOf.text.trim().isEmpty ? null : parseDay(_asOf.text),
+      horizonDays: _horizon,
+      level: _level,
+    );
+  }
+
+  /// A question sent over from Market data: show it, and run it when asked.
+  void _takeDraft(AppState app) {
+    if (app.analysisDraftCount == _seenDraft) return;
+    _seenDraft = app.analysisDraftCount;
+    final d = app.analysisDraft;
+    if (d == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _analysis.text = d.text;
+      if (d.ticker != null) _ticker.text = d.ticker!;
+      if (d.asOf != null) _asOf.text = formatDay(d.asOf!);
+      if (d.run) _analyse();
+    });
   }
 
   void _submit() {
@@ -110,6 +151,9 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
     final app = context.app;
     final compact = Breakpoints.isCompact(context);
     final tickers = app.agentTickers;
+    _takeDraft(app);
+    final busy = app.isDebating || app.isRouting;
+    final analysisFailure = app.analysisFailure;
 
     return Column(
       key: const ValueKey('live-debate'),
@@ -149,6 +193,87 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        EntryField(
+                          key: const ValueKey('analysis-text'),
+                          controller: _analysis,
+                          label: 'Analysis question',
+                          hint: 'e.g. Should I keep holding OGDC?',
+                          help: 'Runs the debate and the faithfulness checks on the stock the question '
+                              'names (or the ticker below). A data question is answered under Market data instead.',
+                        ),
+                        const SizedBox(height: Insets.sm),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            AppButton(
+                              key: const ValueKey('analysis-submit'),
+                              label: app.isRouting ? 'Checking the question…' : 'Analyse',
+                              tone: ButtonTone.primary,
+                              icon: Icons.manage_search_rounded,
+                              onPressed: busy ? null : _analyse,
+                            ),
+                            if (analysisFailure != null || app.analysisNotice != null)
+                              AppButton(
+                                label: 'Dismiss',
+                                tone: ButtonTone.ghost,
+                                dense: true,
+                                onPressed: app.clearAnalysisNotice,
+                              ),
+                          ],
+                        ),
+                        if (app.analysisNotice != null) ...[
+                          const SizedBox(height: Insets.sm),
+                          Callout(
+                            key: const ValueKey('analysis-notice'),
+                            tone: CalloutTone.info,
+                            text: app.analysisNotice!,
+                            dense: true,
+                          ),
+                        ],
+                        if (analysisFailure != null) ...[
+                          const SizedBox(height: Insets.sm),
+                          Callout(
+                            key: const ValueKey('analysis-failure'),
+                            tone: analysisFailure.kind == MizanFailureKind.badRequest ? CalloutTone.warn : CalloutTone.danger,
+                            title: analysisFailure.title,
+                            text: analysisFailure.detail == null
+                                ? analysisFailure.explanation
+                                : '${analysisFailure.explanation} Backend said: ${analysisFailure.detail}',
+                            dense: true,
+                          ),
+                          if (app.analysisChoices.isNotEmpty) ...[
+                            const SizedBox(height: Insets.sm),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final t in app.analysisChoices)
+                                  AppButton(
+                                    key: ValueKey('analysis-pick-$t'),
+                                    label: app.myStockTickers.contains(t) ? '$t (yours)' : t,
+                                    tone: ButtonTone.secondary,
+                                    dense: true,
+                                    onPressed: busy
+                                        ? null
+                                        : () {
+                                            _ticker.text = t;
+                                            _analyse();
+                                          },
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                        const SizedBox(height: Insets.md),
+                        const Hairline(),
+                        const SizedBox(height: Insets.md),
+                        Text(
+                          'Or set the debate up yourself',
+                          style: AppType.body(c.inkFaint, size: 11.5, weight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: Insets.sm),
                         FieldPair(
                           first: EntryField(
                             key: const ValueKey('debate-ticker'),
@@ -263,8 +388,11 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
                                   'press Run debate to see the failure.',
                               onPressed: app.isDebating ? null : () => _ticker.text = 'ZZZZ',
                             ),
+                            const _SavedDebates(),
                             Text(
+                              'Runs on ${app.modelBackend.label} models (change under AI models in the menu). '
                               'Three model calls or more; the app stops waiting at 10 minutes.',
+                              key: const ValueKey('debate-backend-note'),
                               style: AppType.body(c.inkFaint, size: 11.5),
                             ),
                           ],
@@ -303,6 +431,11 @@ class _LiveDebateSectionState extends State<LiveDebateSection> {
             },
           ),
         ),
+        for (final (key, text) in [('debate-save-error', app.debateSaveError), ('saved-debates-error', app.savedDebatesError)])
+          if (text != null) ...[
+            const SizedBox(height: Insets.sm),
+            Text(text, key: ValueKey(key), style: AppType.body(c.negative, size: 12, height: 1.45)),
+          ],
       ],
     );
   }
@@ -983,6 +1116,112 @@ class _Judge extends StatelessWidget {
   }
 }
 
+/// The user's saved debates (`debate_sessions` in Supabase mode, memory in
+/// demo mode): one line here, the list in a dialog (open one again or delete
+/// it), so the page does not grow with every run.
+class _SavedDebates extends StatelessWidget {
+  const _SavedDebates();
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.app;
+    return AppButton(
+      key: const ValueKey('saved-debates-open'),
+      label: 'Saved debates (${app.savedDebates.length})',
+      dense: true,
+      tone: ButtonTone.ghost,
+      icon: Icons.history_rounded,
+      tooltip: app.isDemoMode
+          ? 'Debates you ran in this demo session (kept in memory).'
+          : 'Every finished debate is saved to your account with the models that ran it.',
+      onPressed: () => showDialog<void>(context: context, builder: (_) => const _SavedDebatesDialog()),
+    );
+  }
+}
+
+class _SavedDebatesDialog extends StatelessWidget {
+  const _SavedDebatesDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final app = context.app;
+    final saved = app.savedDebates;
+    return Dialog(
+      backgroundColor: c.surface,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620, maxHeight: 560),
+        child: Padding(
+          padding: const EdgeInsets.all(Insets.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionHeading(
+                title: 'Saved debates',
+                eyebrow: app.isDemoMode ? 'This session only' : 'Your account',
+                size: 17,
+              ),
+              const SizedBox(height: Insets.sm),
+              if (app.savedDebatesError != null)
+                Text(app.savedDebatesError!, style: AppType.body(c.negative, size: 12, height: 1.45)),
+              if (saved.isEmpty)
+                Text('None yet. Run a debate and it appears here.', style: AppType.body(c.inkFaint, size: 12)),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final d in saved)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${d.ticker} · as of ${isoDate(d.asOf)} · ${d.horizonDays}d · ${d.level} · ${d.backend.label}'
+                                ' · ${d.finalDirection ?? 'no call'}${d.abstained == true ? ' (hold)' : ''}'
+                                '${d.faithComposite == null ? '' : ' · faithfulness ${d.faithComposite!.toStringAsFixed(2)}'}',
+                                style: AppType.body(c.ink, size: 12.5),
+                              ),
+                            ),
+                            AppButton(
+                              key: ValueKey('saved-open-${d.runId}'),
+                              label: 'Open',
+                              dense: true,
+                              tone: ButtonTone.ghost,
+                              onPressed: app.isDebating
+                                  ? null
+                                  : () {
+                                      app.showSavedDebate(d);
+                                      Navigator.of(context).pop();
+                                    },
+                            ),
+                            AppButton(
+                              key: ValueKey('saved-delete-${d.runId}'),
+                              label: 'Delete',
+                              dense: true,
+                              tone: ButtonTone.ghost,
+                              onPressed: () => app.deleteSavedDebate(d),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: Insets.sm),
+              Align(
+                alignment: Alignment.centerRight,
+                child: AppButton(label: 'Close', dense: true, onPressed: () => Navigator.of(context).pop()),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DebateDetails extends StatelessWidget {
   const _DebateDetails({required this.result, required this.startedAt});
 
@@ -1029,10 +1268,12 @@ class _DebateDetails extends StatelessWidget {
           ),
           if (run.snapshot.isNotEmpty)
             DetailRow(label: 'Evidence snapshot', value: run.snapshot, mono: true, help: backend),
-          if (run.model.isNotEmpty)
+          if (app.debateRequest?.backend != null)
+            DetailRow(label: 'AI models', value: ModelBackend.fromId(app.debateRequest!.backend).label),
+          if (run.model.isNotEmpty || run.provider.isNotEmpty)
             DetailRow(
               label: 'Model',
-              value: '${run.provider.isEmpty ? '' : '${run.provider} · '}${run.model}',
+              value: '${run.provider.isEmpty ? '' : '${run.provider} · '}${run.model.isEmpty ? 'CLI default' : run.model}',
               mono: true,
               help: backend,
             ),

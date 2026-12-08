@@ -98,3 +98,38 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
 - **Enforced by:** `AppConfig.debateApiBase` in `lib/core/config.dart`; `MizanApi.debate` / `faithfulness`;
   `MizanApiFailure.fromDebateStatus` (404 "Not Found" = no debate route, 404 = unknown ticker or no report, 422, 502, 503).
 
+## D15. A menu switch picks which models run the debate agents: Local, Claude or Codex; choice and debates saved per user (Shahzeb, 2026-12-05)
+- **Decision:** an "AI models" switch (Local / Claude / Codex) at the bottom of the side menu (and the phone drawer), in
+  Settings ("AI models for debates", with what the debate service has set up) and in the command palette. The choice is
+  sent with every debate as `backend`; the backend (trader D41) runs bull, bear, judge and every faithfulness call on it.
+  Claude and Codex run through the Claude Code and Codex CLI logins (Pro plans) on the machine that runs the debate
+  service; the app never sees those credentials. Default: Local, so nothing changes for an existing user.
+- **Storage:** `profiles.model_backend` and a new `debate_sessions` table (one row per finished debate: summary columns,
+  the backend's whole reply in `payload`, RLS `user_id = auth.uid()`), migration `20261205000005`. Every finished debate is
+  saved; "Saved debates (n)" on the Agents page opens them again or deletes them. In demo mode both live in memory.
+- **Failures shown:** a choice that cannot be saved rolls back with "Not saved: ..."; a debate that cannot be saved is
+  still shown with "This debate was not saved to your account: ..."; saved debates that cannot be loaded say so.
+- **Checked:** 13 new tests (`test/model_backend_test.dart`), 485 passed overall; web build opened in headless Chromium:
+  switch set to Claude, debate run against the real debate service with a stand-in Claude CLI, run details showing
+  `claude_cli · sonnet`, "Saved debates (1)". **Not checked:** the migration was not applied to the real Supabase project
+  from here, and no real Claude or Codex model answered.
+
+## D16. Two search bars on the Agents page: Market data and Analysis, each sending the other kind of question across (Shahzeb, 2026-12-05)
+- **Decision:** "Market data" (`POST /lookup` on the debate service, trader D42) answers data questions cheaply: dated prices
+  with their evidence ids and source, announcements and results, a summary written by the backend's code, and one short model
+  answer on the menu's AI models with each cited id checked (ids not in the data marked "Not in the data"). The model's own
+  background knowledge is shown in its own box, "Model knowledge, not from our data". "Analysis" runs the bull / bear / judge
+  debate with the faithfulness checks (D14) on the stock the question names, else the ticker field, else it asks which (the
+  user's own stocks first).
+- **Redirect:** the debate service decides with rules (`POST /route`, no model call). An analysis typed in Market data is not
+  looked up; a card says why and offers "Send to analysis" (one click, because a debate costs several model calls) or
+  "Answer from data anyway". A data question typed in Analysis is answered under Market data at once, with the reason shown.
+- **Calls:** only through `lib/services/mizan_api.dart` (`route`, `lookup`), to the debate service URL; demo mode sends nothing.
+- **Checked:** 22 tests (`test/search_test.dart`, on replies recorded from the real service); the web build in headless
+  Chromium against the debate service with a stand-in Codex CLI. **Not checked:** no real Claude or Codex answer.
+
+
+## D17. Codex reasoning effort selector (Shahzeb, 2026-12-08)
+- **Decision:** when the AI-models switch is on Codex, an effort control (Default, Low, Medium, High) appears under it and in Settings. The value is sent as `effort` with each debate and each Market data lookup (Codex only; never with Claude or Local; "Default" sends nothing). It is kept for the session, not saved to the account (no migration). The run details already show the model the backend recorded, which now includes the effort.
+- **Reason:** a high-effort Codex debate took about 160 s; lower effort is faster and cheaper, and the report can compare them.
+- **Not checked:** against a real Codex; whether quality holds at low effort. Backend side: trader D43.

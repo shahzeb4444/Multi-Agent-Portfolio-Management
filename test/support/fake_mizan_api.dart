@@ -113,7 +113,113 @@ class FakeMizanApi implements MizanApi {
     if (f != null) throw f;
     return FaithfulnessResult.fromJson(recordedBody('faithfulness_ok'));
   }
+
+  /// What `GET /model/backends` answers; [backendsFailure] makes it fail.
+  List<BackendStatus> backendList = const [
+    BackendStatus(backend: ModelBackend.local, provider: 'ollama', model: 'qwen3:8b', configured: true, isDefault: true),
+    BackendStatus(backend: ModelBackend.claude, provider: 'claude_cli', model: 'sonnet', configured: true),
+    BackendStatus(backend: ModelBackend.codex, provider: 'codex_cli', model: '', configured: false,
+        problem: "'codex' is not on PATH."),
+  ];
+  MizanApiFailure? backendsFailure;
+  int backendsCalls = 0;
+
+  @override
+  Future<List<BackendStatus>> backends() async {
+    backendsCalls++;
+    final f = backendsFailure;
+    if (f != null) throw f;
+    return backendList;
+  }
+
+  /// What `POST /route` answers; by default a rule like the backend's:
+  /// "should", "buy", "sell", "hold" or "my" make it an analysis.
+  Future<RouteResult> Function(String text)? onRoute;
+  MizanApiFailure? routeFailure;
+  final List<String> routes = [];
+
+  @override
+  Future<RouteResult> route(String text) async {
+    routes.add(text);
+    final f = routeFailure;
+    if (f != null) throw f;
+    final custom = onRoute;
+    return custom != null ? custom(text) : sampleRoute(text);
+  }
+
+  /// Answers each lookup; by default [sampleLookup] (or a redirect for an
+  /// analysis question without force).
+  Future<LookupResult> Function(LookupRequest request)? onLookup;
+  MizanApiFailure? lookupFailure;
+  Completer<void>? holdLookup;
+  final List<LookupRequest> lookups = [];
+
+  @override
+  Future<LookupResult> lookup(LookupRequest request, {Future<void>? cancel}) async {
+    lookups.add(request);
+    final gate = holdLookup;
+    if (gate != null) {
+      var cancelled = false;
+      await Future.any([
+        gate.future,
+        if (cancel != null) cancel.then((_) => cancelled = true),
+      ]);
+      if (cancelled) throw MizanApiFailure.cancelled();
+    }
+    final f = lookupFailure;
+    if (f != null) throw f;
+    final custom = onLookup;
+    if (custom != null) return custom(request);
+    final r = sampleRoute(request.text);
+    if (r.route == SearchRoute.analysis && !request.force) {
+      return LookupResult(route: r, redirectToAnalysis: true, warning: sampleWarning);
+    }
+    return sampleLookup(ticker: request.ticker ?? (r.tickers.isEmpty ? 'OGDC' : r.tickers.first), route: r);
+  }
 }
+
+const sampleWarning = 'Test warning: this is AI and can be wrong.';
+
+/// Test data only: the fake's routing rule.
+RouteResult sampleRoute(String text) {
+  final analysis = RegExp(r'\b(should|buy|sell|hold|my)\b', caseSensitive: false).hasMatch(text);
+  final tickers = [
+    for (final m in RegExp(r'\b(OGDC|HBL|SYS|MEBL)\b').allMatches(text)) m.group(0)!,
+  ];
+  return RouteResult(
+    route: analysis ? SearchRoute.analysis : SearchRoute.lookup,
+    reason: analysis ? 'Test reason: it asks what to do.' : 'Test reason: it asks for data.',
+    tickers: tickers,
+  );
+}
+
+/// Test data only: two days of prices, one item, one backed and one
+/// unbacked claim, and one line of model knowledge.
+LookupResult sampleLookup({String ticker = 'OGDC', RouteResult? route}) => LookupResult(
+      route: route ?? const RouteResult(route: SearchRoute.lookup, reason: 'Test reason: it asks for data.'),
+      ticker: ticker,
+      company: 'Test Company Ltd',
+      asOf: '2026-10-20',
+      windowDays: 2,
+      prices: const [
+        PriceRow(id: 'P1', date: '2026-10-17', open: 100, high: 102, low: 99, close: 101, volume: 1000, source: 'Test prices'),
+        PriceRow(id: 'P2', date: '2026-10-20', open: 101, high: 104, low: 100, close: 103.5, volume: 1500, source: 'Test prices'),
+      ],
+      items: const [
+        LookupItem(id: 'N1', date: '2026-10-18', kind: 'announcement', source: 'Test exchange', text: 'Test notice.'),
+      ],
+      summary: 'Test summary: close 103.50 on 2026-10-20 [P2].',
+      answer: 'Test answer: it closed at 103.50.',
+      claims: const [
+        LookupClaim(text: 'Test claim: close 103.50.', evidenceIds: ['P2']),
+        LookupClaim(text: 'Test claim: made-up id.', evidenceIds: ['P2'], unverifiedIds: ['Z9']),
+      ],
+      generalKnowledge: const ['Test background: a large company.'],
+      provider: 'codex_cli',
+      model: 'test-model',
+      warning: sampleWarning,
+      note: 'Test note: general knowledge is not from our data.',
+    );
 
 /// A recorded reply of the FaithfulTrader API (`test/fixtures/debate/`),
 /// made with a scripted fake model on a synthetic Mizan snapshot by

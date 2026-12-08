@@ -30,6 +30,7 @@ The anon key alone reads nothing. `seed_demo_portfolio()` is `security invoker`,
 | `holdings`, `liabilities`, `goals`, `committees` | own rows | own rows | own rows | own rows |
 | `activity_log` | own rows | own rows | none | none (add-only) |
 | `net_worth_snapshots` | own rows | own rows | own rows | none |
+| `debate_sessions` | own rows | own rows | none | own rows |
 
 ## Tables
 
@@ -183,3 +184,10 @@ Returns `jsonb`: `{"seeded": true, "holdings": 28, "liabilities": 2, "committees
 - The fixed demo date `kToday` is used only in demo mode.
 - The anon key is public by design; security comes from row-level security, so every new table needs its policies in
   the same migration.
+
+### `debate_sessions` and `profiles.model_backend` (D15, migration 000005)
+`profiles.model_backend` text, `local` | `claude` | `codex`, default `local`: the AI-models switch.
+`debate_sessions`: one row per finished debate. `run_id` (the debate service's id, unique per user), `ticker`, `as_of`,
+`horizon_days` (1, 2, 5), `level` (L0-L2), `backend`, `provider`, `model`, `plain_direction`, `final_direction`,
+`final_confidence` (0-1), `abstained`, `faith_composite` (0-1), `payload` (the whole `POST /debate` reply, jsonb),
+`created_at`. RLS: select, insert and delete own rows.

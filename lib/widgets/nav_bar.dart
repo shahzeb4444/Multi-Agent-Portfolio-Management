@@ -7,6 +7,7 @@ import '../theme/formatters.dart';
 import '../data/demo_data.dart';
 import '../models/models.dart';
 import 'common_widgets.dart';
+import 'model_backend_switch.dart';
 
 /// Navigation callback shared by every page. The optional arguments let one
 /// page deep-link into a specific part of another — an insight opening the
@@ -100,6 +101,11 @@ class NavRail extends StatelessWidget {
                 ],
               ],
             ),
+          ),
+          // The main-menu switch for which models run the debate agents (D15).
+          Padding(
+            padding: EdgeInsets.fromLTRB(expanded ? 16 : 10, 8, expanded ? 16 : 10, expanded ? 4 : 14),
+            child: ModelBackendSwitch(expanded: expanded),
           ),
           if (expanded)
             Padding(

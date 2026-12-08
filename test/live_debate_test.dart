@@ -85,7 +85,7 @@ void main() {
     expect(api.debates, isEmpty);
   });
 
-  testWidgets('the request carries the form: ticker, date, horizon and level', (tester) async {
+  testWidgets('the request carries the form: ticker, date, horizon, level and the menu backend', (tester) async {
     final api = FakeMizanApi();
     await _pump(tester, _live(api));
     await tester.tap(find.text('5 days'));
@@ -99,6 +99,7 @@ void main() {
       'horizon_days': 5,
       'faithful': true,
       'level': 'L2',
+      'backend': 'local',
     });
   });
 

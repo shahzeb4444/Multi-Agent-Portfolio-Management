@@ -6,10 +6,14 @@ import 'package:http/http.dart' as http;
 import '../data/demo_data.dart';
 import '../models/ask.dart';
 import '../models/debate.dart';
+import '../models/model_backend.dart';
 import '../models/models.dart';
+import '../models/search.dart';
 
 export '../models/ask.dart';
 export '../models/debate.dart';
+export '../models/model_backend.dart';
+export '../models/search.dart';
 
 /// The one place the app talks to the agent backend (CLAUDE.md, D12). The
 /// backend owns the contract: `POST /ask`, `GET /tickers`, `GET /health`, and
@@ -44,6 +48,19 @@ abstract class MizanApi {
 
   /// The stored faithfulness report of debate [runId].
   Future<FaithfulnessResult> faithfulness(String runId);
+
+  /// `GET /model/backends` on the debate service: which of Local, Claude and
+  /// Codex are set up there.
+  Future<List<BackendStatus>> backends();
+
+  /// `POST /route` on the debate service: whether [text] is a data lookup or
+  /// an analysis (rules, no model call; D16).
+  Future<RouteResult> route(String text);
+
+  /// `POST /lookup` on the debate service: dated facts from the snapshot and
+  /// a short model answer. An analysis question comes back with
+  /// [LookupResult.redirectToAnalysis] unless [LookupRequest.force] is set.
+  Future<LookupResult> lookup(LookupRequest request, {Future<void>? cancel});
 }
 
 /// What `GET /health` said. Its body is not specified in the contract
@@ -238,6 +255,41 @@ class MizanApiFailure implements Exception {
     };
   }
 
+  /// Maps an error status of `POST /route` or `POST /lookup` (D16).
+  factory MizanApiFailure.fromSearchStatus(int status, String? detail, {Uri? base}) => switch (status) {
+        404 when detail == null || detail == 'Not Found' => MizanApiFailure(
+            MizanFailureKind.debateServiceMissing,
+            'Search not available',
+            'The debate service${base == null ? '' : ' at $base'} answered but has no search route. '
+                'Update the backend to a version with POST /lookup (trader D42).',
+            detail: detail,
+            statusCode: status,
+          ),
+        404 => MizanApiFailure(
+            MizanFailureKind.unknownTicker,
+            'Unknown stock',
+            'The data has no stock by that name. Use a PSX ticker such as OGDC, or pick one.',
+            detail: detail,
+            statusCode: status,
+          ),
+        422 => MizanApiFailure(
+            MizanFailureKind.badRequest,
+            'Search not accepted',
+            'Name one stock in the question (ticker or company name), and a date no later than '
+                'the newest data.',
+            detail: detail,
+            statusCode: status,
+          ),
+        503 => MizanApiFailure(
+            MizanFailureKind.modelUnavailable,
+            'Data not available',
+            'The debate service is up but this stock is not in its data snapshot.',
+            detail: detail,
+            statusCode: status,
+          ),
+        _ => MizanApiFailure.fromDebateStatus(status, detail, base: base),
+      };
+
   final MizanFailureKind kind;
 
   /// A few words, for a heading.
@@ -293,6 +345,7 @@ class HttpMizanApi implements MizanApi {
     this.askTimeout = const Duration(seconds: 120),
     this.lookupTimeout = const Duration(seconds: 15),
     this.debateTimeout = const Duration(minutes: 10),
+    this.searchTimeout = const Duration(minutes: 3),
   })  : _base = baseUrl,
         _debateBase = debateUrl ?? baseUrl,
         _client = client ?? http.Client();
@@ -311,6 +364,10 @@ class HttpMizanApi implements MizanApi {
 
   /// For `/tickers` and `/health`, which do not run the model.
   final Duration lookupTimeout;
+
+  /// For `POST /lookup`: one short model call (a CLI model can take a
+  /// minute). Not measured on a real model yet [to confirm].
+  final Duration searchTimeout;
 
   @override
   bool get isLive => true;
@@ -375,6 +432,38 @@ class HttpMizanApi implements MizanApi {
     }
   }
 
+  @override
+  Future<List<BackendStatus>> backends() async {
+    final body = await _call('GET', 'model/backends', timeout: lookupTimeout, debate: true);
+    try {
+      return BackendStatus.listFromJson(body);
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
+  @override
+  Future<RouteResult> route(String text) async {
+    final body = await _call('POST', 'route',
+        body: {'text': text.trim()}, timeout: lookupTimeout, debate: true, search: true);
+    try {
+      return RouteResult.fromJson(body);
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
+  @override
+  Future<LookupResult> lookup(LookupRequest request, {Future<void>? cancel}) async {
+    final body = await _call('POST', 'lookup',
+        body: request.toJson(), timeout: searchTimeout, cancel: cancel, debate: true, search: true);
+    try {
+      return LookupResult.fromJson(body);
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
   /// Sends one request and returns its decoded JSON body, or throws a
   /// [MizanApiFailure]. A timeout or [cancel] also aborts the request, so the
   /// browser does not keep waiting for it. [debate] sends it to the debate
@@ -387,6 +476,7 @@ class HttpMizanApi implements MizanApi {
     Future<void>? cancel,
     bool debate = false,
     bool report = false,
+    bool search = false,
   }) async {
     final base = debate ? _debateBase : _base;
     final abort = Completer<void>();
@@ -429,7 +519,9 @@ class HttpMizanApi implements MizanApi {
     final text = utf8.decode(response.bodyBytes, allowMalformed: true);
     if (response.statusCode != 200) {
       final detail = errorDetail(text);
-      throw debate
+      throw search
+          ? MizanApiFailure.fromSearchStatus(response.statusCode, detail, base: base)
+          : debate
           ? MizanApiFailure.fromDebateStatus(response.statusCode, detail, base: base, report: report)
           : MizanApiFailure.fromStatus(response.statusCode, detail);
     }
@@ -472,6 +564,16 @@ class DemoMizanApi implements MizanApi {
 
   @override
   Future<FaithfulnessResult> faithfulness(String runId) async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<List<BackendStatus>> backends() async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<RouteResult> route(String text) async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<LookupResult> lookup(LookupRequest request, {Future<void>? cancel}) async =>
+      throw MizanApiFailure.notConfigured();
 }
 
 /// The equities in the demo portfolio, as tickers.

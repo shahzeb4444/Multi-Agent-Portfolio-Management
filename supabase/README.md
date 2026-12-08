@@ -12,6 +12,7 @@
      `usd_pkr`, `policy_rate`, `rates_updated_at`), D10.
   4. `20261015000004_net_worth_snapshots.sql`: `net_worth_snapshots` with `unique (user_id, snapshot_date)` and RLS
      (select, insert, update own; no delete), D11.
+  5. `20261205000005_model_backend_and_debates.sql`: `profiles.model_backend` (local, claude, codex; default local) and `debate_sessions` (saved debates, payload jsonb) with RLS (D15). Additive; apply in the SQL editor.
 
 ## Notes for the app
 - Inserts can omit `user_id`; it defaults to `auth.uid()`.

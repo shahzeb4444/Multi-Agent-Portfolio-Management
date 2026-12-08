@@ -1,3 +1,4 @@
+import '../models/model_backend.dart';
 import '../models/models.dart';
 import '../models/profile.dart';
 
@@ -234,6 +235,53 @@ DbRow activityToRow(ActivityEntry e) => {'message': e.message.trim()};
 // --- dates ------------------------------------------------------------------
 
 /// A `timestamptz` value, sent as UTC ISO 8601.
+// --- debate_sessions (D15) ---------------------------------------------------
+
+/// The backend choice in a `profiles` row; a missing column (migration 5 not
+/// applied) or an unknown value is Local.
+ModelBackend modelBackendFromProfileRow(DbRow row) => ModelBackend.fromId(row['model_backend']);
+
+SavedDebate savedDebateFromRow(DbRow row) {
+  const t = 'debate_sessions';
+  final payload = row['payload'];
+  if (payload is! Map) throw const FormatException('debate_sessions.payload is missing or not an object');
+  return SavedDebate(
+    id: _string(row, t, 'id'),
+    runId: _string(row, t, 'run_id'),
+    ticker: _string(row, t, 'ticker'),
+    asOf: parseDate(row['as_of'], '$t.as_of'),
+    horizonDays: _int(row, t, 'horizon_days'),
+    level: _string(row, t, 'level'),
+    backend: ModelBackend.fromId(row['backend']),
+    provider: _stringOr(row, t, 'provider', ''),
+    model: _stringOr(row, t, 'model', ''),
+    plainDirection: _stringOrNull(row, t, 'plain_direction'),
+    finalDirection: _stringOrNull(row, t, 'final_direction'),
+    finalConfidence: _doubleOrNull(row, t, 'final_confidence'),
+    abstained: row['abstained'] is bool ? row['abstained'] as bool : null,
+    faithComposite: _doubleOrNull(row, t, 'faith_composite'),
+    payload: Map<String, Object?>.from(payload),
+    createdAt: row['created_at'] == null ? null : parseTimestamp(row['created_at'], '$t.created_at'),
+  );
+}
+
+DbRow savedDebateToRow(SavedDebate d) => {
+      'run_id': d.runId,
+      'ticker': d.ticker,
+      'as_of': formatDate(d.asOf),
+      'horizon_days': d.horizonDays,
+      'level': d.level,
+      'backend': d.backend.id,
+      'provider': d.provider,
+      'model': d.model,
+      'plain_direction': d.plainDirection,
+      'final_direction': d.finalDirection,
+      'final_confidence': d.finalConfidence,
+      'abstained': d.abstained,
+      'faith_composite': d.faithComposite,
+      'payload': d.payload,
+    };
+
 String formatTimestamp(DateTime t) => t.toUtc().toIso8601String();
 
 /// Reads a `timestamptz` value (ISO 8601 with an offset) as local time.
