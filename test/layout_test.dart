@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:portfolio_app/app/app_shell.dart';
 import 'package:portfolio_app/core/app_state.dart';
 import 'package:portfolio_app/data/demo_data.dart';
+import 'package:portfolio_app/data/repository.dart';
 import 'package:portfolio_app/data/supabase_mappers.dart';
 import 'package:portfolio_app/data/supabase_repository.dart';
 import 'package:portfolio_app/main.dart' show sessionRefusedNotice;
@@ -453,11 +454,18 @@ void main() {
             expect(find.byKey(const ValueKey('live-ask')), findsOneWidget, reason: what);
             var seen = find.byKey(ValueKey(mustSee)).evaluate().isNotEmpty;
             final scroll = find.byKey(const Key('agents-page-scroll'));
-            for (var i = 0; i < 12; i++) {
+            // Scroll to the end of the page (the advisor sections, plan F2,
+            // made it longer than 12 drags on a phone).
+            final position = tester
+                .state<ScrollableState>(find.descendant(of: scroll, matching: find.byType(Scrollable)).first)
+                .position;
+            for (var i = 0; i < 80; i++) {
+              final before = position.pixels;
               await tester.drag(scroll, const Offset(0, -600), warnIfMissed: false);
               await tester.pump(const Duration(milliseconds: 100));
               expect(tester.takeException(), isNull, reason: reason('scrolled ${i + 1}'));
               seen = seen || find.byKey(ValueKey(mustSee)).evaluate().isNotEmpty;
+              if (i >= 11 && position.pixels == before) break;
             }
             expect(seen, isTrue, reason: '$what: $mustSee was never built');
           }
@@ -533,6 +541,145 @@ void main() {
           expect(find.byKey(const ValueKey('evidence-dialog')), findsOneWidget);
           expect(tester.takeException(), isNull,
               reason: 'evidence dialog overflowed at ${entry.key} (${brightness.name})');
+        });
+      }
+    }
+  });
+
+  group('advisor Q2 and Q3 lay out cleanly (plan F2)', () {
+    final clock = DateTime(2026, 12, 9, 10);
+
+    Holding stock(String ticker, double shares, double invested) => Holding(
+          id: 'h-${ticker.toLowerCase()}',
+          name: ticker,
+          subtitle: '$ticker Ltd',
+          assetClass: AssetClass.equity,
+          value: shares * 100,
+          invested: invested,
+          valuationSource: ValuationSource.manual,
+          liquidity: Liquidity.days,
+          lastPriced: DateTime(2026, 12, 1),
+          quantity: shares,
+          unit: 'shares',
+          unitPrice: 100,
+          ticker: ticker,
+        );
+
+    Future<AppState> account(FakeMizanApi api, {Duration poll = Duration.zero}) async {
+      final s = AppState(repository: DemoRepository(), agentApi: api, starterPollInterval: poll, clock: () => clock);
+      for (final h in [stock('OGDC', 800, 96000), stock('HUBC', 300, 27000), stock('LUCK', 100, 60000), stock('KEL', 2000, 10000)]) {
+        await s.addManualHolding(h);
+      }
+      return s;
+    }
+
+    const stockQ = StockAdviceRequest(
+        ticker: 'OGDC', risk: RiskProfile.balanced, goal: 'growth', horizon: InvestHorizon.oneToThree, newCashPkr: 100000);
+    PortfolioAdviceRequest reviewQ(AppState s, {String? goal = 'growth'}) => PortfolioAdviceRequest(
+        holdings: s.advisorHoldings.request, newCashPkr: 2000000, riskLevel: 'Balanced', goal: goal, horizon: '1_3y');
+
+    StockAdviceReply nothingRecommended() {
+      final body = recordedAdvisorFile('stock_finished_weak')['body']! as Map<String, Object?>;
+      final advice = Map<String, Object?>.of(body['advice']! as Map<String, Object?>);
+      final plan = Map<String, Object?>.of(advice['plan']! as Map<String, Object?>)
+        ..['recommended'] = null
+        ..['recommendation_reason'] = 'No option fits the band with a passing debate.';
+      plan['options'] = [for (final o in plan['options']! as List) {...(o as Map<String, Object?>), 'recommended': false}];
+      return StockAdviceReply.fromJson({...body, 'advice': {...advice, 'plan': plan}});
+    }
+
+    final longDetail = 'No close in the last 30 days for OGDC in snapshot mizan-2026-12-08; ${'x' * 140}';
+
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          /// Lays out [state] on the Agents page and scrolls to the end;
+          /// every key in [mustSee] has to be built on the way.
+          Future<void> check(String what, AppState state, List<String> mustSee) async {
+            String reason(String step) => 'advisor $what ($step) overflowed at ${entry.key} (${brightness.name})';
+            await tester.pumpWidget(const SizedBox());
+            await _pumpApp(tester, AppShell(initial: Destination.agents, onExit: () {}),
+                size: entry.value, brightness: brightness, state: state);
+            await tester.pump(const Duration(milliseconds: 300));
+            expect(tester.takeException(), isNull, reason: reason('top'));
+            final seen = <String>{};
+            void look() => seen.addAll(mustSee.where((k) => find.byKey(ValueKey(k)).evaluate().isNotEmpty));
+            look();
+            final scroll = find.byKey(const Key('agents-page-scroll'));
+            final position = tester
+                .state<ScrollableState>(find.descendant(of: scroll, matching: find.byType(Scrollable)).first)
+                .position;
+            for (var i = 0; i < 80; i++) {
+              final before = position.pixels;
+              await tester.drag(scroll, const Offset(0, -700), warnIfMissed: false);
+              await tester.pump(const Duration(milliseconds: 100));
+              expect(tester.takeException(), isNull, reason: reason('scrolled ${i + 1}'));
+              look();
+              if (position.pixels == before) break;
+            }
+            expect(seen, mustSee.toSet(), reason: '$what: some keys were never built');
+          }
+
+          await check('before a question', await account(FakeMizanApi()),
+              ['stock-advice', 'stock-holdings-note', 'review-holdings-note']);
+
+          // The code answers while the checks run, and the review's questions.
+          final runningApi = FakeMizanApi()
+            ..stockJobReplies = [recordedStock('stock_running')]
+            ..onPortfolio = ((_) async => recordedPortfolio('portfolio_needs_intake'));
+          final running = await account(runningApi, poll: const Duration(hours: 1));
+          unawaited(running.requestStockAdvice(stockQ));
+          await running.requestPortfolioReview(reviewQ(running, goal: null));
+          await check('running', running,
+              ['stock-running', 'choice-opt-move_to_candidate-waiting', 'review-intake', 'intake-goal-balanced']);
+          running.stopStockAdvice();
+          await tester.pump(const Duration(hours: 1));
+
+          // Both final; the review applied, with the top-up note.
+          final finalApi = FakeMizanApi()..portfolioJobReplies = [recordedPortfolio('portfolio_finished')];
+          // Real timers for the set-up: the 0 s job checks never fire on the
+          // test's fake clock.
+          final done = (await tester.runAsync(() async {
+            final s = await account(finalApi);
+            await s.requestStockAdvice(stockQ);
+            await s.requestPortfolioReview(reviewQ(s));
+            await s.applyPortfolioCandidate(s.portfolioReview!.plan.recommendedCandidate!);
+            return s;
+          }))!;
+          await check('final and applied', done, [
+            'choice-opt-exit_split-recommended',
+            'choice-opt-exit_split-trade-0',
+            'stock-explanation',
+            'choice-cand-balanced-topup',
+            'review-applied',
+            'review-apply',
+          ]);
+
+          // A refused stock question with a long reason; a review that left
+          // trades unchecked.
+          final mixedApi = FakeMizanApi()
+            ..stockFailure = MizanApiFailure.fromAdviceStatus(503, longDetail, route: AdviceRoute.stock)
+            ..portfolioJobReplies = [recordedPortfolio('portfolio_not_fully_checked')];
+          final mixed = (await tester.runAsync(() async {
+            final s = await account(mixedApi);
+            await s.requestStockAdvice(stockQ);
+            await s.requestPortfolioReview(reviewQ(s));
+            return s;
+          }))!;
+          await check('failure and not fully checked', mixed,
+              ['stock-failure', 'review-check-more', 'choice-cand-balanced-pending']);
+
+          // Nothing recommended; a review whose job failed on the model.
+          final emptyApi = FakeMizanApi()
+            ..onStock = ((_) async => nothingRecommended())
+            ..portfolioJobReplies = [recordedPortfolio('portfolio_failed')];
+          final empty = (await tester.runAsync(() async {
+            final s = await account(emptyApi);
+            await s.requestStockAdvice(stockQ);
+            await s.requestPortfolioReview(reviewQ(s));
+            return s;
+          }))!;
+          await check('nothing recommended, failed job', empty, ['stock-recommendation', 'review-job-failed']);
         });
       }
     }
