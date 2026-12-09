@@ -1,0 +1,65 @@
+{
+ "case": "portfolio_needs_intake",
+ "method": "POST",
+ "path": "/advise/portfolio",
+ "request": {
+  "horizon": "1_3y",
+  "holdings": [
+   {
+    "ticker": "OGDC",
+    "lots": 800,
+    "avg_cost_pkr": 120.0
+   },
+   {
+    "ticker": "HUBC",
+    "lots": 300,
+    "avg_cost_pkr": 90.0
+   },
+   {
+    "ticker": "LUCK",
+    "lots": 100,
+    "avg_cost_pkr": 600.0
+   },
+   {
+    "ticker": "KEL",
+    "lots": 2000,
+    "avg_cost_pkr": 5.0
+   }
+  ],
+  "cash_pkr": 50000,
+  "new_cash_pkr": 2000000
+ },
+ "status": 200,
+ "body": {
+  "needs_intake": true,
+  "missing": [
+   "risk_level",
+   "goal"
+  ],
+  "questions": [
+   {
+    "field": "risk_level",
+    "text": "Which risk level should this review use?",
+    "options": [
+     "Conservative",
+     "Balanced",
+     "Growth"
+    ],
+    "note": "Your profile's level is the default; a different level applies to this review only."
+   },
+   {
+    "field": "goal",
+    "text": "What is the main goal of this money?",
+    "options": [
+     "growth",
+     "income",
+     "stability",
+     "preserve",
+     "balanced"
+    ],
+    "note": ""
+   }
+  ],
+  "warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice."
+ }
+}

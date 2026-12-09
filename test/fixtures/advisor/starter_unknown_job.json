@@ -1,0 +1,10 @@
+{
+ "case": "starter_unknown_job",
+ "method": "GET",
+ "path": "/advise/jobs/nope",
+ "request": null,
+ "status": 404,
+ "body": {
+  "detail": "no advice job 'nope' (jobs are kept in memory until the server restarts)"
+ }
+}

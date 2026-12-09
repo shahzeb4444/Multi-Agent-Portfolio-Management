@@ -1,0 +1,39 @@
+{
+ "case": "stock_bad_input",
+ "method": "POST",
+ "path": "/advise/stock",
+ "request": {
+  "ticker": "OGDC",
+  "horizon": "1_3y",
+  "risk_level": "Balanced",
+  "goal": "balanced",
+  "holdings": [
+   {
+    "ticker": "OGDC",
+    "lots": 800,
+    "avg_cost_pkr": 120.0
+   },
+   {
+    "ticker": "HUBC",
+    "lots": 300,
+    "avg_cost_pkr": 90.0
+   },
+   {
+    "ticker": "KEL",
+    "lots": 2000,
+    "avg_cost_pkr": 5.0
+   },
+   {
+    "ticker": "OGDC",
+    "lots": 800,
+    "avg_cost_pkr": 120.0
+   }
+  ],
+  "cash_pkr": 50000,
+  "new_cash_pkr": 100000
+ },
+ "status": 422,
+ "body": {
+  "detail": "Value error, each ticker may appear once in holdings; repeated: OGDC"
+ }
+}

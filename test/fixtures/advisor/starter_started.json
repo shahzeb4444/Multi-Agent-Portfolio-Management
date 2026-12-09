@@ -1,0 +1,3430 @@
+{
+ "case": "starter_started",
+ "method": "POST",
+ "path": "/advise/starter",
+ "request": {
+  "amount_pkr": 1000000,
+  "risk_level": "Balanced",
+  "goal": "balanced",
+  "horizon": "1_3y",
+  "experience": "beginner"
+ },
+ "status": 200,
+ "body": {
+  "job": {
+   "job_id": "c51d199ddc244480b7207501c4fac40d",
+   "kind": "starter",
+   "status": "running",
+   "stage": "debates",
+   "progress": "round 1: debate of PPL (1 of 8); new debates so far 0 of at most 3",
+   "step": 1,
+   "total": 8,
+   "error": null,
+   "error_kind": null,
+   "resets_at": null,
+   "suggestion_id": null,
+   "created_at": "2026-12-09T10:02:33.644371Z",
+   "updated_at": "2026-12-09T10:02:33.644371Z"
+  },
+  "advice": {
+   "kind": "starter",
+   "advice_id": "c51d199ddc244480b7207501c4fac40d",
+   "stage": "code",
+   "request": {
+    "amount_pkr": 1000000.0,
+    "risk_level": "moderate",
+    "goal": "balanced",
+    "horizon": "1_3y",
+    "experience": "beginner",
+    "monthly_topup": null,
+    "avoid": [],
+    "as_of": "2026-12-08"
+   },
+   "plan": {
+    "plan_id": "cbdb2c060da0cf9144882f97c7046f00b295ca0ba34ee29aab03cd26d5c5314d",
+    "as_of": "2026-12-08",
+    "risk_level": "moderate",
+    "goal": "balanced",
+    "horizon": "1_3y",
+    "experience": "beginner",
+    "amount_pkr": 1000000.0,
+    "price_source": "mizan:advisor price items",
+    "status": "preliminary",
+    "final": false,
+    "to_debate": [
+     "PPL",
+     "EFERT",
+     "LUCK",
+     "FFC",
+     "SYS",
+     "PSO",
+     "HUBC",
+     "MCB"
+    ],
+    "picks": [
+     {
+      "ticker": "PPL",
+      "name": "Pakistan Petroleum Limited",
+      "rank": 1,
+      "overall_score": 73.31,
+      "sector_proxy": "P11 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+      "lots": 162,
+      "lot_size": 1,
+      "lot_size_status": "assumed",
+      "shares": 162,
+      "price_pkr": 923.75,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "value_pkr": 149647.5,
+      "fees": {
+       "side": "buy",
+       "shares": 162,
+       "price": 923.75,
+       "value_pkr": 149647.5,
+       "commission_pkr": 224.47,
+       "sales_tax_pkr": 33.67,
+       "exchange_clearing_pkr": 29.93,
+       "cvt_pkr": 29.93,
+       "total_pkr": 318.0,
+       "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+      },
+      "cost_pkr": 149965.5,
+      "target_weight": 0.15,
+      "weight": 0.149647,
+      "max_corr_with_picks": 0.3974,
+      "why": {
+       "scorecard_id": "PPL-SCORE-2026-12-08",
+       "rules": [
+        "R1_UNIVERSE",
+        "R1_AVOID",
+        "R1_STALE",
+        "R1_LIMIT",
+        "R1_BREAK",
+        "R1_LIQUIDITY",
+        "R1_ORDER_SIZE",
+        "R1_FEES",
+        "R1_GOAL_FILTER",
+        "R1_DEBATABLE",
+        "R2_RANK",
+        "R5_BEGINNER_TIEBREAK",
+        "R2_CORRELATION",
+        "R2_GROUP_CAP",
+        "R4_WEIGHTS",
+        "R4_WEIGHT_CAP",
+        "R4_MIN_POSITION",
+        "R4_LOTS",
+        "R6_NOT_DEBATED"
+       ],
+       "text": "Rank 1 of 12 debatable candidates for the goal balanced at moderate (fit score 73.3, PPL-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.40 (limit 0.7). Group P11 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+      },
+      "evidence_depth": "titles_only",
+      "debate": null,
+      "status": "not_yet_debated"
+     },
+     {
+      "ticker": "EFERT",
+      "name": "Engro Fertilizers Limited",
+      "rank": 2,
+      "overall_score": 63.32,
+      "sector_proxy": "P1 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+      "lots": 61,
+      "lot_size": 1,
+      "lot_size_status": "assumed",
+      "shares": 61,
+      "price_pkr": 1195.24,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "value_pkr": 72909.64,
+      "fees": {
+       "side": "buy",
+       "shares": 61,
+       "price": 1195.24,
+       "value_pkr": 72909.64,
+       "commission_pkr": 109.36,
+       "sales_tax_pkr": 16.4,
+       "exchange_clearing_pkr": 14.58,
+       "cvt_pkr": 14.58,
+       "total_pkr": 154.93,
+       "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+      },
+      "cost_pkr": 73064.57,
+      "target_weight": 0.074015,
+      "weight": 0.07291,
+      "max_corr_with_picks": 0.3974,
+      "why": {
+       "scorecard_id": "EFERT-SCORE-2026-12-08",
+       "rules": [
+        "R1_UNIVERSE",
+        "R1_AVOID",
+        "R1_STALE",
+        "R1_LIMIT",
+        "R1_BREAK",
+        "R1_LIQUIDITY",
+        "R1_ORDER_SIZE",
+        "R1_FEES",
+        "R1_GOAL_FILTER",
+        "R1_DEBATABLE",
+        "R2_RANK",
+        "R5_BEGINNER_TIEBREAK",
+        "R2_CORRELATION",
+        "R2_GROUP_CAP",
+        "R4_WEIGHTS",
+        "R4_WEIGHT_CAP",
+        "R4_MIN_POSITION",
+        "R4_LOTS",
+        "R6_NOT_DEBATED"
+       ],
+       "text": "Rank 2 of 12 debatable candidates for the goal balanced at moderate (fit score 63.3, EFERT-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.40 (limit 0.7). Group P1 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+      },
+      "evidence_depth": "titles_only",
+      "debate": null,
+      "status": "not_yet_debated"
+     },
+     {
+      "ticker": "LUCK",
+      "name": "Lucky Cement Limited",
+      "rank": 3,
+      "overall_score": 60.85,
+      "sector_proxy": "P5 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+      "lots": 253,
+      "lot_size": 1,
+      "lot_size_status": "assumed",
+      "shares": 253,
+      "price_pkr": 260.4,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "value_pkr": 65881.2,
+      "fees": {
+       "side": "buy",
+       "shares": 253,
+       "price": 260.4,
+       "value_pkr": 65881.2,
+       "commission_pkr": 98.82,
+       "sales_tax_pkr": 14.82,
+       "exchange_clearing_pkr": 13.18,
+       "cvt_pkr": 13.18,
+       "total_pkr": 140.0,
+       "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+      },
+      "cost_pkr": 66021.2,
+      "target_weight": 0.066023,
+      "weight": 0.065881,
+      "max_corr_with_picks": 0.2771,
+      "why": {
+       "scorecard_id": "LUCK-SCORE-2026-12-08",
+       "rules": [
+        "R1_UNIVERSE",
+        "R1_AVOID",
+        "R1_STALE",
+        "R1_LIMIT",
+        "R1_BREAK",
+        "R1_LIQUIDITY",
+        "R1_ORDER_SIZE",
+        "R1_FEES",
+        "R1_GOAL_FILTER",
+        "R1_DEBATABLE",
+        "R2_RANK",
+        "R5_BEGINNER_TIEBREAK",
+        "R2_CORRELATION",
+        "R2_GROUP_CAP",
+        "R4_WEIGHTS",
+        "R4_WEIGHT_CAP",
+        "R4_MIN_POSITION",
+        "R4_LOTS",
+        "R6_NOT_DEBATED"
+       ],
+       "text": "Rank 3 of 12 debatable candidates for the goal balanced at moderate (fit score 60.9, LUCK-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.28 (limit 0.7). Group P5 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+      },
+      "evidence_depth": "titles_only",
+      "debate": null,
+      "status": "not_yet_debated"
+     },
+     {
+      "ticker": "FFC",
+      "name": "Fauji Fertilizer Company Limited",
+      "rank": 5,
+      "overall_score": 58.2,
+      "sector_proxy": "P2 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+      "lots": 153,
+      "lot_size": 1,
+      "lot_size_status": "assumed",
+      "shares": 153,
+      "price_pkr": 977.82,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "value_pkr": 149606.46,
+      "fees": {
+       "side": "buy",
+       "shares": 153,
+       "price": 977.82,
+       "value_pkr": 149606.46,
+       "commission_pkr": 224.41,
+       "sales_tax_pkr": 33.66,
+       "exchange_clearing_pkr": 29.92,
+       "cvt_pkr": 29.92,
+       "total_pkr": 317.91,
+       "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+      },
+      "cost_pkr": 149924.37,
+      "target_weight": 0.15,
+      "weight": 0.149606,
+      "max_corr_with_picks": 0.3742,
+      "why": {
+       "scorecard_id": "FFC-SCORE-2026-12-08",
+       "rules": [
+        "R1_UNIVERSE",
+        "R1_AVOID",
+        "R1_STALE",
+        "R1_LIMIT",
+        "R1_BREAK",
+        "R1_LIQUIDITY",
+        "R1_ORDER_SIZE",
+        "R1_FEES",
+        "R1_GOAL_FILTER",
+        "R1_DEBATABLE",
+        "R2_RANK",
+        "R5_BEGINNER_TIEBREAK",
+        "R2_CORRELATION",
+        "R2_GROUP_CAP",
+        "R4_WEIGHTS",
+        "R4_WEIGHT_CAP",
+        "R4_MIN_POSITION",
+        "R4_LOTS",
+        "R6_NOT_DEBATED"
+       ],
+       "text": "Rank 5 of 12 debatable candidates for the goal balanced at moderate (fit score 58.2, FFC-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.37 (limit 0.7). Group P2 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+      },
+      "evidence_depth": "titles_only",
+      "debate": null,
+      "status": "not_yet_debated"
+     },
+     {
+      "ticker": "SYS",
+      "name": "Systems Limited",
+      "rank": 8,
+      "overall_score": 50.41,
+      "sector_proxy": "P13 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+      "lots": 204,
+      "lot_size": 1,
+      "lot_size_status": "assumed",
+      "shares": 204,
+      "price_pkr": 733.16,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "value_pkr": 149564.64,
+      "fees": {
+       "side": "buy",
+       "shares": 204,
+       "price": 733.16,
+       "value_pkr": 149564.64,
+       "commission_pkr": 224.35,
+       "sales_tax_pkr": 33.65,
+       "exchange_clearing_pkr": 29.91,
+       "cvt_pkr": 29.91,
+       "total_pkr": 317.82,
+       "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+      },
+      "cost_pkr": 149882.46,
+      "target_weight": 0.15,
+      "weight": 0.149565,
+      "max_corr_with_picks": 0.2685,
+      "why": {
+       "scorecard_id": "SYS-SCORE-2026-12-08",
+       "rules": [
+        "R1_UNIVERSE",
+        "R1_AVOID",
+        "R1_STALE",
+        "R1_LIMIT",
+        "R1_BREAK",
+        "R1_LIQUIDITY",
+        "R1_ORDER_SIZE",
+        "R1_FEES",
+        "R1_GOAL_FILTER",
+        "R1_DEBATABLE",
+        "R2_RANK",
+        "R5_BEGINNER_TIEBREAK",
+        "R2_CORRELATION",
+        "R2_GROUP_CAP",
+        "R4_WEIGHTS",
+        "R4_WEIGHT_CAP",
+        "R4_MIN_POSITION",
+        "R4_LOTS",
+        "R6_NOT_DEBATED"
+       ],
+       "text": "Rank 8 of 12 debatable candidates for the goal balanced at moderate (fit score 50.4, SYS-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.27 (limit 0.7). Group P13 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+      },
+      "evidence_depth": "titles_only",
+      "debate": null,
+      "status": "not_yet_debated"
+     },
+     {
+      "ticker": "PSO",
+      "name": "Pakistan State Oil Company Limited",
+      "rank": 9,
+      "overall_score": 43.54,
+      "sector_proxy": "P12 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+      "lots": 188,
+      "lot_size": 1,
+      "lot_size_status": "assumed",
+      "shares": 188,
+      "price_pkr": 793.55,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "value_pkr": 149187.4,
+      "fees": {
+       "side": "buy",
+       "shares": 188,
+       "price": 793.55,
+       "value_pkr": 149187.4,
+       "commission_pkr": 223.78,
+       "sales_tax_pkr": 33.57,
+       "exchange_clearing_pkr": 29.84,
+       "cvt_pkr": 29.84,
+       "total_pkr": 317.02,
+       "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+      },
+      "cost_pkr": 149504.42,
+      "target_weight": 0.15,
+      "weight": 0.149187,
+      "max_corr_with_picks": 0.3051,
+      "why": {
+       "scorecard_id": "PSO-SCORE-2026-12-08",
+       "rules": [
+        "R1_UNIVERSE",
+        "R1_AVOID",
+        "R1_STALE",
+        "R1_LIMIT",
+        "R1_BREAK",
+        "R1_LIQUIDITY",
+        "R1_ORDER_SIZE",
+        "R1_FEES",
+        "R1_GOAL_FILTER",
+        "R1_DEBATABLE",
+        "R2_RANK",
+        "R5_BEGINNER_TIEBREAK",
+        "R2_CORRELATION",
+        "R2_GROUP_CAP",
+        "R4_WEIGHTS",
+        "R4_WEIGHT_CAP",
+        "R4_MIN_POSITION",
+        "R4_LOTS",
+        "R6_NOT_DEBATED"
+       ],
+       "text": "Rank 9 of 12 debatable candidates for the goal balanced at moderate (fit score 43.5, PSO-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.31 (limit 0.7). Group P12 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+      },
+      "evidence_depth": "titles_only",
+      "debate": null,
+      "status": "not_yet_debated"
+     },
+     {
+      "ticker": "HUBC",
+      "name": "The Hub Power Company Limited",
+      "rank": 11,
+      "overall_score": 39.24,
+      "sector_proxy": "P3 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+      "lots": 334,
+      "lot_size": 1,
+      "lot_size_status": "assumed",
+      "shares": 334,
+      "price_pkr": 253.92,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "value_pkr": 84809.28,
+      "fees": {
+       "side": "buy",
+       "shares": 334,
+       "price": 253.92,
+       "value_pkr": 84809.28,
+       "commission_pkr": 127.21,
+       "sales_tax_pkr": 19.08,
+       "exchange_clearing_pkr": 16.96,
+       "cvt_pkr": 16.96,
+       "total_pkr": 180.22,
+       "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+      },
+      "cost_pkr": 84989.5,
+      "target_weight": 0.085114,
+      "weight": 0.084809,
+      "max_corr_with_picks": 0.268,
+      "why": {
+       "scorecard_id": "HUBC-SCORE-2026-12-08",
+       "rules": [
+        "R1_UNIVERSE",
+        "R1_AVOID",
+        "R1_STALE",
+        "R1_LIMIT",
+        "R1_BREAK",
+        "R1_LIQUIDITY",
+        "R1_ORDER_SIZE",
+        "R1_FEES",
+        "R1_GOAL_FILTER",
+        "R1_DEBATABLE",
+        "R2_RANK",
+        "R5_BEGINNER_TIEBREAK",
+        "R2_CORRELATION",
+        "R2_GROUP_CAP",
+        "R4_WEIGHTS",
+        "R4_WEIGHT_CAP",
+        "R4_MIN_POSITION",
+        "R4_LOTS",
+        "R6_NOT_DEBATED"
+       ],
+       "text": "Rank 11 of 12 debatable candidates for the goal balanced at moderate (fit score 39.2, HUBC-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.27 (limit 0.7). Group P3 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+      },
+      "evidence_depth": "titles_only",
+      "debate": null,
+      "status": "not_yet_debated"
+     },
+     {
+      "ticker": "MCB",
+      "name": "MCB Bank Limited",
+      "rank": 12,
+      "overall_score": 26.69,
+      "sector_proxy": "P7 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+      "lots": 185,
+      "lot_size": 1,
+      "lot_size_status": "assumed",
+      "shares": 185,
+      "price_pkr": 402.72,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "value_pkr": 74503.2,
+      "fees": {
+       "side": "buy",
+       "shares": 185,
+       "price": 402.72,
+       "value_pkr": 74503.2,
+       "commission_pkr": 111.75,
+       "sales_tax_pkr": 16.76,
+       "exchange_clearing_pkr": 14.9,
+       "cvt_pkr": 14.9,
+       "total_pkr": 158.32,
+       "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+      },
+      "cost_pkr": 74661.52,
+      "target_weight": 0.074848,
+      "weight": 0.074503,
+      "max_corr_with_picks": 0.2697,
+      "why": {
+       "scorecard_id": "MCB-SCORE-2026-12-08",
+       "rules": [
+        "R1_UNIVERSE",
+        "R1_AVOID",
+        "R1_STALE",
+        "R1_LIMIT",
+        "R1_BREAK",
+        "R1_LIQUIDITY",
+        "R1_ORDER_SIZE",
+        "R1_FEES",
+        "R1_GOAL_FILTER",
+        "R1_DEBATABLE",
+        "R2_RANK",
+        "R5_BEGINNER_TIEBREAK",
+        "R2_CORRELATION",
+        "R2_GROUP_CAP",
+        "R4_WEIGHTS",
+        "R4_WEIGHT_CAP",
+        "R4_MIN_POSITION",
+        "R4_LOTS",
+        "R6_NOT_DEBATED"
+       ],
+       "text": "Rank 12 of 12 debatable candidates for the goal balanced at moderate (fit score 26.7, MCB-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.27 (limit 0.7). Group P7 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+      },
+      "evidence_depth": "titles_only",
+      "debate": null,
+      "status": "not_yet_debated"
+     }
+    ],
+    "n_positions_target": 8,
+    "min_position_pkr": 25000.0,
+    "invested_pkr": 896109.32,
+    "total_fees_pkr": 1904.22,
+    "cash_left_pkr": 101986.46,
+    "cash": {
+     "total_pkr": 101986.46,
+     "reserve_pkr": 100000.0,
+     "unallocated_by_caps_pkr": 0.0,
+     "unallocated_pct": 0.0,
+     "unallocated_note": null,
+     "lot_rounding_pkr": 1986.46,
+     "held_for_volatility_pkr": 0.0
+    },
+    "weights_method": "minimum variance on 250 joint daily returns (2025-12-24 to 2026-12-08), cap 16.67% of the invested part",
+    "risk": {
+     "volatility_pct": 12.98,
+     "worst_drawdown_1y_pct": 5.95,
+     "days": 250,
+     "first_date": "2025-12-24",
+     "last_date": "2026-12-08",
+     "source": "computed from mizan:advisor price items",
+     "method": "weights of the plan held constant each day (daily rebalanced), cash earns nothing; raw close-to-close returns with bonus / split days dropped",
+     "band": {
+      "label": "below",
+      "text": "Below your risk",
+      "reason": "volatility 12.98 % is below 17.50 % and worst drawdown 5.95 % is below 17.50 %",
+      "band": {
+       "risk_level": "moderate",
+       "goal": "balanced",
+       "vol_low": 17.5,
+       "vol_high": 23.5,
+       "drawdown_low": 17.5,
+       "drawdown_high": 27.5,
+       "note": "starting values from the ADVISOR_RISK_BANDS setting, team to confirm"
+      }
+     }
+    },
+    "outcomes": {
+     "horizon": "1_3y",
+     "days_requested": 250,
+     "days_simulated": 250,
+     "draws": 2000,
+     "block_days": 5,
+     "seed": 20261114,
+     "history_rows": 250,
+     "first_date": "2025-12-24",
+     "last_date": "2026-12-08",
+     "mean_pct": 25.24,
+     "median_pct": 23.68,
+     "p10_pct": 5.08,
+     "p90_pct": 46.99,
+     "share_loss": 0.0425,
+     "source": "computed from mizan:advisor price items",
+     "note": "block bootstrap of the picks' joint daily returns (blocks of 5 days, seed 20261114); each draw stitches historical blocks, so it is a resampling of one year of history, not a forecast; P&L of the whole amount (cash earns nothing) after buying fees now and selling fees at the end; capital-gains tax not included; the horizon is 1 to 3 years, but only 250 trading days (about 1.0 year) are simulated: the history used is 250 trading days; longer holding periods can end further from the start, up or down"
+    },
+    "tranches": [
+     {
+      "label": "Tranche 1 of 3, week 0",
+      "kind": "initial",
+      "week": 0,
+      "month": null,
+      "items": [
+       {
+        "ticker": "PPL",
+        "lots": 54,
+        "shares": 54,
+        "value_pkr": 49882.5,
+        "fees_pkr": 106.0,
+        "cost_pkr": 49988.5
+       },
+       {
+        "ticker": "EFERT",
+        "lots": 21,
+        "shares": 21,
+        "value_pkr": 25100.04,
+        "fees_pkr": 53.34,
+        "cost_pkr": 25153.38
+       },
+       {
+        "ticker": "LUCK",
+        "lots": 85,
+        "shares": 85,
+        "value_pkr": 22134.0,
+        "fees_pkr": 47.03,
+        "cost_pkr": 22181.03
+       },
+       {
+        "ticker": "FFC",
+        "lots": 51,
+        "shares": 51,
+        "value_pkr": 49868.82,
+        "fees_pkr": 105.97,
+        "cost_pkr": 49974.79
+       },
+       {
+        "ticker": "SYS",
+        "lots": 68,
+        "shares": 68,
+        "value_pkr": 49854.88,
+        "fees_pkr": 105.94,
+        "cost_pkr": 49960.82
+       },
+       {
+        "ticker": "PSO",
+        "lots": 63,
+        "shares": 63,
+        "value_pkr": 49993.65,
+        "fees_pkr": 106.24,
+        "cost_pkr": 50099.89
+       },
+       {
+        "ticker": "HUBC",
+        "lots": 112,
+        "shares": 112,
+        "value_pkr": 28439.04,
+        "fees_pkr": 60.43,
+        "cost_pkr": 28499.47
+       },
+       {
+        "ticker": "MCB",
+        "lots": 62,
+        "shares": 62,
+        "value_pkr": 24968.64,
+        "fees_pkr": 53.06,
+        "cost_pkr": 25021.7
+       }
+      ],
+      "cost_pkr": 300879.58,
+      "fees_pkr": 638.01,
+      "note": "a suggestion, not an order: buying in 3 parts 2 weeks apart spreads the entry price over time, so one bad day matters less; sizes are at the closes of 2026-12-08, later prices will differ"
+     },
+     {
+      "label": "Tranche 2 of 3, week 2",
+      "kind": "initial",
+      "week": 2,
+      "month": null,
+      "items": [
+       {
+        "ticker": "PPL",
+        "lots": 54,
+        "shares": 54,
+        "value_pkr": 49882.5,
+        "fees_pkr": 106.0,
+        "cost_pkr": 49988.5
+       },
+       {
+        "ticker": "EFERT",
+        "lots": 20,
+        "shares": 20,
+        "value_pkr": 23904.8,
+        "fees_pkr": 50.8,
+        "cost_pkr": 23955.6
+       },
+       {
+        "ticker": "LUCK",
+        "lots": 84,
+        "shares": 84,
+        "value_pkr": 21873.6,
+        "fees_pkr": 46.48,
+        "cost_pkr": 21920.08
+       },
+       {
+        "ticker": "FFC",
+        "lots": 51,
+        "shares": 51,
+        "value_pkr": 49868.82,
+        "fees_pkr": 105.97,
+        "cost_pkr": 49974.79
+       },
+       {
+        "ticker": "SYS",
+        "lots": 68,
+        "shares": 68,
+        "value_pkr": 49854.88,
+        "fees_pkr": 105.94,
+        "cost_pkr": 49960.82
+       },
+       {
+        "ticker": "PSO",
+        "lots": 63,
+        "shares": 63,
+        "value_pkr": 49993.65,
+        "fees_pkr": 106.24,
+        "cost_pkr": 50099.89
+       },
+       {
+        "ticker": "HUBC",
+        "lots": 111,
+        "shares": 111,
+        "value_pkr": 28185.12,
+        "fees_pkr": 59.89,
+        "cost_pkr": 28245.01
+       },
+       {
+        "ticker": "MCB",
+        "lots": 62,
+        "shares": 62,
+        "value_pkr": 24968.64,
+        "fees_pkr": 53.06,
+        "cost_pkr": 25021.7
+       }
+      ],
+      "cost_pkr": 299166.39,
+      "fees_pkr": 634.38,
+      "note": "a suggestion, not an order: buying in 3 parts 2 weeks apart spreads the entry price over time, so one bad day matters less; sizes are at the closes of 2026-12-08, later prices will differ"
+     },
+     {
+      "label": "Tranche 3 of 3, week 4",
+      "kind": "initial",
+      "week": 4,
+      "month": null,
+      "items": [
+       {
+        "ticker": "PPL",
+        "lots": 54,
+        "shares": 54,
+        "value_pkr": 49882.5,
+        "fees_pkr": 106.0,
+        "cost_pkr": 49988.5
+       },
+       {
+        "ticker": "EFERT",
+        "lots": 20,
+        "shares": 20,
+        "value_pkr": 23904.8,
+        "fees_pkr": 50.8,
+        "cost_pkr": 23955.6
+       },
+       {
+        "ticker": "LUCK",
+        "lots": 84,
+        "shares": 84,
+        "value_pkr": 21873.6,
+        "fees_pkr": 46.48,
+        "cost_pkr": 21920.08
+       },
+       {
+        "ticker": "FFC",
+        "lots": 51,
+        "shares": 51,
+        "value_pkr": 49868.82,
+        "fees_pkr": 105.97,
+        "cost_pkr": 49974.79
+       },
+       {
+        "ticker": "SYS",
+        "lots": 68,
+        "shares": 68,
+        "value_pkr": 49854.88,
+        "fees_pkr": 105.94,
+        "cost_pkr": 49960.82
+       },
+       {
+        "ticker": "PSO",
+        "lots": 62,
+        "shares": 62,
+        "value_pkr": 49200.1,
+        "fees_pkr": 104.55,
+        "cost_pkr": 49304.65
+       },
+       {
+        "ticker": "HUBC",
+        "lots": 111,
+        "shares": 111,
+        "value_pkr": 28185.12,
+        "fees_pkr": 59.89,
+        "cost_pkr": 28245.01
+       },
+       {
+        "ticker": "MCB",
+        "lots": 61,
+        "shares": 61,
+        "value_pkr": 24565.92,
+        "fees_pkr": 52.2,
+        "cost_pkr": 24618.12
+       }
+      ],
+      "cost_pkr": 297967.57,
+      "fees_pkr": 631.83,
+      "note": "a suggestion, not an order: buying in 3 parts 2 weeks apart spreads the entry price over time, so one bad day matters less; sizes are at the closes of 2026-12-08, later prices will differ"
+     }
+    ],
+    "swaps": [],
+    "skips": [
+     {
+      "ticker": "UBL",
+      "rank": 4,
+      "rule": "R4_MIN_POSITION",
+      "reason": "minimum variance gave it 0.32% of the amount (PKR 3,163), under the minimum position of PKR 25,000; dropped, the next candidate taken and the weights recomputed"
+     },
+     {
+      "ticker": "MEBL",
+      "rank": 6,
+      "rule": "R4_MIN_POSITION",
+      "reason": "minimum variance gave it 0.20% of the amount (PKR 2,043), under the minimum position of PKR 25,000; dropped, the next candidate taken and the weights recomputed"
+     },
+     {
+      "ticker": "OGDC",
+      "rank": 7,
+      "rule": "R4_MIN_POSITION",
+      "reason": "minimum variance gave it 2.42% of the amount (PKR 24,163), under the minimum position of PKR 25,000; dropped, the next candidate taken and the weights recomputed"
+     },
+     {
+      "ticker": "MARI",
+      "rank": 10,
+      "rule": "R4_MIN_POSITION",
+      "reason": "minimum variance gave it 1.72% of the amount (PKR 17,196), under the minimum position of PKR 25,000; dropped, the next candidate taken and the weights recomputed"
+     }
+    ],
+    "exclusions": [],
+    "scored_not_debated": [
+     {
+      "ticker": "KEL",
+      "rank": 1,
+      "overall_score": 51.88,
+      "scorecard_id": "KEL-SCORE-2026-12-08",
+      "label": "scored by code, not debated: never a pick"
+     },
+     {
+      "ticker": "PAEL",
+      "rank": 2,
+      "overall_score": 31.0,
+      "scorecard_id": "PAEL-SCORE-2026-12-08",
+      "label": "scored by code, not debated: never a pick"
+     }
+    ],
+    "scored_not_debated_total": 2,
+    "not_scored": [
+     {
+      "family": "beta",
+      "reason": "the KSE-100 index series is not in the central database, so beta to the market cannot be computed",
+      "goal_weight": 0.0
+     },
+     {
+      "family": "income",
+      "reason": "no dividend record: dividends are not parsed into amounts per share (many notices are image-only)",
+      "goal_weight": 1.0
+     },
+     {
+      "family": "quality",
+      "reason": "no earnings history: the results table covers about 6 months, too short for growth or stability of earnings",
+      "goal_weight": 1.0
+     },
+     {
+      "family": "value",
+      "reason": "no book value or shares outstanding (fundamentals loader not built), so no P/E, P/B or market cap",
+      "goal_weight": 1.0
+     },
+     {
+      "family": "sector",
+      "reason": "no sector tags in the data; a correlation group (a proxy, not a sector) is shown instead",
+      "goal_weight": 0.0
+     },
+     {
+      "family": "shariah",
+      "reason": "no KMI All-Share constituent list is loaded",
+      "goal_weight": 0.0
+     }
+    ],
+    "assumptions": [
+     "Lot size 1 share(s) for every stock: assumed (LOT_SIZE_PSX setting (one value for every stock), TO CONFIRM against the PSX rules (D38); not checked per ticker).",
+     "Fees: broker commission, sales tax on it, exchange / clearing charges and CVT from the FEE_* settings, rates TO CONFIRM with your broker (app/portfolio/fees.py, D38).",
+     "Capital-gains tax is not modelled: returns are before it.",
+     "Minimum sensible position PKR 25,000 and the fee limit 1 % of the value are starting values, team to confirm (D47).",
+     "Prices are the closes of 2026-12-08 from mizan:advisor price items; candidates are the tickers in that data (today's list, so stocks that left it are missing: survivorship)."
+    ],
+    "notes": [],
+    "some_picks_will_lose": "Some picks will lose money, and the portfolio as a whole can lose too. Returns are historical averages with ranges, fees included; they are not forecasts.",
+    "ai_warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice.",
+    "trace": [
+     {
+      "rule": "R1_UNIVERSE",
+      "text": "14 stocks in the scoring universe on 2026-12-08 (computed from mizan:advisor price items); 0 not scored (too little history), never picked.",
+      "tickers": []
+     },
+     {
+      "rule": "R1_AVOID",
+      "text": "stocks on the user's avoid list are removed: 0 stock(s) on 2026-12-08; see exclusions.",
+      "tickers": []
+     },
+     {
+      "rule": "R1_STALE",
+      "text": "a stock with no price on the as_of date is removed (stale price): 0 stock(s) on 2026-12-08; see exclusions.",
+      "tickers": []
+     },
+     {
+      "rule": "R1_LIMIT",
+      "text": "a stock that closed at or near its daily price limit on as_of is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+      "tickers": []
+     },
+     {
+      "rule": "R1_BREAK",
+      "text": "a stock with a suspected bonus / split break in the last HISTORY_LOOKBACK_DAYS trading days is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+      "tickers": []
+     },
+     {
+      "rule": "R1_LIQUIDITY",
+      "text": "a stock whose 20-day median traded value is below the risk level's minimum (app/portfolio/risk.py) is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+      "tickers": []
+     },
+     {
+      "rule": "R1_ORDER_SIZE",
+      "text": "a stock for which the largest order (weight cap x amount) is more than LIQUIDITY_MAX_SHARE of its 20-day median traded value is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+      "tickers": []
+     },
+     {
+      "rule": "R1_FEES",
+      "text": "a stock whose round-trip fees exceed ADVISOR_STARTER_MAX_FEE_SHARE_PCT of the position's value is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+      "tickers": []
+     },
+     {
+      "rule": "R1_GOAL_FILTER",
+      "text": "goal balanced at moderate: 0 stocks removed by the goal's filter.",
+      "tickers": []
+     },
+     {
+      "rule": "R1_DEBATABLE",
+      "text": "12 debatable candidates left; 2 other stocks passed but cannot be debated, so they are listed as scored by code, not debated, and never picked.",
+      "tickers": [
+       "PPL",
+       "EFERT",
+       "LUCK",
+       "UBL",
+       "FFC",
+       "MEBL",
+       "OGDC",
+       "SYS",
+       "PSO",
+       "MARI",
+       "HUBC",
+       "MCB"
+      ]
+     },
+     {
+      "rule": "R2_RANK",
+      "text": "ranked by the goal-weighted fit score (high first); a fit score, not a return forecast.",
+      "tickers": []
+     },
+     {
+      "rule": "R5_BEGINNER_TIEBREAK",
+      "text": "beginner: equal fit scores at 0.1 are ordered by lower 250-day volatility, then higher liquidity (no tie changed the order).",
+      "tickers": []
+     },
+     {
+      "rule": "R3_POSITIONS",
+      "text": "investable PKR 900,000 (after the 10% cash reserve) / minimum sensible position PKR 25,000 = 36; the moderate level allows 8; target 8 stock(s).",
+      "tickers": []
+     },
+     {
+      "rule": "R2_CORRELATION",
+      "text": "correlation limit 0.7 (moderate, app/portfolio/risk.py) on raw daily returns, last 250 trading days to 2026-12-08: 0 candidate(s) skipped.",
+      "tickers": []
+     },
+     {
+      "rule": "R2_GROUP_CAP",
+      "text": "at most 2 picks per sector-proxy group (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector; threshold 0.3): 0 candidate(s) skipped.",
+      "tickers": []
+     },
+     {
+      "rule": "R4_CASH_RESERVE",
+      "text": "cash reserve 10% of the amount (moderate, app/portfolio/risk.py).",
+      "tickers": []
+     },
+     {
+      "rule": "R4_WEIGHTS",
+      "text": "weights: minimum variance on 250 joint daily returns (2025-12-24 to 2026-12-08), cap 16.67% of the invested part.",
+      "tickers": [
+       "PPL",
+       "EFERT",
+       "LUCK",
+       "FFC",
+       "SYS",
+       "PSO",
+       "HUBC",
+       "MCB"
+      ]
+     },
+     {
+      "rule": "R4_WEIGHT_CAP",
+      "text": "no stock above 15% of the amount; invested share before lots 90.00% (cash reserve 10%).",
+      "tickers": []
+     },
+     {
+      "rule": "R4_MIN_POSITION",
+      "text": "after weighting, 4 pick(s) had a budget under PKR 25,000 and were replaced by the next candidates: UBL (minimum variance gave it 0.32% of the amount (PKR 3,163)); MEBL (minimum variance gave it 0.20% of the amount (PKR 2,043)); OGDC (minimum variance gave it 2.42% of the amount (PKR 24,163)); MARI (minimum variance gave it 1.72% of the amount (PKR 17,196)).",
+      "tickers": [
+       "UBL",
+       "MEBL",
+       "OGDC",
+       "MARI"
+      ]
+     },
+     {
+      "rule": "R4_LOTS",
+      "text": "rounded down to whole lots, buy fees included (fees.py, rates TO CONFIRM); dropped (cannot buy one lot): none.",
+      "tickers": []
+     },
+     {
+      "rule": "R7_RISK_BAND",
+      "text": "portfolio (cash at 0 %) volatility 12.98 % a year and worst drawdown 5.95 % over 250 joint daily returns 2025-12-24 to 2026-12-08 (computed from mizan:advisor price items): Below your risk (volatility 12.98 % is below 17.50 % and worst drawdown 5.95 % is below 17.50 %).",
+      "tickers": []
+     },
+     {
+      "rule": "R7_OUTCOMES",
+      "text": "over 250 trading days: 80 % of draws between 5.08 % and 46.99 % (average 25.24 %), a loss in 4% of draws; fees included; 2000 draws on 250 days 2025-12-24 to 2026-12-08.",
+      "tickers": []
+     },
+     {
+      "rule": "R5_TRANCHES",
+      "text": "beginner: 3 tranche(s), 2 weeks apart (suggestion, not executed); fees in tranches PKR 1,904.22 vs PKR 1,904.22 in one purchase.",
+      "tickers": []
+     },
+     {
+      "rule": "R6_NOT_DEBATED",
+      "text": "not yet debated: PPL, EFERT, LUCK, FFC, SYS, PSO, HUBC, MCB; the plan is preliminary until their debates pass rule 6.",
+      "tickers": [
+       "PPL",
+       "EFERT",
+       "LUCK",
+       "FFC",
+       "SYS",
+       "PSO",
+       "HUBC",
+       "MCB"
+      ]
+     },
+     {
+      "rule": "R7_VARIANTS",
+      "text": "variants with the same rules: safer at conservative (fits for conservative), riskier at aggressive (below for aggressive). ",
+      "tickers": []
+     }
+    ],
+    "rules": {
+     "R1_UNIVERSE": "only stocks in the scoring universe (at least SCORING_MIN_DAYS trading days of prices up to as_of) are considered",
+     "R1_AVOID": "stocks on the user's avoid list are removed",
+     "R1_STALE": "a stock with no price on the as_of date is removed (stale price)",
+     "R1_LIMIT": "a stock that closed at or near its daily price limit on as_of is removed",
+     "R1_BREAK": "a stock with a suspected bonus / split break in the last HISTORY_LOOKBACK_DAYS trading days is removed",
+     "R1_LIQUIDITY": "a stock whose 20-day median traded value is below the risk level's minimum (app/portfolio/risk.py) is removed",
+     "R1_ORDER_SIZE": "a stock for which the largest order (weight cap x amount) is more than LIQUIDITY_MAX_SHARE of its 20-day median traded value is removed",
+     "R1_FEES": "a stock whose round-trip fees exceed ADVISOR_STARTER_MAX_FEE_SHARE_PCT of the position's value is removed",
+     "R1_GOAL_FILTER": "the goal's stock filter (percentile within the scoring universe, D46) must pass",
+     "R1_DEBATABLE": "only debatable stocks (app/data/universe.json) can be picks; the others are listed as scored by code, not debated",
+     "R2_RANK": "candidates are taken in order of the goal-weighted fit score (a fit score, not a return forecast)",
+     "R2_CORRELATION": "a candidate is skipped if its daily-return correlation with a pick already taken is above the level's max_correlation, or unknown",
+     "R2_GROUP_CAP": "at most ADVISOR_STARTER_MAX_PER_GROUP picks per sector-proxy group (a correlation group, not a sector)",
+     "R3_POSITIONS": "number of stocks = min(level's max_stocks, floor(investable amount / minimum sensible position)), at least 1",
+     "R3_SMALL_AMOUNT": "a small amount gives few stocks, said plainly",
+     "R4_CASH_RESERVE": "the level's cash reserve stays in cash",
+     "R4_WEIGHTS": "weights by the level's method (ADVISOR_STARTER_WEIGHTS, D48: minimum variance at conservative and moderate, inverse volatility at aggressive) on up to HISTORY_LOOKBACK_DAYS of joint returns; minimum variance falls back to inverse volatility when the covariance is unstable",
+     "R4_WEIGHT_CAP": "no stock above the level's max_weight of the amount; what the caps cannot place stays in cash",
+     "R4_MIN_POSITION": "after weighting, a pick whose budget is under the minimum position (ADVISOR_STARTER_MIN_POSITION_PKR, or the weight cap of the amount if smaller) is dropped with the cause named (for example 'minimum variance gave it no weight'), the next candidate is taken and the weights are recomputed (D48)",
+     "R4_LOTS": "positions are rounded DOWN to whole lots, fees included; a pick that cannot buy one lot is dropped",
+     "R5_BEGINNER_TIEBREAK": "beginners: equal fit scores (at 0.1) are ordered by lower volatility, then higher liquidity",
+     "R5_TRANCHES": "beginners: a suggestion to buy in tranches a few weeks apart (not executed)",
+     "R5_TOPUP": "a monthly top-up is shown as extra monthly tranches in the picks' proportions (indicative)",
+     "R6_DEBATE_SWAP": "a pick whose debate is down, contested, abstained or below ADVISOR_STARTER_COMPOSITE_MIN is swapped for the next candidate",
+     "R6_NOT_DEBATED": "a pick with no debate view is marked not yet debated; the plan is not final",
+     "R6_DEBATED": "a pick whose debate passed the rule 6 checks",
+     "R7_RISK_BAND": "portfolio volatility and worst 1-year drawdown from history, labelled against the level's risk band",
+     "R7_OUTCOMES": "80 % bootstrap range of outcomes over the horizon, fees included, and the share of draws with a loss (app/portfolio/simulate.py)",
+     "R7_VARIANTS": "the same rules at one risk level safer and one riskier",
+     "R7_VOL_RETRY": "every level and goal (D49): a plan above its risk band is built once more with the same picks, their weights scaled down so the plan aims at ADVISOR_STARTER_VOL_RETRY_SHARE of the band's upper edges (volatility and worst drawdown); the money scaled away stays in cash, shown apart; used only if the retried plan is no longer above its band",
+     "R7_NOT_RECOMMENDED": "every level and goal (D49): a plan still above its band after the retry is marked not recommended, with a plain warning first",
+     "R7_BAND_SWAP": "every goal (D48, extended by D49): when the plan at the requested level is not recommended, the plan one level safer is built; if it fits the requested level's band it is shown instead, with the swap named, otherwise the plan keeps its honest 'above' label and stays not recommended"
+    },
+    "variants": {
+     "safer": {
+      "plan_id": "6ded1fa31559d169895036841634a4db7f4e14835e079255602f40bd64ca87e1",
+      "as_of": "2026-12-08",
+      "risk_level": "conservative",
+      "goal": "balanced",
+      "horizon": "1_3y",
+      "experience": "beginner",
+      "amount_pkr": 1000000.0,
+      "price_source": "mizan:advisor price items",
+      "status": "preliminary",
+      "final": false,
+      "to_debate": [
+       "PPL",
+       "EFERT",
+       "LUCK",
+       "UBL",
+       "FFC",
+       "MEBL",
+       "SYS",
+       "PSO"
+      ],
+      "picks": [
+       {
+        "ticker": "PPL",
+        "name": "Pakistan Petroleum Limited",
+        "rank": 1,
+        "overall_score": 73.31,
+        "sector_proxy": "P11 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 108,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 108,
+        "price_pkr": 923.75,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 99765.0,
+        "fees": {
+         "side": "buy",
+         "shares": 108,
+         "price": 923.75,
+         "value_pkr": 99765.0,
+         "commission_pkr": 149.65,
+         "sales_tax_pkr": 22.45,
+         "exchange_clearing_pkr": 19.95,
+         "cvt_pkr": 19.95,
+         "total_pkr": 212.0,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 99977.0,
+        "target_weight": 0.1,
+        "weight": 0.099765,
+        "max_corr_with_picks": 0.4881,
+        "why": {
+         "scorecard_id": "PPL-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 1 of 11 debatable candidates for the goal balanced at conservative (fit score 73.3, PPL-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.49 (limit 0.6). Group P11 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "EFERT",
+        "name": "Engro Fertilizers Limited",
+        "rank": 2,
+        "overall_score": 63.32,
+        "sector_proxy": "P1 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 83,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 83,
+        "price_pkr": 1195.24,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 99204.92,
+        "fees": {
+         "side": "buy",
+         "shares": 83,
+         "price": 1195.24,
+         "value_pkr": 99204.92,
+         "commission_pkr": 148.81,
+         "sales_tax_pkr": 22.32,
+         "exchange_clearing_pkr": 19.84,
+         "cvt_pkr": 19.84,
+         "total_pkr": 210.81,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 99415.73,
+        "target_weight": 0.1,
+        "weight": 0.099205,
+        "max_corr_with_picks": 0.3985,
+        "why": {
+         "scorecard_id": "EFERT-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 2 of 11 debatable candidates for the goal balanced at conservative (fit score 63.3, EFERT-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.40 (limit 0.6). Group P1 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "LUCK",
+        "name": "Lucky Cement Limited",
+        "rank": 3,
+        "overall_score": 60.85,
+        "sector_proxy": "P5 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 383,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 383,
+        "price_pkr": 260.4,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 99733.2,
+        "fees": {
+         "side": "buy",
+         "shares": 383,
+         "price": 260.4,
+         "value_pkr": 99733.2,
+         "commission_pkr": 149.6,
+         "sales_tax_pkr": 22.44,
+         "exchange_clearing_pkr": 19.95,
+         "cvt_pkr": 19.95,
+         "total_pkr": 211.93,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 99945.13,
+        "target_weight": 0.1,
+        "weight": 0.099733,
+        "max_corr_with_picks": 0.4272,
+        "why": {
+         "scorecard_id": "LUCK-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 3 of 11 debatable candidates for the goal balanced at conservative (fit score 60.9, LUCK-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.43 (limit 0.6). Group P5 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "UBL",
+        "name": "United Bank Limited",
+        "rank": 4,
+        "overall_score": 59.11,
+        "sector_proxy": "P14 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 212,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 212,
+        "price_pkr": 470.13,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 99667.56,
+        "fees": {
+         "side": "buy",
+         "shares": 212,
+         "price": 470.13,
+         "value_pkr": 99667.56,
+         "commission_pkr": 149.5,
+         "sales_tax_pkr": 22.43,
+         "exchange_clearing_pkr": 19.93,
+         "cvt_pkr": 19.93,
+         "total_pkr": 211.79,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 99879.35,
+        "target_weight": 0.1,
+        "weight": 0.099668,
+        "max_corr_with_picks": 0.4881,
+        "why": {
+         "scorecard_id": "UBL-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 4 of 11 debatable candidates for the goal balanced at conservative (fit score 59.1, UBL-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.49 (limit 0.6). Group P14 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "FFC",
+        "name": "Fauji Fertilizer Company Limited",
+        "rank": 5,
+        "overall_score": 58.2,
+        "sector_proxy": "P2 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 102,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 102,
+        "price_pkr": 977.82,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 99737.64,
+        "fees": {
+         "side": "buy",
+         "shares": 102,
+         "price": 977.82,
+         "value_pkr": 99737.64,
+         "commission_pkr": 149.61,
+         "sales_tax_pkr": 22.44,
+         "exchange_clearing_pkr": 19.95,
+         "cvt_pkr": 19.95,
+         "total_pkr": 211.94,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 99949.58,
+        "target_weight": 0.1,
+        "weight": 0.099738,
+        "max_corr_with_picks": 0.4471,
+        "why": {
+         "scorecard_id": "FFC-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 5 of 11 debatable candidates for the goal balanced at conservative (fit score 58.2, FFC-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.45 (limit 0.6). Group P2 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "MEBL",
+        "name": "Meezan Bank Limited",
+        "rank": 6,
+        "overall_score": 51.69,
+        "sector_proxy": "P8 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 238,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 238,
+        "price_pkr": 419.26,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 99783.88,
+        "fees": {
+         "side": "buy",
+         "shares": 238,
+         "price": 419.26,
+         "value_pkr": 99783.88,
+         "commission_pkr": 149.68,
+         "sales_tax_pkr": 22.45,
+         "exchange_clearing_pkr": 19.96,
+         "cvt_pkr": 19.96,
+         "total_pkr": 212.04,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 99995.92,
+        "target_weight": 0.1,
+        "weight": 0.099784,
+        "max_corr_with_picks": 0.4721,
+        "why": {
+         "scorecard_id": "MEBL-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 6 of 11 debatable candidates for the goal balanced at conservative (fit score 51.7, MEBL-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.47 (limit 0.6). Group P8 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "SYS",
+        "name": "Systems Limited",
+        "rank": 8,
+        "overall_score": 50.41,
+        "sector_proxy": "P13 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 136,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 136,
+        "price_pkr": 733.16,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 99709.76,
+        "fees": {
+         "side": "buy",
+         "shares": 136,
+         "price": 733.16,
+         "value_pkr": 99709.76,
+         "commission_pkr": 149.56,
+         "sales_tax_pkr": 22.43,
+         "exchange_clearing_pkr": 19.94,
+         "cvt_pkr": 19.94,
+         "total_pkr": 211.88,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 99921.64,
+        "target_weight": 0.1,
+        "weight": 0.09971,
+        "max_corr_with_picks": 0.3985,
+        "why": {
+         "scorecard_id": "SYS-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 8 of 11 debatable candidates for the goal balanced at conservative (fit score 50.4, SYS-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.40 (limit 0.6). Group P13 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "PSO",
+        "name": "Pakistan State Oil Company Limited",
+        "rank": 9,
+        "overall_score": 43.54,
+        "sector_proxy": "P12 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 125,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 125,
+        "price_pkr": 793.55,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 99193.75,
+        "fees": {
+         "side": "buy",
+         "shares": 125,
+         "price": 793.55,
+         "value_pkr": 99193.75,
+         "commission_pkr": 148.79,
+         "sales_tax_pkr": 22.32,
+         "exchange_clearing_pkr": 19.84,
+         "cvt_pkr": 19.84,
+         "total_pkr": 210.79,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 99404.54,
+        "target_weight": 0.1,
+        "weight": 0.099194,
+        "max_corr_with_picks": 0.3734,
+        "why": {
+         "scorecard_id": "PSO-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 9 of 11 debatable candidates for the goal balanced at conservative (fit score 43.5, PSO-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.37 (limit 0.6). Group P12 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       }
+      ],
+      "n_positions_target": 8,
+      "min_position_pkr": 25000.0,
+      "invested_pkr": 796795.71,
+      "total_fees_pkr": 1693.18,
+      "cash_left_pkr": 201511.11,
+      "cash": {
+       "total_pkr": 201511.11,
+       "reserve_pkr": 200000.0,
+       "unallocated_by_caps_pkr": 0.0,
+       "unallocated_pct": 0.0,
+       "unallocated_note": null,
+       "lot_rounding_pkr": 1511.11,
+       "held_for_volatility_pkr": 0.0
+      },
+      "weights_method": "every pick at the 10% weight cap: 8 stock(s) x 10% cannot reach the 80% that could be invested",
+      "risk": {
+       "volatility_pct": 13.71,
+       "worst_drawdown_1y_pct": 6.41,
+       "days": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "source": "computed from mizan:advisor price items",
+       "method": "weights of the plan held constant each day (daily rebalanced), cash earns nothing; raw close-to-close returns with bonus / split days dropped",
+       "band": {
+        "label": "fits",
+        "text": "Fits your risk",
+        "reason": "volatility 13.71 % (band 12.00 to 17.50 %) and worst drawdown 6.41 % (band up to 17.50 %)",
+        "band": {
+         "risk_level": "conservative",
+         "goal": "balanced",
+         "vol_low": 12.0,
+         "vol_high": 17.5,
+         "drawdown_low": 8.0,
+         "drawdown_high": 17.5,
+         "note": "starting values from the ADVISOR_RISK_BANDS setting, team to confirm"
+        }
+       }
+      },
+      "outcomes": {
+       "horizon": "1_3y",
+       "days_requested": 250,
+       "days_simulated": 250,
+       "draws": 2000,
+       "block_days": 5,
+       "seed": 20261114,
+       "history_rows": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "mean_pct": 39.16,
+       "median_pct": 37.52,
+       "p10_pct": 13.8,
+       "p90_pct": 67.3,
+       "share_loss": 0.018,
+       "source": "computed from mizan:advisor price items",
+       "note": "block bootstrap of the picks' joint daily returns (blocks of 5 days, seed 20261114); each draw stitches historical blocks, so it is a resampling of one year of history, not a forecast; P&L of the whole amount (cash earns nothing) after buying fees now and selling fees at the end; capital-gains tax not included; the horizon is 1 to 3 years, but only 250 trading days (about 1.0 year) are simulated: the history used is 250 trading days; longer holding periods can end further from the start, up or down"
+      },
+      "tranches": [
+       {
+        "label": "Tranche 1 of 3, week 0",
+        "kind": "initial",
+        "week": 0,
+        "month": null,
+        "items": [
+         {
+          "ticker": "PPL",
+          "lots": 36,
+          "shares": 36,
+          "value_pkr": 33255.0,
+          "fees_pkr": 70.67,
+          "cost_pkr": 33325.67
+         },
+         {
+          "ticker": "EFERT",
+          "lots": 28,
+          "shares": 28,
+          "value_pkr": 33466.72,
+          "fees_pkr": 71.12,
+          "cost_pkr": 33537.84
+         },
+         {
+          "ticker": "LUCK",
+          "lots": 128,
+          "shares": 128,
+          "value_pkr": 33331.2,
+          "fees_pkr": 70.83,
+          "cost_pkr": 33402.03
+         },
+         {
+          "ticker": "UBL",
+          "lots": 71,
+          "shares": 71,
+          "value_pkr": 33379.23,
+          "fees_pkr": 70.93,
+          "cost_pkr": 33450.16
+         },
+         {
+          "ticker": "FFC",
+          "lots": 34,
+          "shares": 34,
+          "value_pkr": 33245.88,
+          "fees_pkr": 70.65,
+          "cost_pkr": 33316.53
+         },
+         {
+          "ticker": "MEBL",
+          "lots": 80,
+          "shares": 80,
+          "value_pkr": 33540.8,
+          "fees_pkr": 71.27,
+          "cost_pkr": 33612.07
+         },
+         {
+          "ticker": "SYS",
+          "lots": 46,
+          "shares": 46,
+          "value_pkr": 33725.36,
+          "fees_pkr": 71.67,
+          "cost_pkr": 33797.03
+         },
+         {
+          "ticker": "PSO",
+          "lots": 42,
+          "shares": 42,
+          "value_pkr": 33329.1,
+          "fees_pkr": 70.82,
+          "cost_pkr": 33399.92
+         }
+        ],
+        "cost_pkr": 267841.25,
+        "fees_pkr": 567.96,
+        "note": "a suggestion, not an order: buying in 3 parts 2 weeks apart spreads the entry price over time, so one bad day matters less; sizes are at the closes of 2026-12-08, later prices will differ"
+       },
+       {
+        "label": "Tranche 2 of 3, week 2",
+        "kind": "initial",
+        "week": 2,
+        "month": null,
+        "items": [
+         {
+          "ticker": "PPL",
+          "lots": 36,
+          "shares": 36,
+          "value_pkr": 33255.0,
+          "fees_pkr": 70.67,
+          "cost_pkr": 33325.67
+         },
+         {
+          "ticker": "EFERT",
+          "lots": 28,
+          "shares": 28,
+          "value_pkr": 33466.72,
+          "fees_pkr": 71.12,
+          "cost_pkr": 33537.84
+         },
+         {
+          "ticker": "LUCK",
+          "lots": 128,
+          "shares": 128,
+          "value_pkr": 33331.2,
+          "fees_pkr": 70.83,
+          "cost_pkr": 33402.03
+         },
+         {
+          "ticker": "UBL",
+          "lots": 71,
+          "shares": 71,
+          "value_pkr": 33379.23,
+          "fees_pkr": 70.93,
+          "cost_pkr": 33450.16
+         },
+         {
+          "ticker": "FFC",
+          "lots": 34,
+          "shares": 34,
+          "value_pkr": 33245.88,
+          "fees_pkr": 70.65,
+          "cost_pkr": 33316.53
+         },
+         {
+          "ticker": "MEBL",
+          "lots": 79,
+          "shares": 79,
+          "value_pkr": 33121.54,
+          "fees_pkr": 70.38,
+          "cost_pkr": 33191.92
+         },
+         {
+          "ticker": "SYS",
+          "lots": 45,
+          "shares": 45,
+          "value_pkr": 32992.2,
+          "fees_pkr": 70.11,
+          "cost_pkr": 33062.31
+         },
+         {
+          "ticker": "PSO",
+          "lots": 42,
+          "shares": 42,
+          "value_pkr": 33329.1,
+          "fees_pkr": 70.82,
+          "cost_pkr": 33399.92
+         }
+        ],
+        "cost_pkr": 266686.38,
+        "fees_pkr": 565.51,
+        "note": "a suggestion, not an order: buying in 3 parts 2 weeks apart spreads the entry price over time, so one bad day matters less; sizes are at the closes of 2026-12-08, later prices will differ"
+       },
+       {
+        "label": "Tranche 3 of 3, week 4",
+        "kind": "initial",
+        "week": 4,
+        "month": null,
+        "items": [
+         {
+          "ticker": "PPL",
+          "lots": 36,
+          "shares": 36,
+          "value_pkr": 33255.0,
+          "fees_pkr": 70.67,
+          "cost_pkr": 33325.67
+         },
+         {
+          "ticker": "EFERT",
+          "lots": 27,
+          "shares": 27,
+          "value_pkr": 32271.48,
+          "fees_pkr": 68.58,
+          "cost_pkr": 32340.06
+         },
+         {
+          "ticker": "LUCK",
+          "lots": 127,
+          "shares": 127,
+          "value_pkr": 33070.8,
+          "fees_pkr": 70.28,
+          "cost_pkr": 33141.08
+         },
+         {
+          "ticker": "UBL",
+          "lots": 70,
+          "shares": 70,
+          "value_pkr": 32909.1,
+          "fees_pkr": 69.93,
+          "cost_pkr": 32979.03
+         },
+         {
+          "ticker": "FFC",
+          "lots": 34,
+          "shares": 34,
+          "value_pkr": 33245.88,
+          "fees_pkr": 70.65,
+          "cost_pkr": 33316.53
+         },
+         {
+          "ticker": "MEBL",
+          "lots": 79,
+          "shares": 79,
+          "value_pkr": 33121.54,
+          "fees_pkr": 70.38,
+          "cost_pkr": 33191.92
+         },
+         {
+          "ticker": "SYS",
+          "lots": 45,
+          "shares": 45,
+          "value_pkr": 32992.2,
+          "fees_pkr": 70.11,
+          "cost_pkr": 33062.31
+         },
+         {
+          "ticker": "PSO",
+          "lots": 41,
+          "shares": 41,
+          "value_pkr": 32535.55,
+          "fees_pkr": 69.14,
+          "cost_pkr": 32604.69
+         }
+        ],
+        "cost_pkr": 263961.29,
+        "fees_pkr": 559.74,
+        "note": "a suggestion, not an order: buying in 3 parts 2 weeks apart spreads the entry price over time, so one bad day matters less; sizes are at the closes of 2026-12-08, later prices will differ"
+       }
+      ],
+      "swaps": [],
+      "skips": [
+       {
+        "ticker": "OGDC",
+        "rank": 7,
+        "rule": "R2_CORRELATION",
+        "reason": "daily-return correlation with UBL is 0.62 over the last 250 trading days to 2026-12-08, above 0.6"
+       }
+      ],
+      "exclusions": [
+       {
+        "ticker": "HUBC",
+        "rule": "R1_LIQUIDITY",
+        "rules": [
+         "R1_LIQUIDITY"
+        ],
+        "reason": "20-day median traded value PKR 84,876,000 to 2026-12-08 is below the conservative minimum of PKR 100,000,000"
+       }
+      ],
+      "scored_not_debated": [
+       {
+        "ticker": "KEL",
+        "rank": 1,
+        "overall_score": 51.88,
+        "scorecard_id": "KEL-SCORE-2026-12-08",
+        "label": "scored by code, not debated: never a pick"
+       },
+       {
+        "ticker": "PAEL",
+        "rank": 2,
+        "overall_score": 31.0,
+        "scorecard_id": "PAEL-SCORE-2026-12-08",
+        "label": "scored by code, not debated: never a pick"
+       }
+      ],
+      "scored_not_debated_total": 2,
+      "not_scored": [
+       {
+        "family": "beta",
+        "reason": "the KSE-100 index series is not in the central database, so beta to the market cannot be computed",
+        "goal_weight": 0.0
+       },
+       {
+        "family": "income",
+        "reason": "no dividend record: dividends are not parsed into amounts per share (many notices are image-only)",
+        "goal_weight": 1.0
+       },
+       {
+        "family": "quality",
+        "reason": "no earnings history: the results table covers about 6 months, too short for growth or stability of earnings",
+        "goal_weight": 1.0
+       },
+       {
+        "family": "value",
+        "reason": "no book value or shares outstanding (fundamentals loader not built), so no P/E, P/B or market cap",
+        "goal_weight": 1.0
+       },
+       {
+        "family": "sector",
+        "reason": "no sector tags in the data; a correlation group (a proxy, not a sector) is shown instead",
+        "goal_weight": 0.0
+       },
+       {
+        "family": "shariah",
+        "reason": "no KMI All-Share constituent list is loaded",
+        "goal_weight": 0.0
+       }
+      ],
+      "assumptions": [
+       "Lot size 1 share(s) for every stock: assumed (LOT_SIZE_PSX setting (one value for every stock), TO CONFIRM against the PSX rules (D38); not checked per ticker).",
+       "Fees: broker commission, sales tax on it, exchange / clearing charges and CVT from the FEE_* settings, rates TO CONFIRM with your broker (app/portfolio/fees.py, D38).",
+       "Capital-gains tax is not modelled: returns are before it.",
+       "Minimum sensible position PKR 25,000 and the fee limit 1 % of the value are starting values, team to confirm (D47).",
+       "Prices are the closes of 2026-12-08 from mizan:advisor price items; candidates are the tickers in that data (today's list, so stocks that left it are missing: survivorship)."
+      ],
+      "notes": [],
+      "some_picks_will_lose": "Some picks will lose money, and the portfolio as a whole can lose too. Returns are historical averages with ranges, fees included; they are not forecasts.",
+      "ai_warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice.",
+      "trace": [
+       {
+        "rule": "R1_UNIVERSE",
+        "text": "14 stocks in the scoring universe on 2026-12-08 (computed from mizan:advisor price items); 0 not scored (too little history), never picked.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_AVOID",
+        "text": "stocks on the user's avoid list are removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_STALE",
+        "text": "a stock with no price on the as_of date is removed (stale price): 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_LIMIT",
+        "text": "a stock that closed at or near its daily price limit on as_of is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_BREAK",
+        "text": "a stock with a suspected bonus / split break in the last HISTORY_LOOKBACK_DAYS trading days is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_LIQUIDITY",
+        "text": "a stock whose 20-day median traded value is below the risk level's minimum (app/portfolio/risk.py) is removed: 1 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": [
+         "HUBC"
+        ]
+       },
+       {
+        "rule": "R1_ORDER_SIZE",
+        "text": "a stock for which the largest order (weight cap x amount) is more than LIQUIDITY_MAX_SHARE of its 20-day median traded value is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_FEES",
+        "text": "a stock whose round-trip fees exceed ADVISOR_STARTER_MAX_FEE_SHARE_PCT of the position's value is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_GOAL_FILTER",
+        "text": "goal balanced at conservative: 0 stocks removed by the goal's filter.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_DEBATABLE",
+        "text": "11 debatable candidates left; 2 other stocks passed but cannot be debated, so they are listed as scored by code, not debated, and never picked.",
+        "tickers": [
+         "PPL",
+         "EFERT",
+         "LUCK",
+         "UBL",
+         "FFC",
+         "MEBL",
+         "OGDC",
+         "SYS",
+         "PSO",
+         "MARI",
+         "MCB"
+        ]
+       },
+       {
+        "rule": "R2_RANK",
+        "text": "ranked by the goal-weighted fit score (high first); a fit score, not a return forecast.",
+        "tickers": []
+       },
+       {
+        "rule": "R5_BEGINNER_TIEBREAK",
+        "text": "beginner: equal fit scores at 0.1 are ordered by lower 250-day volatility, then higher liquidity (no tie changed the order).",
+        "tickers": []
+       },
+       {
+        "rule": "R3_POSITIONS",
+        "text": "investable PKR 800,000 (after the 20% cash reserve) / minimum sensible position PKR 25,000 = 32; the conservative level allows 8 (ADVISOR_STARTER_MAX_STOCKS; app/portfolio/risk.py has 5); target 8 stock(s).",
+        "tickers": []
+       },
+       {
+        "rule": "R2_CORRELATION",
+        "text": "correlation limit 0.6 (conservative, app/portfolio/risk.py) on raw daily returns, last 250 trading days to 2026-12-08: 1 candidate(s) skipped.",
+        "tickers": [
+         "OGDC"
+        ]
+       },
+       {
+        "rule": "R2_GROUP_CAP",
+        "text": "at most 2 picks per sector-proxy group (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector; threshold 0.3): 0 candidate(s) skipped.",
+        "tickers": []
+       },
+       {
+        "rule": "R4_CASH_RESERVE",
+        "text": "cash reserve 20% of the amount (conservative, app/portfolio/risk.py).",
+        "tickers": []
+       },
+       {
+        "rule": "R4_WEIGHTS",
+        "text": "weights: every pick at the 10% weight cap: 8 stock(s) x 10% cannot reach the 80% that could be invested.",
+        "tickers": [
+         "PPL",
+         "EFERT",
+         "LUCK",
+         "UBL",
+         "FFC",
+         "MEBL",
+         "SYS",
+         "PSO"
+        ]
+       },
+       {
+        "rule": "R4_WEIGHT_CAP",
+        "text": "no stock above 10% of the amount; invested share before lots 80.00% (cash reserve 20%).",
+        "tickers": []
+       },
+       {
+        "rule": "R4_MIN_POSITION",
+        "text": "every pick's budget reaches PKR 25,000 (the minimum position, or the weight cap if smaller).",
+        "tickers": []
+       },
+       {
+        "rule": "R4_LOTS",
+        "text": "rounded down to whole lots, buy fees included (fees.py, rates TO CONFIRM); dropped (cannot buy one lot): none.",
+        "tickers": []
+       },
+       {
+        "rule": "R7_RISK_BAND",
+        "text": "portfolio (cash at 0 %) volatility 13.71 % a year and worst drawdown 6.41 % over 250 joint daily returns 2025-12-24 to 2026-12-08 (computed from mizan:advisor price items): Fits your risk (volatility 13.71 % (band 12.00 to 17.50 %) and worst drawdown 6.41 % (band up to 17.50 %)).",
+        "tickers": []
+       },
+       {
+        "rule": "R7_OUTCOMES",
+        "text": "over 250 trading days: 80 % of draws between 13.80 % and 67.30 % (average 39.16 %), a loss in 2% of draws; fees included; 2000 draws on 250 days 2025-12-24 to 2026-12-08.",
+        "tickers": []
+       },
+       {
+        "rule": "R5_TRANCHES",
+        "text": "beginner: 3 tranche(s), 2 weeks apart (suggestion, not executed); fees in tranches PKR 1,693.21 vs PKR 1,693.18 in one purchase.",
+        "tickers": []
+       },
+       {
+        "rule": "R6_NOT_DEBATED",
+        "text": "not yet debated: PPL, EFERT, LUCK, UBL, FFC, MEBL, SYS, PSO; the plan is preliminary until their debates pass rule 6.",
+        "tickers": [
+         "PPL",
+         "EFERT",
+         "LUCK",
+         "UBL",
+         "FFC",
+         "MEBL",
+         "SYS",
+         "PSO"
+        ]
+       }
+      ],
+      "rules": {
+       "R1_UNIVERSE": "only stocks in the scoring universe (at least SCORING_MIN_DAYS trading days of prices up to as_of) are considered",
+       "R1_AVOID": "stocks on the user's avoid list are removed",
+       "R1_STALE": "a stock with no price on the as_of date is removed (stale price)",
+       "R1_LIMIT": "a stock that closed at or near its daily price limit on as_of is removed",
+       "R1_BREAK": "a stock with a suspected bonus / split break in the last HISTORY_LOOKBACK_DAYS trading days is removed",
+       "R1_LIQUIDITY": "a stock whose 20-day median traded value is below the risk level's minimum (app/portfolio/risk.py) is removed",
+       "R1_ORDER_SIZE": "a stock for which the largest order (weight cap x amount) is more than LIQUIDITY_MAX_SHARE of its 20-day median traded value is removed",
+       "R1_FEES": "a stock whose round-trip fees exceed ADVISOR_STARTER_MAX_FEE_SHARE_PCT of the position's value is removed",
+       "R1_GOAL_FILTER": "the goal's stock filter (percentile within the scoring universe, D46) must pass",
+       "R1_DEBATABLE": "only debatable stocks (app/data/universe.json) can be picks; the others are listed as scored by code, not debated",
+       "R2_RANK": "candidates are taken in order of the goal-weighted fit score (a fit score, not a return forecast)",
+       "R2_CORRELATION": "a candidate is skipped if its daily-return correlation with a pick already taken is above the level's max_correlation, or unknown",
+       "R2_GROUP_CAP": "at most ADVISOR_STARTER_MAX_PER_GROUP picks per sector-proxy group (a correlation group, not a sector)",
+       "R3_POSITIONS": "number of stocks = min(level's max_stocks, floor(investable amount / minimum sensible position)), at least 1",
+       "R3_SMALL_AMOUNT": "a small amount gives few stocks, said plainly",
+       "R4_CASH_RESERVE": "the level's cash reserve stays in cash",
+       "R4_WEIGHTS": "weights by the level's method (ADVISOR_STARTER_WEIGHTS, D48: minimum variance at conservative and moderate, inverse volatility at aggressive) on up to HISTORY_LOOKBACK_DAYS of joint returns; minimum variance falls back to inverse volatility when the covariance is unstable",
+       "R4_WEIGHT_CAP": "no stock above the level's max_weight of the amount; what the caps cannot place stays in cash",
+       "R4_MIN_POSITION": "after weighting, a pick whose budget is under the minimum position (ADVISOR_STARTER_MIN_POSITION_PKR, or the weight cap of the amount if smaller) is dropped with the cause named (for example 'minimum variance gave it no weight'), the next candidate is taken and the weights are recomputed (D48)",
+       "R4_LOTS": "positions are rounded DOWN to whole lots, fees included; a pick that cannot buy one lot is dropped",
+       "R5_BEGINNER_TIEBREAK": "beginners: equal fit scores (at 0.1) are ordered by lower volatility, then higher liquidity",
+       "R5_TRANCHES": "beginners: a suggestion to buy in tranches a few weeks apart (not executed)",
+       "R5_TOPUP": "a monthly top-up is shown as extra monthly tranches in the picks' proportions (indicative)",
+       "R6_DEBATE_SWAP": "a pick whose debate is down, contested, abstained or below ADVISOR_STARTER_COMPOSITE_MIN is swapped for the next candidate",
+       "R6_NOT_DEBATED": "a pick with no debate view is marked not yet debated; the plan is not final",
+       "R6_DEBATED": "a pick whose debate passed the rule 6 checks",
+       "R7_RISK_BAND": "portfolio volatility and worst 1-year drawdown from history, labelled against the level's risk band",
+       "R7_OUTCOMES": "80 % bootstrap range of outcomes over the horizon, fees included, and the share of draws with a loss (app/portfolio/simulate.py)",
+       "R7_VARIANTS": "the same rules at one risk level safer and one riskier",
+       "R7_VOL_RETRY": "every level and goal (D49): a plan above its risk band is built once more with the same picks, their weights scaled down so the plan aims at ADVISOR_STARTER_VOL_RETRY_SHARE of the band's upper edges (volatility and worst drawdown); the money scaled away stays in cash, shown apart; used only if the retried plan is no longer above its band",
+       "R7_NOT_RECOMMENDED": "every level and goal (D49): a plan still above its band after the retry is marked not recommended, with a plain warning first",
+       "R7_BAND_SWAP": "every goal (D48, extended by D49): when the plan at the requested level is not recommended, the plan one level safer is built; if it fits the requested level's band it is shown instead, with the swap named, otherwise the plan keeps its honest 'above' label and stays not recommended"
+      },
+      "variants": {},
+      "variant_notes": [],
+      "band_swap": null,
+      "recommended": true,
+      "not_recommended_reason": null,
+      "vol_retry": null
+     },
+     "riskier": {
+      "plan_id": "05948498f6507f5684859fb07cc3b77b0bfc58be1b0745db6c3e137179fb2649",
+      "as_of": "2026-12-08",
+      "risk_level": "aggressive",
+      "goal": "balanced",
+      "horizon": "1_3y",
+      "experience": "beginner",
+      "amount_pkr": 1000000.0,
+      "price_source": "mizan:advisor price items",
+      "status": "preliminary",
+      "final": false,
+      "to_debate": [
+       "PPL",
+       "EFERT",
+       "LUCK",
+       "UBL",
+       "FFC",
+       "MEBL",
+       "OGDC",
+       "SYS",
+       "PSO",
+       "MARI"
+      ],
+      "picks": [
+       {
+        "ticker": "PPL",
+        "name": "Pakistan Petroleum Limited",
+        "rank": 1,
+        "overall_score": 73.31,
+        "sector_proxy": "P11 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 131,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 131,
+        "price_pkr": 923.75,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 121011.25,
+        "fees": {
+         "side": "buy",
+         "shares": 131,
+         "price": 923.75,
+         "value_pkr": 121011.25,
+         "commission_pkr": 181.52,
+         "sales_tax_pkr": 27.23,
+         "exchange_clearing_pkr": 24.2,
+         "cvt_pkr": 24.2,
+         "total_pkr": 257.15,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 121268.4,
+        "target_weight": 0.12154,
+        "weight": 0.121011,
+        "max_corr_with_picks": 0.4881,
+        "why": {
+         "scorecard_id": "PPL-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 1 of 12 debatable candidates for the goal balanced at aggressive (fit score 73.3, PPL-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.49 (limit 0.8). Group P11 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "EFERT",
+        "name": "Engro Fertilizers Limited",
+        "rank": 2,
+        "overall_score": 63.32,
+        "sector_proxy": "P1 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 73,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 73,
+        "price_pkr": 1195.24,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 87252.52,
+        "fees": {
+         "side": "buy",
+         "shares": 73,
+         "price": 1195.24,
+         "value_pkr": 87252.52,
+         "commission_pkr": 130.88,
+         "sales_tax_pkr": 19.63,
+         "exchange_clearing_pkr": 17.45,
+         "cvt_pkr": 17.45,
+         "total_pkr": 185.41,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 87437.93,
+        "target_weight": 0.08756,
+        "weight": 0.087253,
+        "max_corr_with_picks": 0.3985,
+        "why": {
+         "scorecard_id": "EFERT-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 2 of 12 debatable candidates for the goal balanced at aggressive (fit score 63.3, EFERT-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.40 (limit 0.8). Group P1 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "LUCK",
+        "name": "Lucky Cement Limited",
+        "rank": 3,
+        "overall_score": 60.85,
+        "sector_proxy": "P5 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 302,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 302,
+        "price_pkr": 260.4,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 78640.8,
+        "fees": {
+         "side": "buy",
+         "shares": 302,
+         "price": 260.4,
+         "value_pkr": 78640.8,
+         "commission_pkr": 117.96,
+         "sales_tax_pkr": 17.69,
+         "exchange_clearing_pkr": 15.73,
+         "cvt_pkr": 15.73,
+         "total_pkr": 167.11,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 78807.91,
+        "target_weight": 0.078971,
+        "weight": 0.078641,
+        "max_corr_with_picks": 0.4272,
+        "why": {
+         "scorecard_id": "LUCK-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 3 of 12 debatable candidates for the goal balanced at aggressive (fit score 60.9, LUCK-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.43 (limit 0.8). Group P5 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "UBL",
+        "name": "United Bank Limited",
+        "rank": 4,
+        "overall_score": 59.11,
+        "sector_proxy": "P14 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 182,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 182,
+        "price_pkr": 470.13,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 85563.66,
+        "fees": {
+         "side": "buy",
+         "shares": 182,
+         "price": 470.13,
+         "value_pkr": 85563.66,
+         "commission_pkr": 128.35,
+         "sales_tax_pkr": 19.25,
+         "exchange_clearing_pkr": 17.11,
+         "cvt_pkr": 17.11,
+         "total_pkr": 181.82,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 85745.48,
+        "target_weight": 0.086179,
+        "weight": 0.085564,
+        "max_corr_with_picks": 0.6236,
+        "why": {
+         "scorecard_id": "UBL-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 4 of 12 debatable candidates for the goal balanced at aggressive (fit score 59.1, UBL-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.62 (limit 0.8). Group P14 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "FFC",
+        "name": "Fauji Fertilizer Company Limited",
+        "rank": 5,
+        "overall_score": 58.2,
+        "sector_proxy": "P2 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 122,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 122,
+        "price_pkr": 977.82,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 119294.04,
+        "fees": {
+         "side": "buy",
+         "shares": 122,
+         "price": 977.82,
+         "value_pkr": 119294.04,
+         "commission_pkr": 178.94,
+         "sales_tax_pkr": 26.84,
+         "exchange_clearing_pkr": 23.86,
+         "cvt_pkr": 23.86,
+         "total_pkr": 253.5,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 119547.54,
+        "target_weight": 0.120223,
+        "weight": 0.119294,
+        "max_corr_with_picks": 0.5444,
+        "why": {
+         "scorecard_id": "FFC-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 5 of 12 debatable candidates for the goal balanced at aggressive (fit score 58.2, FFC-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.54 (limit 0.8). Group P2 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "MEBL",
+        "name": "Meezan Bank Limited",
+        "rank": 6,
+        "overall_score": 51.69,
+        "sector_proxy": "P8 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 176,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 176,
+        "price_pkr": 419.26,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 73789.76,
+        "fees": {
+         "side": "buy",
+         "shares": 176,
+         "price": 419.26,
+         "value_pkr": 73789.76,
+         "commission_pkr": 110.68,
+         "sales_tax_pkr": 16.6,
+         "exchange_clearing_pkr": 14.76,
+         "cvt_pkr": 14.76,
+         "total_pkr": 156.8,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 73946.56,
+        "target_weight": 0.07405,
+        "weight": 0.07379,
+        "max_corr_with_picks": 0.4805,
+        "why": {
+         "scorecard_id": "MEBL-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 6 of 12 debatable candidates for the goal balanced at aggressive (fit score 51.7, MEBL-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.48 (limit 0.8). Group P8 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "OGDC",
+        "name": "Oil & Gas Development Company Limited",
+        "rank": 7,
+        "overall_score": 50.69,
+        "sector_proxy": "P9 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 173,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 173,
+        "price_pkr": 524.23,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 90691.79,
+        "fees": {
+         "side": "buy",
+         "shares": 173,
+         "price": 524.23,
+         "value_pkr": 90691.79,
+         "commission_pkr": 136.04,
+         "sales_tax_pkr": 20.41,
+         "exchange_clearing_pkr": 18.14,
+         "cvt_pkr": 18.14,
+         "total_pkr": 192.72,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 90884.51,
+        "target_weight": 0.091279,
+        "weight": 0.090692,
+        "max_corr_with_picks": 0.6236,
+        "why": {
+         "scorecard_id": "OGDC-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 7 of 12 debatable candidates for the goal balanced at aggressive (fit score 50.7, OGDC-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.62 (limit 0.8). Group P9 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "SYS",
+        "name": "Systems Limited",
+        "rank": 8,
+        "overall_score": 50.41,
+        "sector_proxy": "P13 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 157,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 157,
+        "price_pkr": 733.16,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 115106.12,
+        "fees": {
+         "side": "buy",
+         "shares": 157,
+         "price": 733.16,
+         "value_pkr": 115106.12,
+         "commission_pkr": 172.66,
+         "sales_tax_pkr": 25.9,
+         "exchange_clearing_pkr": 23.02,
+         "cvt_pkr": 23.02,
+         "total_pkr": 244.6,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 115350.72,
+        "target_weight": 0.115395,
+        "weight": 0.115106,
+        "max_corr_with_picks": 0.3985,
+        "why": {
+         "scorecard_id": "SYS-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 8 of 12 debatable candidates for the goal balanced at aggressive (fit score 50.4, SYS-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.40 (limit 0.8). Group P13 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "PSO",
+        "name": "Pakistan State Oil Company Limited",
+        "rank": 9,
+        "overall_score": 43.54,
+        "sector_proxy": "P12 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 130,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 130,
+        "price_pkr": 793.55,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 103161.5,
+        "fees": {
+         "side": "buy",
+         "shares": 130,
+         "price": 793.55,
+         "value_pkr": 103161.5,
+         "commission_pkr": 154.74,
+         "sales_tax_pkr": 23.21,
+         "exchange_clearing_pkr": 20.63,
+         "cvt_pkr": 20.63,
+         "total_pkr": 219.22,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 103380.72,
+        "target_weight": 0.103449,
+        "weight": 0.103162,
+        "max_corr_with_picks": 0.3734,
+        "why": {
+         "scorecard_id": "PSO-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 9 of 12 debatable candidates for the goal balanced at aggressive (fit score 43.5, PSO-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.37 (limit 0.8). Group P12 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       },
+       {
+        "ticker": "MARI",
+        "name": "Mari Energies Limited",
+        "rank": 10,
+        "overall_score": 40.06,
+        "sector_proxy": "P6 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)",
+        "lots": 66,
+        "lot_size": 1,
+        "lot_size_status": "assumed",
+        "shares": 66,
+        "price_pkr": 1070.5,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 70653.0,
+        "fees": {
+         "side": "buy",
+         "shares": 66,
+         "price": 1070.5,
+         "value_pkr": 70653.0,
+         "commission_pkr": 105.98,
+         "sales_tax_pkr": 15.9,
+         "exchange_clearing_pkr": 14.13,
+         "cvt_pkr": 14.13,
+         "total_pkr": 150.14,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cost_pkr": 70803.14,
+        "target_weight": 0.071355,
+        "weight": 0.070653,
+        "max_corr_with_picks": 0.4099,
+        "why": {
+         "scorecard_id": "MARI-SCORE-2026-12-08",
+         "rules": [
+          "R1_UNIVERSE",
+          "R1_AVOID",
+          "R1_STALE",
+          "R1_LIMIT",
+          "R1_BREAK",
+          "R1_LIQUIDITY",
+          "R1_ORDER_SIZE",
+          "R1_FEES",
+          "R1_GOAL_FILTER",
+          "R1_DEBATABLE",
+          "R2_RANK",
+          "R5_BEGINNER_TIEBREAK",
+          "R2_CORRELATION",
+          "R2_GROUP_CAP",
+          "R4_WEIGHTS",
+          "R4_WEIGHT_CAP",
+          "R4_MIN_POSITION",
+          "R4_LOTS",
+          "R6_NOT_DEBATED"
+         ],
+         "text": "Rank 10 of 12 debatable candidates for the goal balanced at aggressive (fit score 40.1, MARI-SCORE-2026-12-08; a fit score, not a return forecast). Passed every screen and the goal's filter on 2026-12-08. Highest correlation with another pick 0.41 (limit 0.8). Group P6 (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector)."
+        },
+        "evidence_depth": "titles_only",
+        "debate": null,
+        "status": "not_yet_debated"
+       }
+      ],
+      "n_positions_target": 10,
+      "min_position_pkr": 25000.0,
+      "invested_pkr": 945164.44,
+      "total_fees_pkr": 2008.47,
+      "cash_left_pkr": 52827.09,
+      "cash": {
+       "total_pkr": 52827.09,
+       "reserve_pkr": 50000.0,
+       "unallocated_by_caps_pkr": 0.0,
+       "unallocated_pct": 0.0,
+       "unallocated_note": null,
+       "lot_rounding_pkr": 2827.09,
+       "held_for_volatility_pkr": 0.0
+      },
+      "weights_method": "inverse volatility (the aggressive level's method, D48) on 250 joint daily returns (2025-12-24 to 2026-12-08), capped at 26.32% of the invested part",
+      "risk": {
+       "volatility_pct": 16.13,
+       "worst_drawdown_1y_pct": 9.01,
+       "days": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "source": "computed from mizan:advisor price items",
+       "method": "weights of the plan held constant each day (daily rebalanced), cash earns nothing; raw close-to-close returns with bonus / split days dropped",
+       "band": {
+        "label": "below",
+        "text": "Below your risk",
+        "reason": "volatility 16.13 % is below 23.50 % and worst drawdown 9.01 % is below 27.50 %",
+        "band": {
+         "risk_level": "aggressive",
+         "goal": "balanced",
+         "vol_low": 23.5,
+         "vol_high": 29.0,
+         "drawdown_low": 27.5,
+         "drawdown_high": 37.5,
+         "note": "starting values from the ADVISOR_RISK_BANDS setting, team to confirm"
+        }
+       }
+      },
+      "outcomes": {
+       "horizon": "1_3y",
+       "days_requested": 250,
+       "days_simulated": 250,
+       "draws": 2000,
+       "block_days": 5,
+       "seed": 20261114,
+       "history_rows": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "mean_pct": 41.7,
+       "median_pct": 39.6,
+       "p10_pct": 14.34,
+       "p90_pct": 72.14,
+       "share_loss": 0.02,
+       "source": "computed from mizan:advisor price items",
+       "note": "block bootstrap of the picks' joint daily returns (blocks of 5 days, seed 20261114); each draw stitches historical blocks, so it is a resampling of one year of history, not a forecast; P&L of the whole amount (cash earns nothing) after buying fees now and selling fees at the end; capital-gains tax not included; the horizon is 1 to 3 years, but only 250 trading days (about 1.0 year) are simulated: the history used is 250 trading days; longer holding periods can end further from the start, up or down"
+      },
+      "tranches": [
+       {
+        "label": "Tranche 1 of 3, week 0",
+        "kind": "initial",
+        "week": 0,
+        "month": null,
+        "items": [
+         {
+          "ticker": "PPL",
+          "lots": 44,
+          "shares": 44,
+          "value_pkr": 40645.0,
+          "fees_pkr": 86.37,
+          "cost_pkr": 40731.37
+         },
+         {
+          "ticker": "EFERT",
+          "lots": 25,
+          "shares": 25,
+          "value_pkr": 29881.0,
+          "fees_pkr": 63.5,
+          "cost_pkr": 29944.5
+         },
+         {
+          "ticker": "LUCK",
+          "lots": 101,
+          "shares": 101,
+          "value_pkr": 26300.4,
+          "fees_pkr": 55.89,
+          "cost_pkr": 26356.29
+         },
+         {
+          "ticker": "UBL",
+          "lots": 61,
+          "shares": 61,
+          "value_pkr": 28677.93,
+          "fees_pkr": 60.94,
+          "cost_pkr": 28738.87
+         },
+         {
+          "ticker": "FFC",
+          "lots": 41,
+          "shares": 41,
+          "value_pkr": 40090.62,
+          "fees_pkr": 85.19,
+          "cost_pkr": 40175.81
+         },
+         {
+          "ticker": "MEBL",
+          "lots": 59,
+          "shares": 59,
+          "value_pkr": 24736.34,
+          "fees_pkr": 52.56,
+          "cost_pkr": 24788.9
+         },
+         {
+          "ticker": "OGDC",
+          "lots": 58,
+          "shares": 58,
+          "value_pkr": 30405.34,
+          "fees_pkr": 64.61,
+          "cost_pkr": 30469.95
+         },
+         {
+          "ticker": "SYS",
+          "lots": 53,
+          "shares": 53,
+          "value_pkr": 38857.48,
+          "fees_pkr": 82.57,
+          "cost_pkr": 38940.05
+         },
+         {
+          "ticker": "PSO",
+          "lots": 44,
+          "shares": 44,
+          "value_pkr": 34916.2,
+          "fees_pkr": 74.2,
+          "cost_pkr": 34990.4
+         },
+         {
+          "ticker": "MARI",
+          "lots": 22,
+          "shares": 22,
+          "value_pkr": 23551.0,
+          "fees_pkr": 50.05,
+          "cost_pkr": 23601.05
+         }
+        ],
+        "cost_pkr": 318737.19,
+        "fees_pkr": 675.88,
+        "note": "a suggestion, not an order: buying in 3 parts 2 weeks apart spreads the entry price over time, so one bad day matters less; sizes are at the closes of 2026-12-08, later prices will differ"
+       },
+       {
+        "label": "Tranche 2 of 3, week 2",
+        "kind": "initial",
+        "week": 2,
+        "month": null,
+        "items": [
+         {
+          "ticker": "PPL",
+          "lots": 44,
+          "shares": 44,
+          "value_pkr": 40645.0,
+          "fees_pkr": 86.37,
+          "cost_pkr": 40731.37
+         },
+         {
+          "ticker": "EFERT",
+          "lots": 24,
+          "shares": 24,
+          "value_pkr": 28685.76,
+          "fees_pkr": 60.96,
+          "cost_pkr": 28746.72
+         },
+         {
+          "ticker": "LUCK",
+          "lots": 101,
+          "shares": 101,
+          "value_pkr": 26300.4,
+          "fees_pkr": 55.89,
+          "cost_pkr": 26356.29
+         },
+         {
+          "ticker": "UBL",
+          "lots": 61,
+          "shares": 61,
+          "value_pkr": 28677.93,
+          "fees_pkr": 60.94,
+          "cost_pkr": 28738.87
+         },
+         {
+          "ticker": "FFC",
+          "lots": 41,
+          "shares": 41,
+          "value_pkr": 40090.62,
+          "fees_pkr": 85.19,
+          "cost_pkr": 40175.81
+         },
+         {
+          "ticker": "MEBL",
+          "lots": 59,
+          "shares": 59,
+          "value_pkr": 24736.34,
+          "fees_pkr": 52.56,
+          "cost_pkr": 24788.9
+         },
+         {
+          "ticker": "OGDC",
+          "lots": 58,
+          "shares": 58,
+          "value_pkr": 30405.34,
+          "fees_pkr": 64.61,
+          "cost_pkr": 30469.95
+         },
+         {
+          "ticker": "SYS",
+          "lots": 52,
+          "shares": 52,
+          "value_pkr": 38124.32,
+          "fees_pkr": 81.01,
+          "cost_pkr": 38205.33
+         },
+         {
+          "ticker": "PSO",
+          "lots": 43,
+          "shares": 43,
+          "value_pkr": 34122.65,
+          "fees_pkr": 72.51,
+          "cost_pkr": 34195.16
+         },
+         {
+          "ticker": "MARI",
+          "lots": 22,
+          "shares": 22,
+          "value_pkr": 23551.0,
+          "fees_pkr": 50.05,
+          "cost_pkr": 23601.05
+         }
+        ],
+        "cost_pkr": 316009.45,
+        "fees_pkr": 670.09,
+        "note": "a suggestion, not an order: buying in 3 parts 2 weeks apart spreads the entry price over time, so one bad day matters less; sizes are at the closes of 2026-12-08, later prices will differ"
+       },
+       {
+        "label": "Tranche 3 of 3, week 4",
+        "kind": "initial",
+        "week": 4,
+        "month": null,
+        "items": [
+         {
+          "ticker": "PPL",
+          "lots": 43,
+          "shares": 43,
+          "value_pkr": 39721.25,
+          "fees_pkr": 84.41,
+          "cost_pkr": 39805.66
+         },
+         {
+          "ticker": "EFERT",
+          "lots": 24,
+          "shares": 24,
+          "value_pkr": 28685.76,
+          "fees_pkr": 60.96,
+          "cost_pkr": 28746.72
+         },
+         {
+          "ticker": "LUCK",
+          "lots": 100,
+          "shares": 100,
+          "value_pkr": 26040.0,
+          "fees_pkr": 55.33,
+          "cost_pkr": 26095.33
+         },
+         {
+          "ticker": "UBL",
+          "lots": 60,
+          "shares": 60,
+          "value_pkr": 28207.8,
+          "fees_pkr": 59.94,
+          "cost_pkr": 28267.74
+         },
+         {
+          "ticker": "FFC",
+          "lots": 40,
+          "shares": 40,
+          "value_pkr": 39112.8,
+          "fees_pkr": 83.11,
+          "cost_pkr": 39195.91
+         },
+         {
+          "ticker": "MEBL",
+          "lots": 58,
+          "shares": 58,
+          "value_pkr": 24317.08,
+          "fees_pkr": 51.67,
+          "cost_pkr": 24368.75
+         },
+         {
+          "ticker": "OGDC",
+          "lots": 57,
+          "shares": 57,
+          "value_pkr": 29881.11,
+          "fees_pkr": 63.5,
+          "cost_pkr": 29944.61
+         },
+         {
+          "ticker": "SYS",
+          "lots": 52,
+          "shares": 52,
+          "value_pkr": 38124.32,
+          "fees_pkr": 81.01,
+          "cost_pkr": 38205.33
+         },
+         {
+          "ticker": "PSO",
+          "lots": 43,
+          "shares": 43,
+          "value_pkr": 34122.65,
+          "fees_pkr": 72.51,
+          "cost_pkr": 34195.16
+         },
+         {
+          "ticker": "MARI",
+          "lots": 22,
+          "shares": 22,
+          "value_pkr": 23551.0,
+          "fees_pkr": 50.05,
+          "cost_pkr": 23601.05
+         }
+        ],
+        "cost_pkr": 312426.26,
+        "fees_pkr": 662.49,
+        "note": "a suggestion, not an order: buying in 3 parts 2 weeks apart spreads the entry price over time, so one bad day matters less; sizes are at the closes of 2026-12-08, later prices will differ"
+       }
+      ],
+      "swaps": [],
+      "skips": [],
+      "exclusions": [],
+      "scored_not_debated": [
+       {
+        "ticker": "KEL",
+        "rank": 1,
+        "overall_score": 51.88,
+        "scorecard_id": "KEL-SCORE-2026-12-08",
+        "label": "scored by code, not debated: never a pick"
+       },
+       {
+        "ticker": "PAEL",
+        "rank": 2,
+        "overall_score": 31.0,
+        "scorecard_id": "PAEL-SCORE-2026-12-08",
+        "label": "scored by code, not debated: never a pick"
+       }
+      ],
+      "scored_not_debated_total": 2,
+      "not_scored": [
+       {
+        "family": "beta",
+        "reason": "the KSE-100 index series is not in the central database, so beta to the market cannot be computed",
+        "goal_weight": 0.0
+       },
+       {
+        "family": "income",
+        "reason": "no dividend record: dividends are not parsed into amounts per share (many notices are image-only)",
+        "goal_weight": 1.0
+       },
+       {
+        "family": "quality",
+        "reason": "no earnings history: the results table covers about 6 months, too short for growth or stability of earnings",
+        "goal_weight": 1.0
+       },
+       {
+        "family": "value",
+        "reason": "no book value or shares outstanding (fundamentals loader not built), so no P/E, P/B or market cap",
+        "goal_weight": 1.0
+       },
+       {
+        "family": "sector",
+        "reason": "no sector tags in the data; a correlation group (a proxy, not a sector) is shown instead",
+        "goal_weight": 0.0
+       },
+       {
+        "family": "shariah",
+        "reason": "no KMI All-Share constituent list is loaded",
+        "goal_weight": 0.0
+       }
+      ],
+      "assumptions": [
+       "Lot size 1 share(s) for every stock: assumed (LOT_SIZE_PSX setting (one value for every stock), TO CONFIRM against the PSX rules (D38); not checked per ticker).",
+       "Fees: broker commission, sales tax on it, exchange / clearing charges and CVT from the FEE_* settings, rates TO CONFIRM with your broker (app/portfolio/fees.py, D38).",
+       "Capital-gains tax is not modelled: returns are before it.",
+       "Minimum sensible position PKR 25,000 and the fee limit 1 % of the value are starting values, team to confirm (D47).",
+       "Prices are the closes of 2026-12-08 from mizan:advisor price items; candidates are the tickers in that data (today's list, so stocks that left it are missing: survivorship)."
+      ],
+      "notes": [],
+      "some_picks_will_lose": "Some picks will lose money, and the portfolio as a whole can lose too. Returns are historical averages with ranges, fees included; they are not forecasts.",
+      "ai_warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice.",
+      "trace": [
+       {
+        "rule": "R1_UNIVERSE",
+        "text": "14 stocks in the scoring universe on 2026-12-08 (computed from mizan:advisor price items); 0 not scored (too little history), never picked.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_AVOID",
+        "text": "stocks on the user's avoid list are removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_STALE",
+        "text": "a stock with no price on the as_of date is removed (stale price): 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_LIMIT",
+        "text": "a stock that closed at or near its daily price limit on as_of is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_BREAK",
+        "text": "a stock with a suspected bonus / split break in the last HISTORY_LOOKBACK_DAYS trading days is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_LIQUIDITY",
+        "text": "a stock whose 20-day median traded value is below the risk level's minimum (app/portfolio/risk.py) is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_ORDER_SIZE",
+        "text": "a stock for which the largest order (weight cap x amount) is more than LIQUIDITY_MAX_SHARE of its 20-day median traded value is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_FEES",
+        "text": "a stock whose round-trip fees exceed ADVISOR_STARTER_MAX_FEE_SHARE_PCT of the position's value is removed: 0 stock(s) on 2026-12-08; see exclusions.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_GOAL_FILTER",
+        "text": "goal balanced at aggressive: 0 stocks removed by the goal's filter.",
+        "tickers": []
+       },
+       {
+        "rule": "R1_DEBATABLE",
+        "text": "12 debatable candidates left; 2 other stocks passed but cannot be debated, so they are listed as scored by code, not debated, and never picked.",
+        "tickers": [
+         "PPL",
+         "EFERT",
+         "LUCK",
+         "UBL",
+         "FFC",
+         "MEBL",
+         "OGDC",
+         "SYS",
+         "PSO",
+         "MARI",
+         "HUBC",
+         "MCB"
+        ]
+       },
+       {
+        "rule": "R2_RANK",
+        "text": "ranked by the goal-weighted fit score (high first); a fit score, not a return forecast.",
+        "tickers": []
+       },
+       {
+        "rule": "R5_BEGINNER_TIEBREAK",
+        "text": "beginner: equal fit scores at 0.1 are ordered by lower 250-day volatility, then higher liquidity (no tie changed the order).",
+        "tickers": []
+       },
+       {
+        "rule": "R3_POSITIONS",
+        "text": "investable PKR 950,000 (after the 5% cash reserve) / minimum sensible position PKR 25,000 = 38; the aggressive level allows 10; target 10 stock(s).",
+        "tickers": []
+       },
+       {
+        "rule": "R2_CORRELATION",
+        "text": "correlation limit 0.8 (aggressive, app/portfolio/risk.py) on raw daily returns, last 250 trading days to 2026-12-08: 0 candidate(s) skipped.",
+        "tickers": []
+       },
+       {
+        "rule": "R2_GROUP_CAP",
+        "text": "at most 2 picks per sector-proxy group (proxy: a correlation group from 1-year daily returns with the market's move removed, not a sector; threshold 0.3): 0 candidate(s) skipped.",
+        "tickers": []
+       },
+       {
+        "rule": "R4_CASH_RESERVE",
+        "text": "cash reserve 5% of the amount (aggressive, app/portfolio/risk.py).",
+        "tickers": []
+       },
+       {
+        "rule": "R4_WEIGHTS",
+        "text": "weights: inverse volatility (the aggressive level's method, D48) on 250 joint daily returns (2025-12-24 to 2026-12-08), capped at 26.32% of the invested part.",
+        "tickers": [
+         "PPL",
+         "EFERT",
+         "LUCK",
+         "UBL",
+         "FFC",
+         "MEBL",
+         "OGDC",
+         "SYS",
+         "PSO",
+         "MARI"
+        ]
+       },
+       {
+        "rule": "R4_WEIGHT_CAP",
+        "text": "no stock above 25% of the amount; invested share before lots 95.00% (cash reserve 5%).",
+        "tickers": []
+       },
+       {
+        "rule": "R4_MIN_POSITION",
+        "text": "every pick's budget reaches PKR 25,000 (the minimum position, or the weight cap if smaller).",
+        "tickers": []
+       },
+       {
+        "rule": "R4_LOTS",
+        "text": "rounded down to whole lots, buy fees included (fees.py, rates TO CONFIRM); dropped (cannot buy one lot): none.",
+        "tickers": []
+       },
+       {
+        "rule": "R7_RISK_BAND",
+        "text": "portfolio (cash at 0 %) volatility 16.13 % a year and worst drawdown 9.01 % over 250 joint daily returns 2025-12-24 to 2026-12-08 (computed from mizan:advisor price items): Below your risk (volatility 16.13 % is below 23.50 % and worst drawdown 9.01 % is below 27.50 %).",
+        "tickers": []
+       },
+       {
+        "rule": "R7_OUTCOMES",
+        "text": "over 250 trading days: 80 % of draws between 14.34 % and 72.14 % (average 41.70 %), a loss in 2% of draws; fees included; 2000 draws on 250 days 2025-12-24 to 2026-12-08.",
+        "tickers": []
+       },
+       {
+        "rule": "R5_TRANCHES",
+        "text": "beginner: 3 tranche(s), 2 weeks apart (suggestion, not executed); fees in tranches PKR 2,008.46 vs PKR 2,008.47 in one purchase.",
+        "tickers": []
+       },
+       {
+        "rule": "R6_NOT_DEBATED",
+        "text": "not yet debated: PPL, EFERT, LUCK, UBL, FFC, MEBL, OGDC, SYS, PSO, MARI; the plan is preliminary until their debates pass rule 6.",
+        "tickers": [
+         "PPL",
+         "EFERT",
+         "LUCK",
+         "UBL",
+         "FFC",
+         "MEBL",
+         "OGDC",
+         "SYS",
+         "PSO",
+         "MARI"
+        ]
+       }
+      ],
+      "rules": {
+       "R1_UNIVERSE": "only stocks in the scoring universe (at least SCORING_MIN_DAYS trading days of prices up to as_of) are considered",
+       "R1_AVOID": "stocks on the user's avoid list are removed",
+       "R1_STALE": "a stock with no price on the as_of date is removed (stale price)",
+       "R1_LIMIT": "a stock that closed at or near its daily price limit on as_of is removed",
+       "R1_BREAK": "a stock with a suspected bonus / split break in the last HISTORY_LOOKBACK_DAYS trading days is removed",
+       "R1_LIQUIDITY": "a stock whose 20-day median traded value is below the risk level's minimum (app/portfolio/risk.py) is removed",
+       "R1_ORDER_SIZE": "a stock for which the largest order (weight cap x amount) is more than LIQUIDITY_MAX_SHARE of its 20-day median traded value is removed",
+       "R1_FEES": "a stock whose round-trip fees exceed ADVISOR_STARTER_MAX_FEE_SHARE_PCT of the position's value is removed",
+       "R1_GOAL_FILTER": "the goal's stock filter (percentile within the scoring universe, D46) must pass",
+       "R1_DEBATABLE": "only debatable stocks (app/data/universe.json) can be picks; the others are listed as scored by code, not debated",
+       "R2_RANK": "candidates are taken in order of the goal-weighted fit score (a fit score, not a return forecast)",
+       "R2_CORRELATION": "a candidate is skipped if its daily-return correlation with a pick already taken is above the level's max_correlation, or unknown",
+       "R2_GROUP_CAP": "at most ADVISOR_STARTER_MAX_PER_GROUP picks per sector-proxy group (a correlation group, not a sector)",
+       "R3_POSITIONS": "number of stocks = min(level's max_stocks, floor(investable amount / minimum sensible position)), at least 1",
+       "R3_SMALL_AMOUNT": "a small amount gives few stocks, said plainly",
+       "R4_CASH_RESERVE": "the level's cash reserve stays in cash",
+       "R4_WEIGHTS": "weights by the level's method (ADVISOR_STARTER_WEIGHTS, D48: minimum variance at conservative and moderate, inverse volatility at aggressive) on up to HISTORY_LOOKBACK_DAYS of joint returns; minimum variance falls back to inverse volatility when the covariance is unstable",
+       "R4_WEIGHT_CAP": "no stock above the level's max_weight of the amount; what the caps cannot place stays in cash",
+       "R4_MIN_POSITION": "after weighting, a pick whose budget is under the minimum position (ADVISOR_STARTER_MIN_POSITION_PKR, or the weight cap of the amount if smaller) is dropped with the cause named (for example 'minimum variance gave it no weight'), the next candidate is taken and the weights are recomputed (D48)",
+       "R4_LOTS": "positions are rounded DOWN to whole lots, fees included; a pick that cannot buy one lot is dropped",
+       "R5_BEGINNER_TIEBREAK": "beginners: equal fit scores (at 0.1) are ordered by lower volatility, then higher liquidity",
+       "R5_TRANCHES": "beginners: a suggestion to buy in tranches a few weeks apart (not executed)",
+       "R5_TOPUP": "a monthly top-up is shown as extra monthly tranches in the picks' proportions (indicative)",
+       "R6_DEBATE_SWAP": "a pick whose debate is down, contested, abstained or below ADVISOR_STARTER_COMPOSITE_MIN is swapped for the next candidate",
+       "R6_NOT_DEBATED": "a pick with no debate view is marked not yet debated; the plan is not final",
+       "R6_DEBATED": "a pick whose debate passed the rule 6 checks",
+       "R7_RISK_BAND": "portfolio volatility and worst 1-year drawdown from history, labelled against the level's risk band",
+       "R7_OUTCOMES": "80 % bootstrap range of outcomes over the horizon, fees included, and the share of draws with a loss (app/portfolio/simulate.py)",
+       "R7_VARIANTS": "the same rules at one risk level safer and one riskier",
+       "R7_VOL_RETRY": "every level and goal (D49): a plan above its risk band is built once more with the same picks, their weights scaled down so the plan aims at ADVISOR_STARTER_VOL_RETRY_SHARE of the band's upper edges (volatility and worst drawdown); the money scaled away stays in cash, shown apart; used only if the retried plan is no longer above its band",
+       "R7_NOT_RECOMMENDED": "every level and goal (D49): a plan still above its band after the retry is marked not recommended, with a plain warning first",
+       "R7_BAND_SWAP": "every goal (D48, extended by D49): when the plan at the requested level is not recommended, the plan one level safer is built; if it fits the requested level's band it is shown instead, with the swap named, otherwise the plan keeps its honest 'above' label and stays not recommended"
+      },
+      "variants": {},
+      "variant_notes": [],
+      "band_swap": null,
+      "recommended": true,
+      "not_recommended_reason": null,
+      "vol_retry": null
+     }
+    },
+    "variant_notes": [],
+    "band_swap": null,
+    "recommended": true,
+    "not_recommended_reason": null,
+    "vol_retry": null
+   },
+   "code_plan_id": "cbdb2c060da0cf9144882f97c7046f00b295ca0ba34ee29aab03cd26d5c5314d",
+   "debates": [],
+   "debated_picks": [],
+   "not_debated_picks": [
+    {
+     "ticker": "PPL",
+     "reason": "the debates are running"
+    },
+    {
+     "ticker": "EFERT",
+     "reason": "the debates are running"
+    },
+    {
+     "ticker": "LUCK",
+     "reason": "the debates are running"
+    },
+    {
+     "ticker": "FFC",
+     "reason": "the debates are running"
+    },
+    {
+     "ticker": "SYS",
+     "reason": "the debates are running"
+    },
+    {
+     "ticker": "PSO",
+     "reason": "the debates are running"
+    },
+    {
+     "ticker": "HUBC",
+     "reason": "the debates are running"
+    },
+    {
+     "ticker": "MCB",
+     "reason": "the debates are running"
+    }
+   ],
+   "swaps": [],
+   "left_plan": [],
+   "new_debates": 0,
+   "stored_debates": 0,
+   "max_new_debates": 3,
+   "debate_level": "L1",
+   "debate_horizon_days": 5,
+   "debate_note": "Each debate (bull, bear and judge, checked for faithfulness at level L1) looks 5 trading days ahead from the plan's as_of. Your horizon is longer, so a debate is a check of the evidence now, not a forecast for the whole horizon.",
+   "model_note": null,
+   "explanation": null,
+   "explanation_source": null,
+   "explanation_detail": null,
+   "timings_s": {
+    "code": 0.551
+   },
+   "some_picks_will_lose": "Some picks will lose money, and the portfolio as a whole can lose too. Returns are historical averages with ranges, fees included; they are not forecasts.",
+   "ai_warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice."
+  },
+  "reused": null,
+  "warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice."
+ }
+}

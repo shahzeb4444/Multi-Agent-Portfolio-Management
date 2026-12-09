@@ -1,0 +1,17 @@
+{
+ "case": "starter_as_of_after_data",
+ "method": "POST",
+ "path": "/advise/starter",
+ "request": {
+  "amount_pkr": 1000000,
+  "risk_level": "Balanced",
+  "goal": "balanced",
+  "horizon": "1_3y",
+  "experience": "beginner",
+  "as_of": "2026-12-31"
+ },
+ "status": 422,
+ "body": {
+  "detail": "as_of 2026-12-31 is after the newest price in mizan:advisor price items (2026-12-08); nothing is fetched to fill the gap"
+ }
+}

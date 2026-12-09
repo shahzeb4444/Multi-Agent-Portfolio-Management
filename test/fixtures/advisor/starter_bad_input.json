@@ -1,0 +1,16 @@
+{
+ "case": "starter_bad_input",
+ "method": "POST",
+ "path": "/advise/starter",
+ "request": {
+  "amount_pkr": 1000000,
+  "risk_level": "reckless",
+  "goal": "balanced",
+  "horizon": "1_3y",
+  "experience": "beginner"
+ },
+ "status": 422,
+ "body": {
+  "detail": "Value error, unknown risk level 'reckless'; use Conservative / Balanced / Growth or conservative / moderate / aggressive"
+ }
+}
