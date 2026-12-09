@@ -275,3 +275,23 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
 - **Decision:** when new cash was sent and a candidate used its turnover limit (its turnover is within 0.5 points of the limit, or a
   trade says its budget was limited by the turnover limit), the card says that the new cash is more than one review can invest, that
   PKR (cash after) stays in cash, and that a later review can invest more (backend D52).
+
+## D29. Stocks are grouped by PSX sector from a static map in the app; Isam to confirm (Claude for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** `lib/data/psx_sectors.dart` maps a PSX ticker to a PSX sector name (`sectorOf`, "Other / unclassified" for a null,
+  blank or unknown ticker). `lib/core/sector_groups.dart` groups any list by sector (largest subtotal first) and writes the
+  concentration note ("Commercial Banks are 46% of your stocks.", shown only when one real sector is strictly over 40%; "Other /
+  unclassified" is never called out). Shown: Portfolio, Equities class view (sector headings with subtotal and share of the
+  equities total, existing rows unchanged); starter preview (sector tag on each pick, picks grouped by sector with subtotal, note
+  from the plan's own pick values); Q2 and Q3 cards (sector tag on each stock line; Q3 and Q2 options get "Weights by sector,
+  before -> after" summed from the backend's weights, and the note from the weights after the trades). No number is invented.
+- **Which tickers are unclassified:** `PAEL` (Pak Elektron; not sure of its PSX sector), the failure-demo ticker `ZZZZ`, any ticker
+  not in the map, and every holding without a ticker (so, in demo mode, all demo equities until a ticker is added with Edit,
+  D24). `ENGRO` is mapped to Fertilizer but marked `// TO VERIFY` in the file.
+- **Source and honesty:** the map was written from memory of the PSX sector list on 2026-12-09, for the 7 demo stocks and the
+  other tickers in `test/fixtures/advisor/` and the Markets page. It was **not checked against PSX or by the team**.
+  **Isam should confirm it**, and say whether the backend can send a `sector` field per ticker; the map is a single file so it can
+  be replaced by that field later.
+- **Checked:** `test/sectors_test.dart` (14 tests: known, unknown, null tickers; subtotals add up; note at the 40% threshold; grouped
+  Portfolio view at 390 and 1280 px in both themes; demo mode) plus assertions in two existing advice and onboarding tests.
+  Not opened in a browser.
+
