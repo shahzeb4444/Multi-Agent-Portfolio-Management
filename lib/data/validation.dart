@@ -131,6 +131,66 @@ String? holdingProblem(Holding h) {
   if (low != null && high != null && low > high) {
     return 'The low estimate cannot be above the high estimate.';
   }
+  final ticker = h.ticker;
+  if (ticker != null) {
+    if (h.assetClass != AssetClass.equity) return 'Only an equity can have a ticker.';
+    final t = tickerProblem(ticker);
+    if (t != null) return t;
+  }
+  return null;
+}
+
+/// A PSX symbol as `holdings.ticker` stores it (migration 000006): 1 to 12
+/// capital letters or digits, with `.` or `-` allowed after the first.
+final RegExp tickerPattern = RegExp(r'^[A-Z0-9][A-Z0-9.-]{0,11}$');
+
+/// Typed tickers are trimmed and upper-cased before they are checked or saved.
+String normalizeTicker(String raw) => raw.trim().toUpperCase();
+
+String? tickerProblem(String ticker) => tickerPattern.hasMatch(ticker)
+    ? null
+    : 'The ticker "$ticker" is not a PSX symbol: use 1 to 12 letters or digits, for example OGDC.';
+
+/// The ticker field of the holding form: empty is allowed (no ticker).
+String? validateTicker(String? v) {
+  final t = normalizeTicker(v ?? '');
+  if (t.isEmpty) return null;
+  return tickerPattern.hasMatch(t) ? null : 'Use the PSX symbol, 1 to 12 letters or digits, for example OGDC.';
+}
+
+/// The largest amount the onboarding accepts, a sanity limit well inside
+/// `numeric(18,2)`: a bigger number is almost certainly a typing slip.
+const double maxInvestAmount = 1e12;
+
+/// The onboarding "amount to invest" field (D18): empty is allowed (not
+/// answered); otherwise more than zero and at most [maxInvestAmount].
+String? validateInvestAmount(String? v, {bool required = false}) {
+  if ((v ?? '').trim().isEmpty) return required ? 'Enter the amount you want to invest.' : null;
+  final n = parseAmount(v);
+  if (n == null) return 'Enter a number in PKR, for example 500000.';
+  if (n <= 0) return 'Must be more than zero.';
+  if (n > maxInvestAmount) return 'That is more than PKR 1 trillion; check the number.';
+  return null;
+}
+
+/// The optional monthly top-up field: empty, or zero up to [maxInvestAmount].
+String? validateTopup(String? v) {
+  if ((v ?? '').trim().isEmpty) return null;
+  final n = parseAmount(v);
+  if (n == null) return 'Enter a number in PKR, for example 20000.';
+  if (n < 0) return 'Cannot be negative.';
+  if (n > maxInvestAmount) return 'That is more than PKR 1 trillion; check the number.';
+  return null;
+}
+
+/// The investor answers (D18), mirroring the checks in
+/// `20261209000006_onboarding_and_proposals.sql`.
+String? investorProblem(InvestorProfile p) {
+  final amount = p.investableAmount, topup = p.monthlyTopup;
+  if (amount != null && (!amount.isFinite || amount <= 0)) return 'The amount to invest must be more than zero.';
+  if (amount != null && amount > maxInvestAmount) return 'The amount to invest is too large.';
+  if (topup != null && (!topup.isFinite || topup < 0)) return 'The monthly top-up cannot be negative.';
+  if (topup != null && topup > maxInvestAmount) return 'The monthly top-up is too large.';
   return null;
 }
 

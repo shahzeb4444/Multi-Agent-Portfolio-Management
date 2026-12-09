@@ -81,6 +81,104 @@ enum ViewDensity {
   final String blurb;
 }
 
+/// The investor answers asked after the risk questions (plan F1, D18). Each
+/// enum's [id] is the value stored in `profiles` and sent to the backend's
+/// `POST /advise/starter` (trader D49).
+enum InvestGoal {
+  growth('growth', 'Growth', 'Grow the money over time; I accept bigger swings.'),
+  income('income', 'Income', 'Regular dividends matter more to me than growth.'),
+  stability('stability', 'Stability', 'Small swings; a steady ride matters most.'),
+  preserve('preserve', 'Preserve', 'Keep what I have; avoid big losses first.');
+
+  const InvestGoal(this.id, this.label, this.blurb);
+
+  final String id;
+  final String label;
+  final String blurb;
+
+  static InvestGoal? fromId(Object? id) {
+    for (final g in values) {
+      if (g.id == id) return g;
+    }
+    return null;
+  }
+}
+
+enum InvestHorizon {
+  underOneYear('under_1y', 'Under 1 year', 'I may need this money within a year.'),
+  oneToThree('1_3y', '1 to 3 years', 'A plan for the next few years.'),
+  threePlus('3y_plus', '3 years or more', 'Money I can leave invested for a while.');
+
+  const InvestHorizon(this.id, this.label, this.blurb);
+
+  final String id;
+  final String label;
+  final String blurb;
+
+  static InvestHorizon? fromId(Object? id) {
+    for (final h in values) {
+      if (h.id == id) return h;
+    }
+    return null;
+  }
+}
+
+enum InvestExperience {
+  beginner('beginner', 'Beginner', 'New to buying shares myself.'),
+  intermediate('intermediate', 'Intermediate', 'I have bought shares and follow the market a little.'),
+  expert('expert', 'Expert', 'I trade regularly and know PSX lots, fees and settlement.');
+
+  const InvestExperience(this.id, this.label, this.blurb);
+
+  final String id;
+  final String label;
+  final String blurb;
+
+  static InvestExperience? fromId(Object? id) {
+    for (final e in values) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+}
+
+/// The investor answers on `profiles` (migration 000006): goal, horizon,
+/// amount to invest, monthly top-up and experience. Every field is optional:
+/// null means "not answered" (skipped, or onboarding finished before F1).
+@immutable
+class InvestorProfile {
+  const InvestorProfile({this.goal, this.horizon, this.investableAmount, this.monthlyTopup, this.experience});
+
+  final InvestGoal? goal;
+  final InvestHorizon? horizon;
+
+  /// PKR to invest now; `> 0` when set.
+  final double? investableAmount;
+
+  /// PKR added each month; `>= 0` when set.
+  final double? monthlyTopup;
+  final InvestExperience? experience;
+
+  bool get isEmpty =>
+      goal == null && horizon == null && investableAmount == null && monthlyTopup == null && experience == null;
+
+  /// What a starter request needs: every answer except the top-up.
+  bool get readyForStarter =>
+      goal != null && horizon != null && experience != null && (investableAmount ?? 0) > 0;
+
+  @override
+  bool operator ==(Object other) =>
+      other is InvestorProfile &&
+      other.goal == goal &&
+      other.horizon == horizon &&
+      other.investableAmount == investableAmount &&
+      other.monthlyTopup == monthlyTopup &&
+      other.experience == experience;
+
+  @override
+  int get hashCode => Object.hash(goal, horizon, investableAmount, monthlyTopup, experience);
+}
+
 /// The saved settings for one user. Display name and city are not here yet:
 /// nothing in the app edits them, and the demo persona stays in `Persona`.
 ///
@@ -101,6 +199,7 @@ class UserProfile {
     this.usdPkr,
     this.policyRate,
     this.ratesUpdatedAt,
+    this.investor = const InvestorProfile(),
   });
 
   final ExplanationMode explanationMode;
@@ -124,6 +223,26 @@ class UserProfile {
   /// When the user last saved "My rates"; null if never.
   final DateTime? ratesUpdatedAt;
 
+  /// The investor answers (D18), saved on their own like the rates.
+  final InvestorProfile investor;
+
+  /// The profile with the investor answers replaced as a whole.
+  UserProfile withInvestor(InvestorProfile investor) => UserProfile(
+        explanationMode: explanationMode,
+        captureMode: captureMode,
+        nisabBasis: nisabBasis,
+        islamicOnly: islamicOnly,
+        isFiler: isFiler,
+        riskProfile: riskProfile,
+        viewDensity: viewDensity,
+        goldPerTola: goldPerTola,
+        silverPerTola: silverPerTola,
+        usdPkr: usdPkr,
+        policyRate: policyRate,
+        ratesUpdatedAt: ratesUpdatedAt,
+        investor: investor,
+      );
+
   /// The profile with "My rates" replaced as a whole (a null clears a rate).
   UserProfile withRates({
     required double? goldPerTola,
@@ -145,6 +264,7 @@ class UserProfile {
         usdPkr: usdPkr,
         policyRate: policyRate,
         ratesUpdatedAt: ratesUpdatedAt,
+        investor: investor,
       );
 
   UserProfile copyWith({
@@ -170,6 +290,7 @@ class UserProfile {
         usdPkr: usdPkr,
         policyRate: policyRate,
         ratesUpdatedAt: ratesUpdatedAt,
+        investor: investor,
       );
 
   @override
@@ -186,11 +307,12 @@ class UserProfile {
       other.silverPerTola == silverPerTola &&
       other.usdPkr == usdPkr &&
       other.policyRate == policyRate &&
-      other.ratesUpdatedAt == ratesUpdatedAt;
+      other.ratesUpdatedAt == ratesUpdatedAt &&
+      other.investor == investor;
 
   @override
   int get hashCode => Object.hash(explanationMode, captureMode, nisabBasis, islamicOnly, isFiler,
-      riskProfile, viewDensity, goldPerTola, silverPerTola, usdPkr, policyRate, ratesUpdatedAt);
+      riskProfile, viewDensity, goldPerTola, silverPerTola, usdPkr, policyRate, ratesUpdatedAt, investor);
 }
 
 /// One line of the audit trail (`activity_log`: message, created_at).

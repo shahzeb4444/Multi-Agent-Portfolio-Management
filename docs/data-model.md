@@ -1,6 +1,9 @@
 # Data model
 
-Matches the schema applied to the Supabase project on 2026-10-15, and was re-read against the four migration files in step 7. The source of truth is the SQL in
+Matches the schema applied to the Supabase project on 2026-10-15, and was re-read against the four migration files in step 7.
+Migrations 000005 (D15) and 000006 (D18-D20, `20261209000006_onboarding_and_proposals.sql`) are in `supabase/migrations/`
+and described at the end of this file; **000006 has not been applied to the project** (and 000005 was not applied from
+this repo). The source of truth is the SQL in
 `supabase/migrations/` (`20261015000001_core_tables.sql`, `20261015000002_seed_demo_portfolio.sql`,
 `20261015000003_profile_rates.sql`, `20261015000004_net_worth_snapshots.sql`); if the two
 disagree, the SQL wins and this file must be fixed. The Dart side is `lib/models/models.dart` and `lib/models/profile.dart`.
@@ -31,6 +34,7 @@ The anon key alone reads nothing. `seed_demo_portfolio()` is `security invoker`,
 | `activity_log` | own rows | own rows | none | none (add-only) |
 | `net_worth_snapshots` | own rows | own rows | own rows | none |
 | `debate_sessions` | own rows | own rows | none | own rows |
+| `portfolio_proposals` | own rows | own rows | own rows | none |
 
 ## Tables
 
@@ -191,3 +195,32 @@ Returns `jsonb`: `{"seeded": true, "holdings": 28, "liabilities": 2, "committees
 `horizon_days` (1, 2, 5), `level` (L0-L2), `backend`, `provider`, `model`, `plain_direction`, `final_direction`,
 `final_confidence` (0-1), `abstained`, `faith_composite` (0-1), `payload` (the whole `POST /debate` reply, jsonb),
 `created_at`. RLS: select, insert and delete own rows.
+
+### Onboarding answers, `holdings.ticker` and `portfolio_proposals` (D18-D20, migration 000006, not applied yet)
+New `profiles` columns, all nullable ("not answered"), written by the app with their own update (`investorToRow`):
+
+| Column | Type | Constraint |
+|---|---|---|
+| goal | text | null or `growth`, `income`, `stability`, `preserve` |
+| horizon | text | null or `under_1y`, `1_3y`, `3y_plus` |
+| investable_amount | numeric(18,2) | null or `> 0` (the app also refuses more than PKR 1 trillion) |
+| monthly_topup | numeric(18,2) | null or `>= 0` |
+| experience | text | null or `beginner`, `intermediate`, `expert` |
+
+`holdings.ticker` text, null by default: the PSX symbol of an equity. Checks `holdings_ticker_format`
+(`^[A-Z0-9][A-Z0-9.-]{0,11}$`) and `holdings_ticker_equity_only` (null unless `asset_class = 'equity'`). The app sends the
+column in equity rows only.
+
+`portfolio_proposals`: one row per accepted starter portfolio (the app writes nothing on "Not now").
+
+| Column | Type | Default | Constraint |
+|---|---|---|---|
+| id | uuid | gen_random_uuid() | primary key |
+| user_id | uuid | auth.uid() | not null, references auth.users, on delete cascade |
+| created_at | timestamptz | now() | not null |
+| request | jsonb | | not null: the `POST /advise/starter` body as sent, plus `accepted_variant` (`main`, `safer`, `riskier`) and `accepted_plan_id` |
+| reply | jsonb | | not null: the last `/advise/...` reply as received (job, advice, warning) |
+| accepted | boolean | false | not null |
+| accepted_at | timestamptz | null | set exactly when `accepted` is true |
+
+Index `portfolio_proposals_user_created (user_id, created_at desc)`. RLS: select, insert and update own rows; no delete.

@@ -1163,3 +1163,16 @@ const List<Insight> demoInsights = [
     metric: 'Slot 14 of 20',
   ),
 ];
+
+/// "Load PSX demo stocks" (plan F1, D21): the demo portfolio's seven PSX
+/// equities. Every one is in the debate service's universe
+/// (trader/backend/app/data/universe.json in the backend repo, checked
+/// 2026-12-09). Their quantities are fixed; their demo unit prices are used
+/// only when the debate service has no dated close for them, and are then
+/// labelled as demo.
+const List<String> psxDemoTickers = ['OGDC', 'HUBC', 'LUCK', 'FFC', 'MEBL', 'SYS', 'UBL'];
+
+List<Holding> get psxDemoHoldings => [
+      for (final t in psxDemoTickers)
+        demoHoldings.firstWhere((h) => h.assetClass == AssetClass.equity && h.name == t),
+    ];

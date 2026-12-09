@@ -176,7 +176,69 @@ class FakeMizanApi implements MizanApi {
     }
     return sampleLookup(ticker: request.ticker ?? (r.tickers.isEmpty ? 'OGDC' : r.tickers.first), route: r);
   }
+
+  /// Answers `POST /advise/starter`; by default the recorded
+  /// `starter_started.json` (the code answer and a running job).
+  Future<StarterReply> Function(StarterRequest request)? onStarter;
+  MizanApiFailure? starterFailure;
+  final List<StarterRequest> starters = [];
+
+  /// Replies for `GET /advise/jobs/{id}`, one per check, in order; the last
+  /// one repeats. By default the recorded `starter_finished.json`.
+  List<Object> jobReplies = [];
+  final List<String> jobChecks = [];
+
+  @override
+  Future<StarterReply> adviseStarter(StarterRequest request) async {
+    starters.add(request);
+    final f = starterFailure;
+    if (f != null) throw f;
+    final custom = onStarter;
+    return custom != null ? custom(request) : recordedStarter('starter_started');
+  }
+
+  @override
+  Future<StarterReply> adviceJob(String jobId) async {
+    jobChecks.add(jobId);
+    final i = jobChecks.length - 1;
+    final next = jobReplies.isEmpty
+        ? recordedStarter('starter_finished')
+        : jobReplies[i < jobReplies.length ? i : jobReplies.length - 1];
+    if (next is MizanApiFailure) throw next;
+    return next as StarterReply;
+  }
+
+  /// Answers `GET /tickers/{t}/prices`; by default [samplePrices].
+  Future<TickerPrices> Function(String ticker, DateTime? start)? onPrices;
+  final List<String> priceCalls = [];
+
+  @override
+  Future<TickerPrices> prices(String ticker, {DateTime? start}) async {
+    priceCalls.add(ticker);
+    final custom = onPrices;
+    return custom != null ? custom(ticker, start) : samplePrices(ticker);
+  }
 }
+
+/// A recorded reply of the starter route (`test/fixtures/advisor/`), made by
+/// `record_flutter_samples.py --advisor` in the backend repo on a synthetic
+/// Mizan snapshot with a scripted fake model (trader D49).
+Map<String, Object?> recordedAdvisorFile(String name) =>
+    jsonDecode(File('test/fixtures/advisor/$name.json').readAsStringSync()) as Map<String, Object?>;
+
+StarterReply recordedStarter(String name) => StarterReply.fromJson(recordedAdvisorFile(name)['body']);
+
+/// Test data only (not recorded): two closes in the shape of the debate
+/// service's `PricesOut` (trader/backend/app/api/quant.py).
+TickerPrices samplePrices(String ticker) => TickerPrices(
+      ticker: ticker,
+      source: 'test-feed',
+      snapshot: 'test-snapshot',
+      rows: const [
+        PriceClose(date: '2026-12-05', close: 100),
+        PriceClose(date: '2026-12-08', close: 120.5),
+      ],
+    );
 
 const sampleWarning = 'Test warning: this is AI and can be wrong.';
 

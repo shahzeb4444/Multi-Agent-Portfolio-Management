@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../models/advisor.dart' show SavedProposal;
 import '../models/model_backend.dart';
 import '../models/models.dart';
 import '../models/profile.dart';
@@ -20,6 +21,10 @@ abstract class SupabaseGateway {
 
   /// Inserts [row] and returns the stored row.
   Future<DbRow> insert(String table, DbRow row);
+
+  /// Inserts [rows] in one statement (all or none) and returns the stored
+  /// rows in the same order.
+  Future<List<DbRow>> insertMany(String table, List<DbRow> rows);
 
   /// Inserts [row], or updates the row that clashes with it on the
   /// [onConflict] columns (comma-separated), and returns the stored row.
@@ -67,6 +72,12 @@ class SupabaseClientGateway implements SupabaseGateway {
 
   @override
   Future<DbRow> insert(String table, DbRow row) => _client.from(table).insert(row).select().single();
+
+  /// PostgREST inserts a JSON array in one statement, so a failing row
+  /// stores none; the rows come back in the order sent.
+  @override
+  Future<List<DbRow>> insertMany(String table, List<DbRow> rows) async =>
+      List<DbRow>.from(await _client.from(table).insert(rows).select());
 
   @override
   Future<DbRow> upsert(String table, DbRow row, {required String onConflict}) =>
@@ -123,6 +134,7 @@ class SupabaseRepository implements PortfolioRepository {
   static const _activity = 'activity_log';
   static const _snapshots = 'net_worth_snapshots';
   static const _debates = 'debate_sessions';
+  static const _proposals = 'portfolio_proposals';
 
   /// Oldest first, then by name: rows seeded in one statement share their
   /// `created_at`, and the name keeps their order stable between loads.
@@ -176,6 +188,28 @@ class SupabaseRepository implements PortfolioRepository {
     return write;
   }
 
+  /// Sends only the investor columns (migration 000006), through the same
+  /// queue as [saveProfile].
+  @override
+  Future<void> saveInvestor(InvestorProfile investor) {
+    final write = _profileWrites.then((_) => _guard(() async {
+          _check(investorProblem(investor));
+          if (!await _db.updateProfile(investorToRow(investor))) {
+            throw const RepositoryException(
+              'Your answers could not be saved because your profile was not found. '
+              'Sign out and sign in again.',
+              code: 'profile_missing',
+            );
+          }
+        }));
+    _profileWrites = write.then((_) {}, onError: (_) {});
+    return write;
+  }
+
+  @override
+  Future<SavedProposal> saveProposal(SavedProposal proposal) =>
+      _guard(() async => proposalFromRow(await _db.insert(_proposals, proposalToRow(proposal))));
+
   // --- model backend and saved debates (D15, migration 000005) -----------------
 
   @override
@@ -220,6 +254,23 @@ class SupabaseRepository implements PortfolioRepository {
   Future<Holding> addHolding(Holding holding) => _guard(() async {
         _check(holdingProblem(holding));
         return holdingFromRow(await _db.insert(_holdings, holdingToRow(holding)));
+      });
+
+  /// One insert statement for every row, so a refused row stores none.
+  @override
+  Future<List<Holding>> addHoldings(List<Holding> holdings) => _guard(() async {
+        if (holdings.isEmpty) return const <Holding>[];
+        for (final h in holdings) {
+          _check(holdingProblem(h));
+        }
+        final rows = await _db.insertMany(_holdings, [for (final h in holdings) holdingToRow(h)]);
+        if (rows.length != holdings.length) {
+          throw RepositoryException(
+            'The database stored ${rows.length} of ${holdings.length} holdings. Reload to see what was kept.',
+            code: 'bad_reply',
+          );
+        }
+        return rows.map(holdingFromRow).toList();
       });
 
   @override

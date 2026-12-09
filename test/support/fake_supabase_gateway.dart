@@ -35,7 +35,11 @@ class FakeSupabaseGateway implements SupabaseGateway {
     'activity_log': [],
     'net_worth_snapshots': [],
     'debate_sessions': [],
+    'portfolio_proposals': [],
   };
+
+  /// Every multi-row insert, in order, as (table, rows).
+  final List<(String, List<DbRow>)> batches = [];
 
   /// Every upsert, in order, as (table, row, onConflict). Kept apart from
   /// [sent] so tests that count a write's rows are not affected by the
@@ -111,6 +115,14 @@ class FakeSupabaseGateway implements SupabaseGateway {
     await _maybeFail();
     sent.add((table, row));
     return Map.of(store(table, row));
+  }
+
+  /// All or none, like one PostgREST insert statement.
+  @override
+  Future<List<DbRow>> insertMany(String table, List<DbRow> rows) async {
+    await _maybeFail();
+    batches.add((table, rows));
+    return [for (final r in rows) Map.of(store(table, r))];
   }
 
   /// Matches on the [onConflict] columns, with `user_id` as stored.

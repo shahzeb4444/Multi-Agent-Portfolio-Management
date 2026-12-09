@@ -4,12 +4,14 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../data/demo_data.dart';
+import '../models/advisor.dart';
 import '../models/ask.dart';
 import '../models/debate.dart';
 import '../models/model_backend.dart';
 import '../models/models.dart';
 import '../models/search.dart';
 
+export '../models/advisor.dart';
 export '../models/ask.dart';
 export '../models/debate.dart';
 export '../models/model_backend.dart';
@@ -61,6 +63,19 @@ abstract class MizanApi {
   /// a short model answer. An analysis question comes back with
   /// [LookupResult.redirectToAnalysis] unless [LookupRequest.force] is set.
   Future<LookupResult> lookup(LookupRequest request, {Future<void>? cancel});
+
+  /// `POST /advise/starter` on the debate service (plan F1, trader D49): the
+  /// starter plan from code at once, and the job that debates its picks and
+  /// writes the explanation.
+  Future<StarterReply> adviseStarter(StarterRequest request);
+
+  /// `GET /advise/jobs/{jobId}`: the code answer while the job runs, the
+  /// final answer when it is done or failed.
+  Future<StarterReply> adviceJob(String jobId);
+
+  /// `GET /tickers/{ticker}/prices` on the debate service: dated daily
+  /// closes from its snapshot, from [start] (inclusive) when given.
+  Future<TickerPrices> prices(String ticker, {DateTime? start});
 }
 
 /// What `GET /health` said. Its body is not specified in the contract
@@ -108,6 +123,10 @@ enum MizanFailureKind {
 
   /// A 200 whose body does not match the contract.
   badResponse,
+
+  /// 404 from `GET /advise/jobs/{id}`: the debate service no longer has the
+  /// job (jobs live in memory until it restarts).
+  adviceJobMissing,
 }
 
 /// A failed backend call, with a message a user can act on. [detail] is the
@@ -290,6 +309,47 @@ class MizanApiFailure implements Exception {
         _ => MizanApiFailure.fromDebateStatus(status, detail, base: base),
       };
 
+  /// Maps an error status of `POST /advise/starter` or `GET /advise/jobs/...`
+  /// (trader D49). [job] marks the follow-up call.
+  factory MizanApiFailure.fromAdviceStatus(int status, String? detail, {Uri? base, bool job = false}) {
+    final at = base == null ? '' : ' at $base';
+    return switch (status) {
+      404 when detail == null || detail == 'Not Found' => MizanApiFailure(
+          MizanFailureKind.debateServiceMissing,
+          'Starter advice not available',
+          'The debate service$at answered but has no advice route. Update the backend to a version with '
+              'POST /advise/starter (trader D49).',
+          detail: detail,
+          statusCode: status,
+        ),
+      404 when job => MizanApiFailure(
+          MizanFailureKind.adviceJobMissing,
+          'The advice job is gone',
+          'The debate service no longer has this job, usually because it restarted (it keeps jobs in memory '
+              'only). Ask for the starter portfolio again.',
+          detail: detail,
+          statusCode: status,
+        ),
+      422 => MizanApiFailure(
+          MizanFailureKind.badRequest,
+          'Request not accepted',
+          'The debate service refused the amount, risk level, goal, horizon or experience as sent. Its '
+              'message says which.',
+          detail: detail,
+          statusCode: status,
+        ),
+      503 => MizanApiFailure(
+          MizanFailureKind.modelUnavailable,
+          'Prices or evidence not available',
+          'The debate service is up but its prices or evidence cannot be used right now, so no plan was '
+              'built. Its message says why.',
+          detail: detail,
+          statusCode: status,
+        ),
+      _ => MizanApiFailure.fromDebateStatus(status, detail, base: base),
+    };
+  }
+
   final MizanFailureKind kind;
 
   /// A few words, for a heading.
@@ -346,6 +406,7 @@ class HttpMizanApi implements MizanApi {
     this.lookupTimeout = const Duration(seconds: 15),
     this.debateTimeout = const Duration(minutes: 10),
     this.searchTimeout = const Duration(minutes: 3),
+    this.adviceTimeout = const Duration(minutes: 3),
   })  : _base = baseUrl,
         _debateBase = debateUrl ?? baseUrl,
         _client = client ?? http.Client();
@@ -368,6 +429,10 @@ class HttpMizanApi implements MizanApi {
   /// For `POST /lookup`: one short model call (a CLI model can take a
   /// minute). Not measured on a real model yet [to confirm].
   final Duration searchTimeout;
+
+  /// For `POST /advise/starter`: the plan from code takes seconds, but a
+  /// request waits up to 120 s for the service's warm-up (trader D49).
+  final Duration adviceTimeout;
 
   @override
   bool get isLive => true;
@@ -464,6 +529,39 @@ class HttpMizanApi implements MizanApi {
     }
   }
 
+  @override
+  Future<StarterReply> adviseStarter(StarterRequest request) async {
+    final body = await _call('POST', 'advise/starter',
+        body: request.toJson(), timeout: adviceTimeout, debate: true, advice: true);
+    try {
+      return StarterReply.fromJson(body);
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
+  @override
+  Future<StarterReply> adviceJob(String jobId) async {
+    final body = await _call('GET', 'advise/jobs/${Uri.encodeComponent(jobId)}',
+        timeout: lookupTimeout, debate: true, advice: true, job: true);
+    try {
+      return StarterReply.fromJson(body);
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
+  @override
+  Future<TickerPrices> prices(String ticker, {DateTime? start}) async {
+    final body = await _call('GET', 'tickers/${Uri.encodeComponent(ticker.trim().toUpperCase())}/prices',
+        query: start == null ? null : {'start': isoDate(start)}, timeout: lookupTimeout, debate: true);
+    try {
+      return TickerPrices.fromJson(body);
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
   /// Sends one request and returns its decoded JSON body, or throws a
   /// [MizanApiFailure]. A timeout or [cancel] also aborts the request, so the
   /// browser does not keep waiting for it. [debate] sends it to the debate
@@ -477,6 +575,9 @@ class HttpMizanApi implements MizanApi {
     bool debate = false,
     bool report = false,
     bool search = false,
+    bool advice = false,
+    bool job = false,
+    Map<String, String>? query,
   }) async {
     final base = debate ? _debateBase : _base;
     final abort = Completer<void>();
@@ -484,7 +585,9 @@ class HttpMizanApi implements MizanApi {
       if (!abort.isCompleted) abort.complete();
     }
 
-    final request = http.AbortableRequest(method, _endpoint(path, base), abortTrigger: abort.future)
+    var url = _endpoint(path, base);
+    if (query != null) url = url.replace(queryParameters: {...url.queryParameters, ...query});
+    final request = http.AbortableRequest(method, url, abortTrigger: abort.future)
       ..headers['accept'] = 'application/json';
     if (body != null) {
       request.headers['content-type'] = 'application/json';
@@ -519,7 +622,9 @@ class HttpMizanApi implements MizanApi {
     final text = utf8.decode(response.bodyBytes, allowMalformed: true);
     if (response.statusCode != 200) {
       final detail = errorDetail(text);
-      throw search
+      throw advice
+          ? MizanApiFailure.fromAdviceStatus(response.statusCode, detail, base: base, job: job)
+          : search
           ? MizanApiFailure.fromSearchStatus(response.statusCode, detail, base: base)
           : debate
           ? MizanApiFailure.fromDebateStatus(response.statusCode, detail, base: base, report: report)
@@ -574,6 +679,15 @@ class DemoMizanApi implements MizanApi {
   @override
   Future<LookupResult> lookup(LookupRequest request, {Future<void>? cancel}) async =>
       throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<StarterReply> adviseStarter(StarterRequest request) async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<StarterReply> adviceJob(String jobId) async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<TickerPrices> prices(String ticker, {DateTime? start}) async => throw MizanApiFailure.notConfigured();
 }
 
 /// The equities in the demo portfolio, as tickers.

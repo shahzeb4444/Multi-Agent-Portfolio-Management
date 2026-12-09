@@ -133,3 +133,62 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
 - **Decision:** when the AI-models switch is on Codex, an effort control (Default, Low, Medium, High) appears under it and in Settings. The value is sent as `effort` with each debate and each Market data lookup (Codex only; never with Claude or Local; "Default" sends nothing). It is kept for the session, not saved to the account (no migration). The run details already show the model the backend recorded, which now includes the effort.
 - **Reason:** a high-effort Codex debate took about 160 s; lower effort is faster and cheaper, and the report can compare them.
 - **Not checked:** against a real Codex; whether quality holds at low effort. Backend side: trader D43.
+
+## D18. Investor answers after the risk questions, saved on `profiles`; a ticker on equity holdings (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** onboarding keeps the four risk questions and the Shariah question as they are, then asks goal (Growth / Income /
+  Stability / Preserve), horizon (under 1 year / 1-3 years / 3 years or more), amount to invest (PKR, optional, more than zero
+  and at most PKR 1 trillion), monthly top-up (optional, zero or more) and experience (Beginner / Intermediate / Expert). They
+  are stored on `profiles` (`goal`, `horizon`, `investable_amount`, `monthly_topup`, `experience`, migration 000006, each
+  nullable with a check constraint) with their own write, like "My rates" (D10), so a settings write never overwrites them.
+  The ids are the ones `POST /advise/starter` accepts. The goal list has no `balanced` (the backend accepts it; the app does
+  not offer it), so the constraint allows only the four. `holdings.ticker` holds the PSX symbol of an equity (upper case,
+  1-12 letters or digits, `.` or `-` after the first; null for every other class, enforced by two check constraints).
+- **Careful choices:** the amount is optional (a user who already owns stocks may not have cash to invest), but "Suggest a
+  starter portfolio" needs it. The app sends `ticker` only in equity rows, so non-equity writes keep working on a project
+  where migration 000006 is not applied yet; an equity write then fails with a visible "Not saved" message. The holding
+  form gains an optional Ticker field for equities.
+- **Not checked:** the migration was not applied to the real project; only the fake gateway ran.
+
+## D19. The starter portfolio is followed as a job; Accept only once the job has finished (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** "Suggest a starter portfolio" sends `POST /advise/starter` (the onboarding answers, the risk profile under its
+  app name, and the menu's AI-models backend) through `lib/services/mizan_api.dart`, shows the code answer at once, and checks
+  `GET /advise/jobs/{id}` every 2 seconds until the job is done or failed, showing its stage, progress sentence and step.
+  The app stops waiting after 20 minutes (the job keeps running on the backend; "Check again" resumes it).
+- **Careful choices:** Accept is offered only when the job has finished, because the debates can swap picks out of the code
+  answer (rule 6), and only when the shown plan is `recommended`. A failed check is not retried silently: the error is shown
+  with the backend's text and a "Check again" button, and the code answer stays on screen marked "not final". A job that
+  failed (for example on the model's quota) keeps its advice; it can be accepted, with the reason shown. "Risk for this preview
+  only" sends the same request again at another risk level and never touches the profile. The safer and riskier variants from
+  the same reply can be viewed and accepted; the proposal records which.
+- **Reason:** the plan says the first answer is code and the final one comes from the job (advisor-starter-api.md); accepting
+  a plan whose picks may still change would put stocks in the account that the advice later dropped.
+- **Checked:** `test/advisor_api_test.dart` and `test/starter_state_test.dart` on the replies recorded from the debate service
+  (`test/fixtures/advisor/starter_*.json`). Not run against the real debate service.
+
+## D20. Accepting writes one equity per pick, all or none, and stores the proposal only on Accept (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** Accept writes, through `AppState` and the repository, one equity holding per pick in one insert (all or none):
+  name = ticker (as the demo equities do), subtitle = company name, `ticker`, quantity = lots x lot size, unit "shares", unit
+  price = the pick's close, value = quantity x price, invested = value + the backend's fee estimate, `last_priced` = the price
+  date, valuation source "Live price" (market). The source is in the notes: the backend's price source, the price date, the
+  debate service URL, the plan id, the lots and whether the lot size is assumed, and "Not bought yet: edit this holding with
+  your real fills". Tags: "Starter plan", "Lot size assumed" when it is, "Not yet debated" for a pick without a passing debate.
+  Shariah "Needs review", liquidity T+2. Then one `portfolio_proposals` row (`accepted` true, `accepted_at` now; `request` = the
+  request as sent plus `accepted_variant` and `accepted_plan_id`; `reply` = the whole last reply as received), then one
+  activity entry.
+- **Careful choices:** "Not now" keeps nothing: no holding and no proposal row. If the holdings write fails, every pick is
+  taken off the screen again and the "Not saved" banner says why; nothing else is written. If only the proposal row fails, the
+  holdings stay (they were saved) and the banner says the record was not saved. The same plan cannot be accepted twice.
+- **Reason:** a partial starter portfolio would not match the advice; a proposal that was not accepted is not the user's data.
+
+## D21. "Load PSX demo stocks": the demo portfolio's seven PSX equities, at dated prices from the debate service, else labelled demo prices (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** the seven are OGDC, HUBC, LUCK, FFC, MEBL, SYS and UBL with the demo portfolio's fixed quantities (all seven
+  are in the debate service's `universe.json`, read in the backend repo on 2026-12-09). Each is priced with
+  `GET /tickers/{ticker}/prices?start=` on the debate service (an existing route in `trader/backend/app/api/quant.py`; the
+  newest close in the last 45 days, with the source and snapshot it names). When the service is not configured, does not
+  answer, or has no recent close, the demo data's unit price is used, dated with the demo date (2026-09-09), recorded as
+  "You entered" (there is no "demo" valuation source and "Live price" would be false), tagged "Demo price", with the reason in
+  the notes. Every price and its source is shown before anything is added. One insert, all or none, plus one activity entry.
+  Stocks the account already holds (same ticker, or an equity with that name) are skipped, so demo mode (which holds all
+  seven) adds nothing. The existing `seed_demo_portfolio()` (all asset classes) is unchanged.
+- **Not checked:** the prices route has no recorded fixture; the tests use a hand-written reply in the shape of its
+  `PricesOut` model. Not called against the real service.

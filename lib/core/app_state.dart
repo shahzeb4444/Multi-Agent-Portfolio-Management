@@ -13,6 +13,7 @@ import 'effective_rates.dart';
 
 export 'effective_rates.dart';
 // Pages read the live agent state through AppState, never the client.
+export '../models/advisor.dart';
 export '../models/ask.dart';
 export '../services/mizan_api.dart' show BackendHealth, MizanApiFailure, MizanFailureKind;
 export '../models/debate.dart';
@@ -39,6 +40,12 @@ enum DebateStatus { idle, running, done, failed }
 /// Where a backend lookup (`/tickers`, `/health`) is.
 enum LookupState { idle, loading, ready, error }
 
+/// Where the starter-portfolio request is (plan F1). [running]: the request
+/// is out or its job is being followed. [done]: the job finished (done, or
+/// failed with its advice kept). [failed]: a call failed or following was
+/// stopped; any advice received so far is still kept.
+enum StarterStatus { idle, running, done, failed }
+
 class AppState extends ChangeNotifier {
   /// [repository] defaults to [DemoRepository], so `AppState()` behaves as it
   /// always has (D9). The demo repository is in memory, so its data is copied
@@ -50,8 +57,15 @@ class AppState extends ChangeNotifier {
   ///
   /// [agentApi] defaults to [DemoMizanApi] the same way: no backend, nothing
   /// sent, the Agents page keeps its pre-run sessions (D13).
-  AppState({PortfolioRepository? repository, DateTime Function()? clock, MizanApi? agentApi})
-      : _repository = repository ?? DemoRepository(),
+  ///
+  /// [starterPollInterval] is how often a starter job is checked; tests pass
+  /// a short one.
+  AppState({
+    PortfolioRepository? repository,
+    DateTime Function()? clock,
+    MizanApi? agentApi,
+    this.starterPollInterval = const Duration(seconds: 2),
+  })  : _repository = repository ?? DemoRepository(),
         _clock = clock ?? DateTime.now,
         _agentApi = agentApi ?? const DemoMizanApi() {
     final repo = _repository;
@@ -72,6 +86,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _starterRun++;
     final cancel = _askCancel;
     if (cancel != null && !cancel.isCompleted) cancel.complete();
     _askCancel = null;
@@ -1122,6 +1137,454 @@ class AppState extends ChangeNotifier {
     _notify();
   }
 
+  // --- investor answers, starter portfolio, PSX demo stocks (plan F1) --------
+  //
+  // The investor answers (D18) are saved on the profile on their own. The
+  // starter portfolio comes from the debate service (`POST /advise/starter`,
+  // then its job, D19); only [MizanApi] does HTTP. Accepting writes one
+  // equity holding per pick in one all-or-none write, plus the proposal and
+  // an activity entry (D20). "Load PSX demo stocks" adds fixed quantities of
+  // seven debate-universe stocks at dated backend prices, or at the demo
+  // data's prices labelled as demo (D21).
+
+  /// How often a running starter job is checked.
+  final Duration starterPollInterval;
+
+  /// How long a starter job is followed before the app stops waiting (the
+  /// job itself keeps running on the backend; "Check again" resumes).
+  static const Duration starterFollowLimit = Duration(minutes: 20);
+
+  /// The onboarding answers; empty until answered.
+  InvestorProfile get investor => _profile.investor;
+
+  /// Saves the investor answers as a whole. Optimistic like the settings: a
+  /// failed save puts the previous answers back and sets [saveError].
+  /// Refused (with [saveError]) when an answer breaks the database rules.
+  Future<bool> saveInvestor(InvestorProfile next) async {
+    const failure = 'Could not save your investing answers.';
+    if (_refuse(investorProblem(next), failure)) return false;
+    final previous = _profile.investor;
+    if (previous == next) return true;
+    _profile = _profile.withInvestor(next);
+    notifyListeners();
+    return _persist(
+      () => _repository.saveInvestor(next),
+      // Only the answers go back, and only if nothing has replaced them since.
+      rollback: () {
+        if (_profile.investor == next) _profile = _profile.withInvestor(previous);
+      },
+      failure: failure,
+    );
+  }
+
+  /// True when a starter portfolio can be asked for: the debate service is
+  /// set (`MIZAN_API_URL`, and `MIZAN_DEBATE_URL` or its fallback).
+  bool get canSuggestStarter => _agentApi.isLive && _agentApi.debateUrl != null;
+
+  StarterStatus _starterStatus = StarterStatus.idle;
+  StarterRequest? _starterRequest;
+  StarterReply? _starterReply;
+  MizanApiFailure? _starterFailure;
+  DateTime? _starterStartedAt;
+  DateTime? _starterUpdatedAt;
+  int _starterRun = 0;
+  String? _starterAcceptedPlanId;
+
+  StarterStatus get starterStatus => _starterStatus;
+  bool get isStarterRunning => _starterStatus == StarterStatus.running;
+  StarterRequest? get starterRequest => _starterRequest;
+
+  /// The newest reply: the job and the advice (code answer, then final).
+  StarterReply? get starterReply => _starterReply;
+  StarterAdvice? get starterAdvice => _starterReply?.advice;
+  AdviceJob? get starterJob => _starterReply?.job;
+
+  /// Why the last call failed, or why following stopped.
+  MizanApiFailure? get starterFailure => _starterFailure;
+  DateTime? get starterStartedAt => _starterStartedAt;
+
+  /// When the last reply arrived.
+  DateTime? get starterUpdatedAt => _starterUpdatedAt;
+
+  /// The plan id accepted from the current reply, if any (so it is not
+  /// accepted twice).
+  String? get starterAcceptedPlanId => _starterAcceptedPlanId;
+
+  /// Accept is offered once the job has finished (done, or failed with its
+  /// advice kept): the code answer can still change when its picks are
+  /// debated (D19).
+  bool get starterFinished => _starterReply?.job.finished ?? false;
+
+  /// Sends [request] and follows its job until it finishes. Ignored while
+  /// another request runs. A request with a [StarterRequest.problem] is not
+  /// sent.
+  Future<void> requestStarter(StarterRequest request) async {
+    if (isStarterRunning) return;
+    final run = ++_starterRun;
+    _starterRequest = request;
+    _starterReply = null;
+    _starterFailure = null;
+    _starterAcceptedPlanId = null;
+    _starterStartedAt = _clock();
+    _starterUpdatedAt = null;
+    final problem = request.problem;
+    if (problem != null) {
+      _starterFailure = MizanApiFailure(MizanFailureKind.badRequest, 'Request not sent', problem);
+      _starterStatus = StarterStatus.failed;
+      _notify();
+      return;
+    }
+    _starterStatus = StarterStatus.running;
+    _notify();
+    final StarterReply reply;
+    try {
+      reply = await _agentApi.adviseStarter(request);
+    } on MizanApiFailure catch (e) {
+      _stopStarter(run, e);
+      return;
+    } catch (e) {
+      _stopStarter(run, MizanApiFailure(MizanFailureKind.server, 'Something went wrong',
+          'The starter portfolio request failed.', detail: '$e'));
+      return;
+    }
+    if (!_takeStarterReply(run, reply)) return;
+    await _followStarter(run);
+  }
+
+  /// After a failed check or a stop, follows the same job again.
+  Future<void> resumeStarter() async {
+    final job = _starterReply?.job;
+    if (isStarterRunning || job == null || job.finished) return;
+    final run = ++_starterRun;
+    _starterFailure = null;
+    _starterStatus = StarterStatus.running;
+    _notify();
+    await _followStarter(run);
+  }
+
+  /// Stops following the job. The code answer stays on screen; the job keeps
+  /// running on the backend, and [resumeStarter] picks it up again.
+  void stopStarter() {
+    if (!isStarterRunning) return;
+    _stopStarter(_starterRun, const MizanApiFailure(MizanFailureKind.cancelled, 'Stopped',
+        'You stopped waiting for the checks. The plan from code is still shown; it is not final.'));
+    _starterRun++;
+  }
+
+  /// Back to nothing: the preview is closed and nothing is kept.
+  void clearStarter() {
+    _starterRun++;
+    _starterStatus = StarterStatus.idle;
+    _starterRequest = null;
+    _starterReply = null;
+    _starterFailure = null;
+    _starterStartedAt = null;
+    _starterUpdatedAt = null;
+    _starterAcceptedPlanId = null;
+    _notify();
+  }
+
+  /// Keeps [reply]; true when the job still needs following.
+  bool _takeStarterReply(int run, StarterReply reply) {
+    if (run != _starterRun || _disposed) return false;
+    _starterReply = reply;
+    _starterUpdatedAt = _clock();
+    if (reply.job.finished) {
+      _starterStatus = StarterStatus.done;
+      _notify();
+      return false;
+    }
+    _notify();
+    return true;
+  }
+
+  void _stopStarter(int run, MizanApiFailure failure) {
+    if (run != _starterRun || _disposed) return;
+    _starterFailure = failure;
+    _starterStatus = StarterStatus.failed;
+    _notify();
+  }
+
+  Future<void> _followStarter(int run) async {
+    final jobId = _starterReply?.job.jobId;
+    if (jobId == null) return;
+    final deadline = _clock().add(starterFollowLimit);
+    while (true) {
+      await Future<void>.delayed(starterPollInterval);
+      if (run != _starterRun || _disposed) return;
+      final StarterReply reply;
+      try {
+        reply = await _agentApi.adviceJob(jobId);
+      } on MizanApiFailure catch (e) {
+        _stopStarter(run, e);
+        return;
+      } catch (e) {
+        _stopStarter(run, MizanApiFailure(MizanFailureKind.server, 'Something went wrong',
+            'Checking the starter portfolio job failed.', detail: '$e'));
+        return;
+      }
+      if (!_takeStarterReply(run, reply)) return;
+      if (_clock().isAfter(deadline)) {
+        _stopStarter(run, MizanApiFailure(
+          MizanFailureKind.timeout,
+          'Still running after ${starterFollowLimit.inMinutes} minutes',
+          'The debates for the picks are taking longer than expected, so the app stopped waiting. The plan '
+              'from code is shown; press "Check again" to see whether the job has finished.',
+        ));
+        return;
+      }
+    }
+  }
+
+  /// The holding a pick becomes when accepted (D20): an equity at the pick's
+  /// dated close, valued as a market price with the debate service named as
+  /// the source.
+  Holding _holdingFromPick(StarterPick p, StarterPlan plan, StarterAdvice advice, int i) {
+    final quantity = p.quantity.toDouble();
+    final value = (quantity * p.pricePkr * 100).roundToDouble() / 100;
+    final invested = ((value + p.fees.totalPkr) * 100).roundToDouble() / 100;
+    final day = DateTime.parse(p.priceDate);
+    final url = _agentApi.debateUrl;
+    return Holding(
+      id: 'local-holding-${DateTime.now().microsecondsSinceEpoch}-$i',
+      name: p.ticker,
+      subtitle: p.name,
+      assetClass: AssetClass.equity,
+      value: value,
+      invested: invested,
+      valuationSource: ValuationSource.market,
+      liquidity: Liquidity.days,
+      lastPriced: DateTime(day.year, day.month, day.day),
+      quantity: quantity,
+      unit: 'shares',
+      unitPrice: p.pricePkr,
+      shariah: ShariahStatus.review,
+      notes: 'From the starter plan ${_shortId(advice.adviceId)} (${riskLevelLabel(plan.riskLevel)}, as of '
+          '${plan.asOf}), accepted ${Dates.long(_clock())}. Price PKR ${Money.group(p.pricePkr)} is the close '
+          'of ${p.priceDate} from ${p.priceSource}, via the debate service${url == null ? '' : ' at $url'}. '
+          '${p.lots} lot(s) of ${p.lotSize} share(s)'
+          '${p.lotSizeAssumed ? ' (lot size assumed, not checked per ticker)' : ''}. '
+          'Amount invested includes estimated fees of PKR ${Money.group(p.fees.totalPkr)}. '
+          'Not bought yet: edit this holding with your real fills once you buy.',
+      tags: [
+        'Starter plan',
+        if (p.lotSizeAssumed) 'Lot size assumed',
+        if (!p.debated) 'Not yet debated',
+      ],
+      ticker: p.ticker,
+    );
+  }
+
+  static String _shortId(String id) => id.length > 8 ? id.substring(0, 8) : id;
+
+  /// Why [plan] cannot be accepted now, or null when it can.
+  String? starterAcceptProblem(StarterPlan plan) {
+    if (!starterFinished) return 'Wait for the checks to finish: the picks can still change.';
+    if (_starterAcceptedPlanId != null) return 'You already accepted this plan.';
+    if (!plan.recommended) {
+      final why = plan.notRecommendedReason;
+      return 'This plan is not recommended${why == null ? '' : ': $why'}.';
+    }
+    if (plan.picks.isEmpty) return 'This plan has no stocks to add.';
+    return null;
+  }
+
+  /// Writes [plan] (the main plan or a variant of the current reply) to the
+  /// account: one equity holding per pick, all or none, then the proposal
+  /// and an activity entry. Optimistic: the holdings appear at once and are
+  /// removed again, with [saveError] set, if the write fails. [variant] is
+  /// `main`, `safer` or `riskier`, stored with the proposal.
+  Future<bool> acceptStarterPlan(StarterPlan plan, {String variant = 'main'}) async {
+    const failure = 'Could not add the starter portfolio.';
+    final reply = _starterReply, request = _starterRequest, advice = _starterReply?.advice;
+    if (reply == null || request == null || advice == null) return false;
+    if (_refuse(starterAcceptProblem(plan), failure)) return false;
+    final items = [for (final (i, p) in plan.picks.indexed) _holdingFromPick(p, plan, advice, i)];
+    for (final h in items) {
+      if (_refuse(holdingProblem(h), failure)) return false;
+    }
+    final total = items.fold<double>(0, (a, h) => a + h.value);
+    final entry = _entry('$_who accepted a starter portfolio: ${items.length} PSX stocks worth '
+        '${Money.pkr(total, compactStyle: false)} at the closes of ${plan.picks.first.priceDate} '
+        '(${riskLevelLabel(plan.riskLevel)}${variant == 'main' ? '' : ', the $variant variant'})');
+    _starterAcceptedPlanId = plan.planId;
+    _holdings = [..._holdings, ...items];
+    _activity.insert(0, entry);
+    notifyListeners();
+    late List<Holding> stored;
+    final saved = await _persist(
+      () async => stored = await _repository.addHoldings(items),
+      rollback: () {
+        _holdings = [for (final h in _holdings) if (!items.any((x) => identical(x, h))) h];
+        _activity.remove(entry);
+        if (_starterAcceptedPlanId == plan.planId) _starterAcceptedPlanId = null;
+      },
+      failure: failure,
+    );
+    if (!saved) return false;
+    _swapStoredAll(items, stored);
+    _saveSnapshotSoon();
+    try {
+      await _repository.saveProposal(SavedProposal(
+        request: {...request.toJson(), 'accepted_variant': variant, 'accepted_plan_id': plan.planId},
+        reply: reply.raw,
+        accepted: true,
+        acceptedAt: _clock(),
+      ));
+    } catch (e) {
+      _noteFailure(e);
+      _saveError = 'The starter portfolio was added, but the record of the proposal was not saved. ($e)';
+      notifyListeners();
+    }
+    await _persistActivity(entry);
+    return true;
+  }
+
+  /// After an all-or-none write, shows the stored copies in place of the
+  /// optimistic ones.
+  void _swapStoredAll(List<Holding> optimistic, List<Holding> stored) {
+    if (stored.length != optimistic.length) return;
+    _holdings = [
+      for (final h in _holdings)
+        if (optimistic.indexWhere((x) => identical(x, h)) case final i when i != -1) stored[i] else h,
+    ];
+    notifyListeners();
+  }
+
+  // PSX demo stocks (D21).
+
+  LookupState _psxState = LookupState.idle;
+  List<PsxDemoStock> _psxStocks = const [];
+  int _psxRun = 0;
+
+  LookupState get psxDemoState => _psxState;
+
+  /// What "Load PSX demo stocks" would add, priced; empty until prepared.
+  List<PsxDemoStock> get psxDemoStocks => List.unmodifiable(_psxStocks);
+
+  /// How far back a backend close may be and still be used.
+  static const Duration psxPriceWindow = Duration(days: 45);
+
+  bool _holdsTicker(String ticker) => _holdings.any((h) =>
+      h.assetClass == AssetClass.equity && (h.ticker == ticker || h.name.trim().toUpperCase() == ticker));
+
+  /// The PSX demo stocks the account does not hold yet.
+  List<Holding> get psxDemoCandidates => [
+        for (final h in psxDemoHoldings)
+          if (!_holdsTicker(h.name)) h,
+      ];
+
+  /// Prices every candidate: the newest close from the debate service when
+  /// it answers (within [psxPriceWindow]), otherwise the demo data's value,
+  /// labelled as demo and dated with the demo date.
+  Future<void> preparePsxDemoStocks() async {
+    final run = ++_psxRun;
+    _psxState = LookupState.loading;
+    _psxStocks = const [];
+    _notify();
+    final live = _agentApi.isLive && _agentApi.debateUrl != null;
+    final start = _clock().subtract(psxPriceWindow);
+    final stocks = await Future.wait([
+      for (final h in psxDemoCandidates) _pricePsxStock(h, live: live, start: start),
+    ]);
+    if (run != _psxRun || _disposed) return;
+    _psxStocks = stocks;
+    _psxState = LookupState.ready;
+    _notify();
+  }
+
+  Future<PsxDemoStock> _pricePsxStock(Holding h, {required bool live, required DateTime start}) async {
+    PsxDemoStock demo(String reason) => PsxDemoStock(
+          ticker: h.name,
+          name: h.subtitle,
+          quantity: h.quantity!,
+          price: h.unitPrice!,
+          priceDate: DateTime(kToday.year, kToday.month, kToday.day),
+          source: 'Mizan demo data (a sample price, not a market quote)',
+          fromBackend: false,
+          fallbackReason: reason,
+        );
+    if (!live) return demo('No debate service is configured, so no market price was asked for.');
+    try {
+      final prices = await _agentApi.prices(h.name, start: start);
+      final last = prices.latest;
+      if (last == null || last.close <= 0) {
+        return demo('The debate service has no close for ${h.name} since ${Dates.long(start)}.');
+      }
+      final day = DateTime.parse(last.date);
+      return PsxDemoStock(
+        ticker: h.name,
+        name: h.subtitle,
+        quantity: h.quantity!,
+        price: last.close,
+        priceDate: DateTime(day.year, day.month, day.day),
+        source: [prices.source, if (prices.snapshot.isNotEmpty) 'snapshot ${prices.snapshot}'].join(', '),
+        fromBackend: true,
+      );
+    } on MizanApiFailure catch (e) {
+      return demo('The price could not be fetched: ${e.title}.');
+    } catch (e) {
+      return demo('The price could not be fetched ($e).');
+    }
+  }
+
+  /// Adds the prepared PSX demo stocks to the account, all or none, with one
+  /// activity entry. Optimistic with rollback, like every other write.
+  Future<bool> addPsxDemoStocks() async {
+    const failure = 'Could not add the PSX demo stocks.';
+    final stocks = [for (final s in _psxStocks) if (!_holdsTicker(s.ticker)) s];
+    if (_psxState != LookupState.ready || stocks.isEmpty) {
+      _refuse('There are no PSX demo stocks left to add.', failure);
+      return false;
+    }
+    final url = _agentApi.debateUrl;
+    final items = [
+      for (final (i, s) in stocks.indexed)
+        Holding(
+          id: 'local-holding-${DateTime.now().microsecondsSinceEpoch}-$i',
+          name: s.ticker,
+          subtitle: s.name,
+          assetClass: AssetClass.equity,
+          value: s.value,
+          invested: s.value,
+          valuationSource: s.fromBackend ? ValuationSource.market : ValuationSource.manual,
+          liquidity: Liquidity.days,
+          lastPriced: s.priceDate,
+          quantity: s.quantity,
+          unit: 'shares',
+          unitPrice: s.price,
+          shariah: ShariahStatus.review,
+          notes: s.fromBackend
+              ? 'PSX demo stock: a fixed quantity, priced at the close of ${formatDay(s.priceDate)} from '
+                  '${s.source}, via the debate service${url == null ? '' : ' at $url'}. Not bought: a demo holding.'
+              : 'PSX demo stock at a DEMO price from Mizan\'s sample data (dated ${formatDay(s.priceDate)}), '
+                  'not a market quote. ${s.fallbackReason ?? ''} Not bought: a demo holding.',
+          tags: ['PSX demo', if (!s.fromBackend) 'Demo price'],
+          ticker: s.ticker,
+        ),
+    ];
+    final priced = stocks.where((s) => s.fromBackend).length;
+    final entry = _entry('$_who loaded ${items.length} PSX demo stocks ($priced priced by the debate '
+        'service, ${items.length - priced} at demo prices)');
+    _holdings = [..._holdings, ...items];
+    _activity.insert(0, entry);
+    notifyListeners();
+    late List<Holding> stored;
+    final saved = await _persist(
+      () async => stored = await _repository.addHoldings(items),
+      rollback: () {
+        _holdings = [for (final h in _holdings) if (!items.any((x) => identical(x, h))) h];
+        _activity.remove(entry);
+      },
+      failure: failure,
+    );
+    if (!saved) return false;
+    _swapStoredAll(items, stored);
+    _saveSnapshotSoon();
+    await _persistActivity(entry);
+    return true;
+  }
+
   // --- totals -------------------------------------------------------------
 
   double get totalAssets => _holdings.fold(0.0, (s, h) => s + h.value);
@@ -1715,12 +2178,18 @@ class AppState extends ChangeNotifier {
   ///
   /// The prompts offer demo Inbox signals (D2), so they only arm in demo
   /// mode: on saved data they would claim to add entries that are not saved.
-  Future<void> completeOnboarding(RiskProfile profile, {bool? islamicOnly}) {
+  ///
+  /// [investor] (the answers after the risk questions, D18) is saved with its
+  /// own write right after, so the risk profile reaches the server first.
+  Future<void> completeOnboarding(RiskProfile profile, {bool? islamicOnly, InvestorProfile? investor}) async {
     if (_profile.riskProfile == null && isDemoMode) _autoLogPromptPending = true;
-    return _saveProfile(
+    final first = _saveProfile(
       _profile.copyWith(riskProfile: profile, islamicOnly: islamicOnly),
       'your risk profile',
     );
+    final second = investor == null ? null : saveInvestor(investor);
+    await first;
+    if (second != null) await second;
   }
 
   /// Consumes the one-shot flag that tells the dashboard to show the auto-log
