@@ -71,6 +71,16 @@ class Money {
 
   static String usd(num value) => '\$${group(value)}';
 
+  /// An exact amount with paisa, grouped: 1195.24 -> "1,195.24". For prices
+  /// and fees, where rounding to whole rupees would change the number shown.
+  static String exact(num value, {int decimals = 2}) {
+    final fixed = value.abs().toStringAsFixed(decimals);
+    final dot = fixed.indexOf('.');
+    final whole = group(int.parse(dot == -1 ? fixed : fixed.substring(0, dot)));
+    final body = dot == -1 ? whole : '$whole${fixed.substring(dot)}';
+    return value < 0 ? '-$body' : body;
+  }
+
   static String pct(num value, {int decimals = 1, bool sign = true}) {
     final s = value.abs().toStringAsFixed(decimals);
     if (!sign) return '$s%';

@@ -1360,11 +1360,11 @@ class AppState extends ChangeNotifier {
       unitPrice: p.pricePkr,
       shariah: ShariahStatus.review,
       notes: 'From the starter plan ${_shortId(advice.adviceId)} (${riskLevelLabel(plan.riskLevel)}, as of '
-          '${plan.asOf}), accepted ${Dates.long(_clock())}. Price PKR ${Money.group(p.pricePkr)} is the close '
+          '${plan.asOf}), accepted ${Dates.long(_clock())}. Price PKR ${Money.exact(p.pricePkr)} is the close '
           'of ${p.priceDate} from ${p.priceSource}, via the debate service${url == null ? '' : ' at $url'}. '
           '${p.lots} lot(s) of ${p.lotSize} share(s)'
           '${p.lotSizeAssumed ? ' (lot size assumed, not checked per ticker)' : ''}. '
-          'Amount invested includes estimated fees of PKR ${Money.group(p.fees.totalPkr)}. '
+          'Amount invested includes estimated fees of PKR ${Money.exact(p.fees.totalPkr)}. '
           'Not bought yet: edit this holding with your real fills once you buy.',
       tags: [
         'Starter plan',

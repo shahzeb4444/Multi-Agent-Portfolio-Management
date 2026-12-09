@@ -83,7 +83,7 @@ class _HoldingFormState extends State<HoldingForm> {
   late bool _zakatable;
 
   late final TextEditingController _name, _subtitle, _institution, _value, _invested,
-      _quantity, _unit, _unitPrice, _income, _low, _high, _zakatNote, _notes;
+      _quantity, _unit, _unitPrice, _income, _low, _high, _zakatNote, _notes, _ticker;
 
   Holding? get _original => widget.holding;
 
@@ -112,6 +112,7 @@ class _HoldingFormState extends State<HoldingForm> {
     _high = TextEditingController(text: amount(h?.valueHigh));
     _zakatNote = TextEditingController(text: h?.zakatBasisNote ?? '');
     _notes = TextEditingController(text: h?.notes ?? '');
+    _ticker = TextEditingController(text: h?.ticker ?? '');
 
     // Quantity times unit price fills in the value; it can still be typed over.
     _quantity.addListener(_fillValue);
@@ -122,7 +123,7 @@ class _HoldingFormState extends State<HoldingForm> {
   void dispose() {
     for (final c in [
       _name, _subtitle, _institution, _value, _invested, _quantity, _unit, _unitPrice,
-      _income, _low, _high, _zakatNote, _notes,
+      _income, _low, _high, _zakatNote, _notes, _ticker,
     ]) {
       c.dispose();
     }
@@ -205,6 +206,8 @@ class _HoldingFormState extends State<HoldingForm> {
       valueLow: low,
       valueHigh: high,
       tags: o?.tags ?? const [],
+      // Only an equity carries a PSX symbol (D18).
+      ticker: _class == AssetClass.equity && _ticker.text.trim().isNotEmpty ? normalizeTicker(_ticker.text) : null,
     );
   }
 
@@ -284,6 +287,15 @@ class _HoldingFormState extends State<HoldingForm> {
                 hint: 'Bank, broker or place',
               ),
             ),
+            if (_class == AssetClass.equity)
+              EntryField(
+                key: const ValueKey('holding-ticker'),
+                controller: _ticker,
+                label: 'PSX ticker (optional)',
+                hint: 'e.g. OGDC',
+                help: 'The PSX symbol lets the agents analyse this stock.',
+                validator: validateTicker,
+              ),
           ],
         ),
         if (f.contains(HoldingField.quantity))

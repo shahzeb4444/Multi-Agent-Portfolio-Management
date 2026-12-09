@@ -11,6 +11,7 @@ import 'package:portfolio_app/data/supabase_repository.dart';
 import 'package:portfolio_app/main.dart' show sessionRefusedNotice;
 import 'package:portfolio_app/models/models.dart';
 import 'package:portfolio_app/pages/landing_page.dart';
+import 'package:portfolio_app/pages/onboarding_page.dart';
 import 'package:portfolio_app/pages/portfolio_page.dart';
 import 'package:portfolio_app/pages/sign_in_page.dart';
 import 'package:portfolio_app/theme/app_theme.dart';
@@ -532,6 +533,121 @@ void main() {
           expect(find.byKey(const ValueKey('evidence-dialog')), findsOneWidget);
           expect(tester.takeException(), isNull,
               reason: 'evidence dialog overflowed at ${entry.key} (${brightness.name})');
+        });
+      }
+    }
+  });
+
+  group('onboarding with a starter portfolio lays out cleanly (plan F1)', () {
+    for (final entry in _sizes.entries) {
+      for (final brightness in AppBrightness.values) {
+        testWidgets('${entry.key} · ${brightness.name}', (tester) async {
+          String reason(String step) => 'onboarding $step overflowed at ${entry.key} (${brightness.name})';
+          final db = FakeSupabaseGateway()..profile!['risk_profile'] = 'balanced';
+          final api = FakeMizanApi()
+            ..jobReplies = [recordedStarter('starter_finished')]
+            ..onPrices = (t, _) async => t == 'SYS' ? throw MizanApiFailure.unreachable(null) : samplePrices(t);
+          final state = AppState(
+            repository: SupabaseRepository(db),
+            agentApi: api,
+            starterPollInterval: const Duration(seconds: 30),
+            clock: () => DateTime(2026, 12, 9, 10),
+          );
+          await state.load();
+          await _pumpApp(tester, RiskOnboardingFlow(onComplete: (_, _, _) {}),
+              size: entry.value, brightness: brightness, state: state);
+
+          Future<void> tap(Finder f) async {
+            await tester.ensureVisible(f.last);
+            await tester.pump();
+            // Let a screen change finish first: until it does, ensureVisible
+            // scrolls to where the button was.
+            await tester.pump(const Duration(milliseconds: 300));
+            await tester.tap(f.last);
+            await _settle(tester);
+          }
+
+          /// Scrolls the flow to the bottom and back, checking for errors on
+          /// the way; [mustSee] has to be built at some point.
+          Future<void> scrollThrough(String step, String mustSee) async {
+            expect(tester.takeException(), isNull, reason: reason(step));
+            final scroll = find.byType(SingleChildScrollView).first;
+            var seen = find.byKey(ValueKey(mustSee)).evaluate().isNotEmpty;
+            for (var i = 0; i < 14; i++) {
+              await tester.drag(scroll, const Offset(0, -500), warnIfMissed: false);
+              await tester.pump(const Duration(milliseconds: 60));
+              expect(tester.takeException(), isNull, reason: reason('$step, scrolled ${i + 1}'));
+              seen = seen || find.byKey(ValueKey(mustSee)).evaluate().isNotEmpty;
+            }
+            expect(seen, isTrue, reason: '$step: $mustSee was never built');
+            for (var i = 0; i < 14; i++) {
+              await tester.drag(scroll, const Offset(0, 500), warnIfMissed: false);
+              await tester.pump(const Duration(milliseconds: 60));
+            }
+          }
+
+          for (final answer in [
+            'Hold and wait it out',
+            '1 to 3 years',
+            'Steady growth, nothing dramatic',
+            'None — this is new to me',
+            'Yes, strictly',
+          ]) {
+            await tap(find.text(answer));
+            await tap(find.text('Next'));
+          }
+          await tap(find.byKey(const ValueKey('goal-stability')));
+          await tap(find.text('Next'));
+          await tap(find.text('Next'));
+          // The amount question with both errors showing.
+          await tester.enterText(find.descendant(of: find.byKey(const ValueKey('invest-amount')),
+              matching: find.byType(TextFormField)), '0');
+          await tester.enterText(find.descendant(of: find.byKey(const ValueKey('invest-topup')),
+              matching: find.byType(TextFormField)), 'abc');
+          await tap(find.text('Next'));
+          await scrollThrough('amount errors', 'invest-topup');
+          await tester.enterText(find.descendant(of: find.byKey(const ValueKey('invest-amount')),
+              matching: find.byType(TextFormField)), '10,00,000');
+          await tester.enterText(find.descendant(of: find.byKey(const ValueKey('invest-topup')),
+              matching: find.byType(TextFormField)), '25,000');
+          await tap(find.text('Next'));
+          await tap(find.text('Next'));
+          await scrollThrough('choices', 'choice-skip');
+
+          // Starter: the code answer while the job runs, then the final plan.
+          await tap(find.byKey(const ValueKey('choice-starter')));
+          await scrollThrough('starter running', 'starter-accept');
+          expect(find.byKey(const ValueKey('starter-running')), findsOneWidget);
+          await tester.pump(const Duration(seconds: 31));
+          await _settle(tester);
+          await scrollThrough('starter final', 'starter-accept');
+          expect(find.byKey(const ValueKey('starter-finished')), findsOneWidget);
+          await tap(find.text('One step riskier'));
+          await scrollThrough('starter riskier', 'starter-summary-riskier');
+          await tap(find.byKey(const ValueKey('starter-not-now')));
+
+          // Starter refused, with a long backend message.
+          api.starterFailure = MizanApiFailure.fromAdviceStatus(422, 'as_of 2027-01-01 is after the data: ${'x' * 160}');
+          await tap(find.byKey(const ValueKey('choice-starter')));
+          await scrollThrough('starter failure', 'starter-failure');
+          await tap(find.byKey(const ValueKey('starter-not-now')));
+
+          // PSX demo stocks, one at a demo price.
+          await tap(find.byKey(const ValueKey('choice-psx')));
+          await scrollThrough('psx demo', 'psx-demo-add');
+          expect(find.byKey(const ValueKey('psx-demo-fallback')), findsOneWidget);
+          await tap(find.byKey(const ValueKey('psx-demo-back')));
+
+          // I already own stocks: the form, then the list behind it.
+          await tap(find.byKey(const ValueKey('choice-own')));
+          expect(find.byKey(const ValueKey('holding-ticker')), findsOneWidget);
+          expect(tester.takeException(), isNull, reason: reason('holding form'));
+          Navigator.of(tester.element(find.byKey(const ValueKey('holding-name')))).pop();
+          await _settle(tester);
+          await scrollThrough('own stocks', 'own-stocks-done');
+
+          // Let the stopped follow loop's wait run out.
+          await tester.pump(const Duration(seconds: 31));
         });
       }
     }
