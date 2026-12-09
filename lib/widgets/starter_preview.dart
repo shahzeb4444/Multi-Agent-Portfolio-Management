@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/sector_groups.dart';
+import '../data/psx_sectors.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
 import 'common_widgets.dart';
@@ -510,6 +512,9 @@ class _PicksPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.palette;
+    // By sector (D29), from the plan's own values; nothing is added to the plan.
+    final groups = groupBySector<StarterPick>(plan.picks, tickerOf: (p) => p.ticker, valueOf: (p) => p.valuePkr);
+    final sectorNote = sectorConcentrationNote(groups, what: 'the stocks in this plan');
     return Panel(
       padding: const EdgeInsets.all(Insets.lg),
       child: Column(
@@ -520,9 +525,30 @@ class _PicksPanel extends StatelessWidget {
           if (plan.picks.isEmpty)
             Text('No stocks in this plan: the whole amount stays in cash.',
                 style: AppType.body(c.inkMuted, size: 12.5, height: 1.5)),
-          for (final (i, p) in plan.picks.indexed) ...[
-            if (i > 0) Divider(height: 22, color: c.hairline),
-            _PickRow(pick: p, debate: advice.debateFor(p.ticker)),
+          if (sectorNote != null) ...[
+            Text(sectorNote,
+                key: const ValueKey('starter-sector-note'),
+                style: AppType.body(c.inkMuted, size: 12, height: 1.45)),
+            const SizedBox(height: 8),
+          ],
+          for (final (gi, g) in groups.indexed) ...[
+            if (gi > 0) Divider(height: 26, color: c.hairline),
+            Wrap(
+              key: ValueKey('starter-sector-${g.sector}'),
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(g.sector, style: AppType.title(c.ink, size: 14)),
+                Tag('PKR ${Money.exact(g.value)}', color: c.lapis, dense: true),
+                Tag('${(g.share * 100).toStringAsFixed(1)}% of the picks', color: c.brass, dense: true),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final (i, p) in g.items.indexed) ...[
+              if (i > 0) Divider(height: 22, color: c.hairline),
+              _PickRow(pick: p, debate: advice.debateFor(p.ticker)),
+            ],
           ],
         ],
       ),
@@ -552,6 +578,7 @@ class _PickRow extends StatelessWidget {
           children: [
             Text(p.ticker, style: AppType.title(c.ink, size: 16)),
             Text(p.name, style: AppType.body(c.inkMuted, size: 12)),
+            Tag(sectorOf(p.ticker), color: c.inkMuted, dense: true),
           ],
         ),
         const SizedBox(height: 6),

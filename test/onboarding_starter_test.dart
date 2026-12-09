@@ -178,6 +178,9 @@ void main() {
     expect(find.byKey(const ValueKey('starter-finished')), findsOneWidget);
     expect(find.textContaining('Final plan'), findsOneWidget);
     expect(find.byKey(const ValueKey('starter-pick-EFERT')), findsOneWidget);
+    // D29: the pick sits under its PSX sector heading and carries the sector tag.
+    expect(find.byKey(const ValueKey('starter-sector-Fertilizer')), findsOneWidget);
+    expect(find.text('Fertilizer'), findsWidgets);
     expect(find.textContaining('PKR 1,195.24, the close of 2026-12-08 (mizan:advisor price items)'), findsOneWidget);
     expect(find.text('Lot size assumed'), findsWidgets);
     expect(find.text('Below your risk'), findsOneWidget);

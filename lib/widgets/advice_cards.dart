@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/sector_groups.dart';
+import '../data/psx_sectors.dart';
 import '../data/validation.dart';
 import '../theme/app_theme.dart';
 import '../theme/formatters.dart';
@@ -497,6 +499,12 @@ class _AdviceChoiceCardState extends State<AdviceChoiceCard> {
     final out = o.outcomes;
     final keys = {...o.weightsBefore.keys, ...o.weightsAfter.keys}.toList()
       ..sort((a, b) => (o.weightsAfter[b] ?? 0).compareTo(o.weightsAfter[a] ?? 0));
+    // Weights by sector (D29): the backend's own weights, summed per sector; cash is not a stock.
+    final stockKeys = keys.where((k) => k != 'CASH').toList();
+    final sectorsAfter = groupBySector<String>(stockKeys, tickerOf: (k) => k, valueOf: (k) => o.weightsAfter[k] ?? 0);
+    double beforeOf(String sector) =>
+        stockKeys.where((k) => sectorOf(k) == sector).fold<double>(0, (s, k) => s + (o.weightsBefore[k] ?? 0));
+    final sectorNote = sectorConcentrationNote(sectorsAfter, what: 'the stocks in this portfolio after these trades');
 
     return Panel(
       key: ValueKey('choice-${o.id}'),
@@ -600,6 +608,24 @@ class _AdviceChoiceCardState extends State<AdviceChoiceCard> {
                   style: AppType.body(c.ink, size: 12, height: 1.5),
                 ),
               ],
+              if (stockKeys.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('Weights by sector, before → after', style: AppType.body(c.inkMuted, size: 12, weight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    for (final g in sectorsAfter)
+                      '${g.sector} ${fractionPct(beforeOf(g.sector))} → ${fractionPct(g.value)}',
+                  ].join(' · '),
+                  key: ValueKey('choice-${o.id}-sectors'),
+                  style: AppType.body(c.ink, size: 12, height: 1.5),
+                ),
+                if (sectorNote != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(sectorNote, key: ValueKey('choice-${o.id}-sector-note'), style: small),
+                  ),
+              ],
               if (risk != null) ...[
                 const SizedBox(height: 8),
                 if (risk.volatilityPct != null)
@@ -690,6 +716,7 @@ class _StockLine extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(ticker, style: AppType.body(c.ink, size: 12.5, weight: FontWeight.w700)),
+          Tag(sectorOf(ticker), dense: true, color: c.inkMuted),
           if (f == null)
             Tag('Not debated', dense: true, color: c.caution, icon: Icons.help_outline_rounded)
           else
