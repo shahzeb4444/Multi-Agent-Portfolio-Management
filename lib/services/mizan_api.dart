@@ -76,7 +76,29 @@ abstract class MizanApi {
   /// `GET /tickers/{ticker}/prices` on the debate service: dated daily
   /// closes from its snapshot, from [start] (inclusive) when given.
   Future<TickerPrices> prices(String ticker, {DateTime? start});
+
+  /// `POST /advise/stock` on the debate service (plan F2 Q2, trader D50): the
+  /// options for one stock from code at once, and the job that debates the
+  /// stock and its candidates and writes the checked explanation.
+  Future<StockAdviceReply> adviseStock(StockAdviceRequest request);
+
+  /// `GET /advise/jobs/{jobId}` for a stock job.
+  Future<StockAdviceReply> stockAdviceJob(String jobId);
+
+  /// `POST /advise/portfolio` (plan F2 Q3, trader D52): the questions when an
+  /// intake field is missing, else the review from code and its job.
+  Future<PortfolioReply> advisePortfolio(PortfolioAdviceRequest request);
+
+  /// `GET /advise/jobs/{jobId}` for a review or a "check these too" job.
+  Future<PortfolioReply> portfolioAdviceJob(String jobId);
+
+  /// `POST /advise/portfolio/{jobId}/check`: "Check these too", a new job that
+  /// debates the trades the finished review left not yet fully checked.
+  Future<PortfolioReply> checkPortfolio(String jobId);
 }
+
+/// Which advisor route a failure came from, so its message names it.
+enum AdviceRoute { starter, stock, portfolio, check }
 
 /// What `GET /health` said. Its body is not specified in the contract
 /// [to confirm], so only a `status` field is read if there is one.
@@ -311,8 +333,15 @@ class MizanApiFailure implements Exception {
 
   /// Maps an error status of `POST /advise/starter` or `GET /advise/jobs/...`
   /// (trader D49). [job] marks the follow-up call.
-  factory MizanApiFailure.fromAdviceStatus(int status, String? detail, {Uri? base, bool job = false}) {
+  factory MizanApiFailure.fromAdviceStatus(
+    int status,
+    String? detail, {
+    Uri? base,
+    bool job = false,
+    AdviceRoute route = AdviceRoute.starter,
+  }) {
     final at = base == null ? '' : ' at $base';
+    if (route != AdviceRoute.starter) return MizanApiFailure._fromAdvisorStatus(status, detail, at, base, job, route);
     return switch (status) {
       404 when detail == null || detail == 'Not Found' => MizanApiFailure(
           MizanFailureKind.debateServiceMissing,
@@ -342,6 +371,69 @@ class MizanApiFailure implements Exception {
           MizanFailureKind.modelUnavailable,
           'Prices or evidence not available',
           'The debate service is up but its prices or evidence cannot be used right now, so no plan was '
+              'built. Its message says why.',
+          detail: detail,
+          statusCode: status,
+        ),
+      _ => MizanApiFailure.fromDebateStatus(status, detail, base: base),
+    };
+  }
+
+  /// The stock advice (Q2) and portfolio review (Q3) routes (trader D50, D52).
+  factory MizanApiFailure._fromAdvisorStatus(
+    int status,
+    String? detail,
+    String at,
+    Uri? base,
+    bool job,
+    AdviceRoute route,
+  ) {
+    final (what, path, decision) = switch (route) {
+      AdviceRoute.stock => ('Stock advice', 'POST /advise/stock', 'trader D50'),
+      AdviceRoute.check => ('"Check these too"', 'POST /advise/portfolio/{id}/check', 'trader D52'),
+      _ => ('Portfolio review', 'POST /advise/portfolio', 'trader D52'),
+    };
+    final again = route == AdviceRoute.stock ? 'Ask about the stock again.' : 'Run the review again.';
+    return switch (status) {
+      404 when detail == null || detail == 'Not Found' => MizanApiFailure(
+          MizanFailureKind.debateServiceMissing,
+          '$what not available',
+          'The debate service$at answered but has no such route. Update the backend to a version with $path '
+              '($decision).',
+          detail: detail,
+          statusCode: status,
+        ),
+      404 when job || route == AdviceRoute.check => MizanApiFailure(
+          MizanFailureKind.adviceJobMissing,
+          'The advice job is gone',
+          'The debate service no longer has this job, usually because it restarted (it keeps jobs in memory '
+              'only). $again',
+          detail: detail,
+          statusCode: status,
+        ),
+      409 => MizanApiFailure(
+          MizanFailureKind.badRequest,
+          'Nothing to check now',
+          'The debate service did not start the extra checks: the review is still running, or nothing is left '
+              'to check. Its message says which.',
+          detail: detail,
+          statusCode: status,
+        ),
+      422 => MizanApiFailure(
+          MizanFailureKind.badRequest,
+          'Request not accepted',
+          route == AdviceRoute.stock
+              ? 'The debate service refused the ticker, holdings, cash, risk level, goal or horizon as sent. Its '
+                  'message says which.'
+              : 'The debate service refused the holdings, cash, risk level, goal or horizon as sent. Its message '
+                  'says which.',
+          detail: detail,
+          statusCode: status,
+        ),
+      503 => MizanApiFailure(
+          MizanFailureKind.modelUnavailable,
+          'Prices or evidence not available',
+          'The debate service is up but its prices or evidence cannot be used right now, so no advice was '
               'built. Its message says why.',
           detail: detail,
           statusCode: status,
@@ -562,6 +654,49 @@ class HttpMizanApi implements MizanApi {
     }
   }
 
+  @override
+  Future<StockAdviceReply> adviseStock(StockAdviceRequest request) async {
+    final body = await _call('POST', 'advise/stock',
+        body: request.toJson(), timeout: adviceTimeout, debate: true, advice: true, adviceRoute: AdviceRoute.stock);
+    return _parse(() => StockAdviceReply.fromJson(body));
+  }
+
+  @override
+  Future<StockAdviceReply> stockAdviceJob(String jobId) async {
+    final body = await _call('GET', 'advise/jobs/${Uri.encodeComponent(jobId)}',
+        timeout: lookupTimeout, debate: true, advice: true, job: true, adviceRoute: AdviceRoute.stock);
+    return _parse(() => StockAdviceReply.fromJson(body));
+  }
+
+  @override
+  Future<PortfolioReply> advisePortfolio(PortfolioAdviceRequest request) async {
+    final body = await _call('POST', 'advise/portfolio',
+        body: request.toJson(), timeout: adviceTimeout, debate: true, advice: true, adviceRoute: AdviceRoute.portfolio);
+    return _parse(() => PortfolioReply.fromJson(body));
+  }
+
+  @override
+  Future<PortfolioReply> portfolioAdviceJob(String jobId) async {
+    final body = await _call('GET', 'advise/jobs/${Uri.encodeComponent(jobId)}',
+        timeout: lookupTimeout, debate: true, advice: true, job: true, adviceRoute: AdviceRoute.portfolio);
+    return _parse(() => PortfolioReply.fromJson(body));
+  }
+
+  @override
+  Future<PortfolioReply> checkPortfolio(String jobId) async {
+    final body = await _call('POST', 'advise/portfolio/${Uri.encodeComponent(jobId)}/check',
+        body: const <String, Object?>{}, timeout: adviceTimeout, debate: true, advice: true, adviceRoute: AdviceRoute.check);
+    return _parse(() => PortfolioReply.fromJson(body));
+  }
+
+  T _parse<T>(T Function() read) {
+    try {
+      return read();
+    } on FormatException catch (e) {
+      throw MizanApiFailure.badResponse(e.message);
+    }
+  }
+
   /// Sends one request and returns its decoded JSON body, or throws a
   /// [MizanApiFailure]. A timeout or [cancel] also aborts the request, so the
   /// browser does not keep waiting for it. [debate] sends it to the debate
@@ -577,6 +712,7 @@ class HttpMizanApi implements MizanApi {
     bool search = false,
     bool advice = false,
     bool job = false,
+    AdviceRoute adviceRoute = AdviceRoute.starter,
     Map<String, String>? query,
   }) async {
     final base = debate ? _debateBase : _base;
@@ -623,7 +759,7 @@ class HttpMizanApi implements MizanApi {
     if (response.statusCode != 200) {
       final detail = errorDetail(text);
       throw advice
-          ? MizanApiFailure.fromAdviceStatus(response.statusCode, detail, base: base, job: job)
+          ? MizanApiFailure.fromAdviceStatus(response.statusCode, detail, base: base, job: job, route: adviceRoute)
           : search
           ? MizanApiFailure.fromSearchStatus(response.statusCode, detail, base: base)
           : debate
@@ -688,6 +824,22 @@ class DemoMizanApi implements MizanApi {
 
   @override
   Future<TickerPrices> prices(String ticker, {DateTime? start}) async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<StockAdviceReply> adviseStock(StockAdviceRequest request) async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<StockAdviceReply> stockAdviceJob(String jobId) async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<PortfolioReply> advisePortfolio(PortfolioAdviceRequest request) async =>
+      throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<PortfolioReply> portfolioAdviceJob(String jobId) async => throw MizanApiFailure.notConfigured();
+
+  @override
+  Future<PortfolioReply> checkPortfolio(String jobId) async => throw MizanApiFailure.notConfigured();
 }
 
 /// The equities in the demo portfolio, as tickers.

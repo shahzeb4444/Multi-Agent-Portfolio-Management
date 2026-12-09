@@ -218,7 +218,83 @@ class FakeMizanApi implements MizanApi {
     final custom = onPrices;
     return custom != null ? custom(ticker, start) : samplePrices(ticker);
   }
+
+  /// Answers `POST /advise/stock`; by default the recorded `stock_started`.
+  Future<StockAdviceReply> Function(StockAdviceRequest request)? onStock;
+  MizanApiFailure? stockFailure;
+  final List<StockAdviceRequest> stockRequests = [];
+
+  /// Replies for `GET /advise/jobs/{id}` of a stock job, in order; the last
+  /// one repeats. By default the recorded `stock_finished_down`.
+  List<Object> stockJobReplies = [];
+  final List<String> stockJobChecks = [];
+
+  @override
+  Future<StockAdviceReply> adviseStock(StockAdviceRequest request) async {
+    stockRequests.add(request);
+    final f = stockFailure;
+    if (f != null) throw f;
+    final custom = onStock;
+    return custom != null ? custom(request) : recordedStock('stock_started');
+  }
+
+  @override
+  Future<StockAdviceReply> stockAdviceJob(String jobId) async {
+    stockJobChecks.add(jobId);
+    final next = _nth(stockJobReplies, stockJobChecks.length - 1) ?? recordedStock('stock_finished_down');
+    if (next is MizanApiFailure) throw next;
+    return next as StockAdviceReply;
+  }
+
+  /// Answers `POST /advise/portfolio`; by default the recorded
+  /// `portfolio_started`.
+  Future<PortfolioReply> Function(PortfolioAdviceRequest request)? onPortfolio;
+  MizanApiFailure? portfolioFailure;
+  final List<PortfolioAdviceRequest> portfolioRequests = [];
+
+  /// Replies for `GET /advise/jobs/{id}` of a review, in order; the last one
+  /// repeats. By default the recorded `portfolio_finished`.
+  List<Object> portfolioJobReplies = [];
+  final List<String> portfolioJobChecks = [];
+
+  /// Answers "check these too"; by default `portfolio_check_started`.
+  Object? checkReply;
+  final List<String> checkCalls = [];
+
+  @override
+  Future<PortfolioReply> advisePortfolio(PortfolioAdviceRequest request) async {
+    portfolioRequests.add(request);
+    final f = portfolioFailure;
+    if (f != null) throw f;
+    final custom = onPortfolio;
+    return custom != null ? custom(request) : recordedPortfolio('portfolio_started');
+  }
+
+  @override
+  Future<PortfolioReply> portfolioAdviceJob(String jobId) async {
+    portfolioJobChecks.add(jobId);
+    final next = _nth(portfolioJobReplies, portfolioJobChecks.length - 1) ?? recordedPortfolio('portfolio_finished');
+    if (next is MizanApiFailure) throw next;
+    return next as PortfolioReply;
+  }
+
+  @override
+  Future<PortfolioReply> checkPortfolio(String jobId) async {
+    checkCalls.add(jobId);
+    final next = checkReply ?? recordedPortfolio('portfolio_check_started');
+    if (next is MizanApiFailure) throw next;
+    return next as PortfolioReply;
+  }
+
+  static Object? _nth(List<Object> replies, int i) =>
+      replies.isEmpty ? null : replies[i < replies.length ? i : replies.length - 1];
 }
+
+/// A recorded reply of `POST /advise/stock` or its job (trader D50).
+StockAdviceReply recordedStock(String name) => StockAdviceReply.fromJson(recordedAdvisorFile(name)['body']);
+
+/// A recorded reply of `POST /advise/portfolio`, its check or its job (D52).
+PortfolioReply recordedPortfolio(String name) => PortfolioReply.fromJson(recordedAdvisorFile(name)['body']);
 
 /// A recorded reply of the starter route (`test/fixtures/advisor/`), made by
 /// `record_flutter_samples.py --advisor` in the backend repo on a synthetic

@@ -12,6 +12,8 @@ library;
 
 import 'profile.dart';
 
+part 'advice.dart';
+
 /// The app's risk profile as the starter route accepts it: the app names
 /// (`Conservative`, `Balanced`, `Growth`). The backend maps them to its own
 /// (conservative / moderate / aggressive) in one place (trader B2).

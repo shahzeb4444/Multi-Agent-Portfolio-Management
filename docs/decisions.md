@@ -209,3 +209,69 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
   Back / Skip / Next row overflowed at 390 px; both fixed, found by the new layout test.
 - **Checked:** `test/onboarding_starter_test.dart` (11 widget tests) and the layout group at 5 widths x 2 themes. Not opened
   in a browser.
+
+## D23. Q2 and Q3 sit on the Agents page under the Analysis bar, each with its own risk, goal, horizon and new cash for that question (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** two new sections follow the Analysis bar and the debate on the Agents page (live mode only): "Advice on one stock"
+  (Q2, `POST /advise/stock`) and "Review my portfolio" (Q3, `POST /advise/portfolio`). Each has "Risk for this question"
+  (Conservative / Balanced / Growth, default the profile's, "Make this my default" saves it to `profiles.risk_profile` with
+  rollback), goal chips (Growth, Income, Stability, Preserve; default the onboarding goal), horizon (default the onboarding
+  horizon) and "New cash (PKR, optional)". Q2 has its own ticker field (your stocks with a ticker first, then the service's list).
+- **Careful choices:** the Q2 section does not reuse the Analysis bar's ticker field, so a debate and a stock question never
+  change each other's input. The app sends `cash_pkr` 0: it does not assume any of the user's bank cash is meant for shares; only
+  the new cash typed in counts. Q2 needs a goal (the route requires one); Q3 leaves out a missing risk level, goal or horizon so the
+  backend answers with its own questions, which the screen shows with the backend's options (including `balanced`, which the
+  backend offers there). The menu's AI-models switch is sent as `backend`; Codex effort is not sent (as F1).
+- **Reason:** the route contract (advisor-stock.md, advisor-portfolio.md) and advisor-plan-v2 section 2 (risk and goal per question,
+  "make this my default").
+
+## D24. Only equities with a ticker and a whole number of shares are sent; lots = shares (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** `AdvisorHoldings` (in `app_state.dart`) sends each equity holding that has a PSX ticker and a whole, positive number
+  of shares as `{ticker, lots: shares, avg_cost_pkr: invested / shares}` (the unit price, then value / shares, when nothing invested
+  is recorded). Every other equity is listed on screen as "not analysed (no ticker)" (or no number of shares, or not a whole number,
+  or the ticker is on more than one holding); holdings of other classes are counted as "not stocks, not analysed".
+- **Careful choices:** a ticker is never guessed from a holding's name, so the demo portfolio's equities (no ticker) are all "not
+  analysed" until the user adds the ticker in the holding form. lots = shares because every recorded reply has a lot size of one share
+  ("assumed", backend D38); if the backend changes its lot size this must change too [to confirm]. Two holdings with the same ticker
+  are not summed (the backend refuses a repeated ticker); the user is asked to merge them. A holding sold to zero shares by a review
+  (D27) is kept as a record and not sent.
+
+## D25. Q2 and Q3 are followed as jobs like the starter: code answer at once, "full check running", then the final answer (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** the same job following as D19 (`GET /advise/jobs/{id}` every 2 s, Stop, Check again, 20-minute limit, a failed
+  check shown with the backend's text). The code answer is shown at once and marked "not final; full check running" with the job's
+  progress; options waiting for a debate say so and are never shown as recommended. A failed job (for example the model's quota)
+  keeps its advice, shown with the reason. "Check these too" (`POST /advise/portfolio/{id}/check`) is offered only when the review
+  finished and left trades not yet fully checked; a 409 is shown as "Nothing to check now".
+- **Shown on every option and candidate:** trades (lots, shares, price with its date and source, value, fees), total fees, turnover
+  (with its limit for Q3), cash after, weights before and after, the band label with its reason, the 80 % range and the chance of a
+  loss (with the method note), the faithfulness of each stock involved (direction, confidence, composite, contested / abstained, or
+  "not debated"), "titles only" / "prices only" evidence badges, the rules trace, the counterfactual note, the explanation with its
+  source (model-checked or template, and why a model text was refused) and the AI warning. The recommended option is marked; when
+  none is, the backend's reason is shown as it was sent.
+
+## D26. Only the recommended portfolio of a finished review can be applied, on the holdings it was built from (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** "Apply" is offered on the recommended candidate only, once the job has finished, and only if the account's
+  tickered equities still match what was sent (same tickers and shares). The other candidates are shown for comparison.
+- **Careful choices:** trades not yet fully checked are not in a candidate's trades (the backend leaves them out), so they are never
+  applied. A portfolio can be applied once per review. Nothing is applied for Q2 (the prompt asks for options only).
+- **Reason:** as D19/D20: a portfolio whose trades may still change, or that was built on other holdings, would write numbers the
+  advice no longer stands behind.
+
+## D27. Applying writes each trade as a holding change; a full sale keeps the holding at zero shares; failures put everything back (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** a sale lowers the shares of the holding with that ticker, re-values the rest at the trade's dated close
+  ("Live price", `last_priced` = the price date) and lowers the amount invested in proportion; a buy of a held ticker raises the shares
+  and adds the value and fees to the amount invested; a buy of a new ticker adds an equity (name = ticker, subtitle = the backend's
+  company name, Shariah "Needs review", T+2) like D20. Each change appends a note (shares, price, its date and source, the debate
+  service URL, fees, the review id and candidate, "Not traded yet: edit with your real fills") and a "Portfolio review" tag. One
+  activity entry per trade; the review is stored in `portfolio_proposals` (request with `kind` portfolio, `accepted_candidate`,
+  `accepted_plan_id`; the whole reply).
+- **Careful choices:** a full sale never deletes the holding (it stays at zero shares, tagged "Sold (portfolio review)", for the user
+  to delete), so applying never removes data. Cash holdings are not touched: the app cannot know which account the money moves
+  through, and the screen says so. Writes go one by one through the existing repository methods (updates first, then one all-or-none
+  insert of new stocks), with no new migration; if one fails, the screen is rolled back and every update already saved is written
+  back to its previous version. If that undo itself fails, the message names the holdings and asks for a reload.
+- **Not checked:** against the real Supabase project.
+
+## D28. A large top-up that the turnover limit leaves in cash is said plainly (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** when new cash was sent and a candidate used its turnover limit (its turnover is within 0.5 points of the limit, or a
+  trade says its budget was limited by the turnover limit), the card says that the new cash is more than one review can invest, that
+  PKR (cash after) stays in cash, and that a later review can invest more (backend D52).

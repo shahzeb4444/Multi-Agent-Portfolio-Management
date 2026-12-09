@@ -15,7 +15,7 @@ export 'effective_rates.dart';
 // Pages read the live agent state through AppState, never the client.
 export '../models/advisor.dart';
 export '../models/ask.dart';
-export '../services/mizan_api.dart' show BackendHealth, MizanApiFailure, MizanFailureKind;
+export '../services/mizan_api.dart' show AdviceRoute, BackendHealth, MizanApiFailure, MizanFailureKind;
 export '../models/debate.dart';
 export '../models/model_backend.dart';
 export '../models/search.dart';
@@ -45,6 +45,81 @@ enum LookupState { idle, loading, ready, error }
 /// failed with its advice kept). [failed]: a call failed or following was
 /// stopped; any advice received so far is still kept.
 enum StarterStatus { idle, running, done, failed }
+
+/// Where a Q2 stock question or a Q3 portfolio review is (plan F2): as
+/// [StarterStatus].
+enum AdviceStatus { idle, running, done, failed }
+
+/// The state of one advisor request and its job.
+class _AdviceRun<Q, R> {
+  AdviceStatus status = AdviceStatus.idle;
+  Q? request;
+  R? reply;
+  MizanApiFailure? failure;
+  DateTime? startedAt, updatedAt;
+  int run = 0;
+}
+
+/// The account's holdings as the advisor routes see them (D24): equities with
+/// a PSX ticker and a whole number of shares are sent (lots = shares, since
+/// the backend's lot size is one share); the rest are listed with the reason.
+class AdvisorHoldings {
+  const AdvisorHoldings({required this.sent, required this.notAnalysed, required this.otherCount});
+
+  /// The holding and what is sent for it.
+  final List<(Holding, AdvisedHoldingIn)> sent;
+
+  /// Equities that are not sent, with why ("no ticker", ...).
+  final List<(Holding, String)> notAnalysed;
+
+  /// Holdings that are not equities (property, gold, savings, ...).
+  final int otherCount;
+
+  List<AdvisedHoldingIn> get request => [for (final s in sent) s.$2];
+
+  /// True when [other] is what would be sent now (same tickers and lots).
+  bool matches(List<AdvisedHoldingIn> other) {
+    final now = {for (final s in sent) s.$2.ticker: s.$2.lots};
+    if (now.length != other.length) return false;
+    return other.every((h) => now[h.ticker] == h.lots);
+  }
+
+  factory AdvisorHoldings.of(List<Holding> holdings) {
+    final sent = <(Holding, AdvisedHoldingIn)>[];
+    final notAnalysed = <(Holding, String)>[];
+    var other = 0;
+    final counts = <String, int>{};
+    for (final h in holdings) {
+      final t = h.ticker;
+      if (h.assetClass == AssetClass.equity && t != null && t.isNotEmpty) counts[t] = (counts[t] ?? 0) + 1;
+    }
+    for (final h in holdings) {
+      if (h.assetClass != AssetClass.equity) {
+        other++;
+        continue;
+      }
+      final t = h.ticker;
+      final q = h.quantity;
+      if (t == null || t.isEmpty) {
+        notAnalysed.add((h, 'not analysed (no ticker)'));
+      } else if ((counts[t] ?? 0) > 1) {
+        notAnalysed.add((h, 'not analysed ($t is on more than one holding; merge them first)'));
+      } else if (q == null || q <= 0) {
+        // A stock sold to zero shares is kept as a record, not sent.
+        if (q == 0) continue;
+        notAnalysed.add((h, 'not analysed (no number of shares)'));
+      } else if (q != q.roundToDouble()) {
+        notAnalysed.add((h, 'not analysed (not a whole number of shares)'));
+      } else {
+        final avg = h.invested > 0
+            ? h.invested / q
+            : (h.unitPrice != null && h.unitPrice! > 0 ? h.unitPrice! : h.value / q);
+        sent.add((h, AdvisedHoldingIn(ticker: t, lots: q.toInt(), avgCostPkr: (avg * 10000).roundToDouble() / 10000)));
+      }
+    }
+    return AdvisorHoldings(sent: sent, notAnalysed: notAnalysed, otherCount: other);
+  }
+}
 
 class AppState extends ChangeNotifier {
   /// [repository] defaults to [DemoRepository], so `AppState()` behaves as it
@@ -87,6 +162,8 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _starterRun++;
+    _stock.run++;
+    _review.run++;
     final cancel = _askCancel;
     if (cancel != null && !cancel.isCompleted) cancel.complete();
     _askCancel = null;
@@ -1449,6 +1526,501 @@ class AppState extends ChangeNotifier {
         if (optimistic.indexWhere((x) => identical(x, h)) case final i when i != -1) stored[i] else h,
     ];
     notifyListeners();
+  }
+
+  // --- Q2 stock advice and Q3 portfolio review (plan F2, D23-D29) -----------
+  //
+  // Both come from the debate service (`POST /advise/stock`,
+  // `POST /advise/portfolio`) and are followed through `GET /advise/jobs/{id}`
+  // like the starter: the code answer at once, the final one when the job
+  // finishes. Only [MizanApi] does HTTP. Only equities with a ticker and a
+  // whole number of shares are sent (D24). Applying a review changes holdings
+  // through the repository, optimistic with rollback (D27).
+
+  /// What the advisor routes would be sent from this account, and what is
+  /// left out with the reason (D24).
+  AdvisorHoldings get advisorHoldings => AdvisorHoldings.of(_holdings);
+
+  /// "Make this my default" under the advisor bars: saves [risk] as the
+  /// profile's risk level. Rolled back with [saveError] on failure.
+  Future<bool> setDefaultRisk(RiskProfile risk) =>
+      _saveProfile(_profile.copyWith(riskProfile: risk), 'your risk profile');
+
+  final _stock = _AdviceRun<StockAdviceRequest, StockAdviceReply>();
+  final _review = _AdviceRun<PortfolioAdviceRequest, PortfolioReply>();
+
+  AdviceStatus get stockAdviceStatus => _stock.status;
+  bool get isStockAdviceRunning => _stock.status == AdviceStatus.running;
+  StockAdviceRequest? get stockAdviceRequest => _stock.request;
+  StockAdviceReply? get stockAdviceReply => _stock.reply;
+  StockAdvice? get stockAdvice => _stock.reply?.advice;
+  AdviceJob? get stockAdviceJob => _stock.reply?.job;
+  MizanApiFailure? get stockAdviceFailure => _stock.failure;
+  DateTime? get stockAdviceStartedAt => _stock.startedAt;
+  DateTime? get stockAdviceUpdatedAt => _stock.updatedAt;
+
+  /// The job finished (done, or failed with its advice kept).
+  bool get stockAdviceFinished => _stock.reply?.job.finished ?? false;
+
+  /// Asks about one stock and follows the job. Ignored while one runs.
+  Future<void> requestStockAdvice(StockAdviceRequest request) => _startAdvice(
+        _stock,
+        request,
+        problem: request.problem,
+        send: () => _agentApi.adviseStock(request),
+        jobOf: (r) => r.job,
+        check: _agentApi.stockAdviceJob,
+        what: 'stock advice',
+      );
+
+  Future<void> resumeStockAdvice() => _resumeAdvice(_stock, (r) => r.job, _agentApi.stockAdviceJob, 'stock advice');
+
+  void stopStockAdvice() => _stopAdvice(_stock, 'You stopped waiting for the checks. The options from code are still shown; '
+      'they are not final.');
+
+  void clearStockAdvice() => _clearAdvice(_stock);
+
+  AdviceStatus get portfolioReviewStatus => _review.status;
+  bool get isPortfolioReviewRunning => _review.status == AdviceStatus.running;
+  PortfolioAdviceRequest? get portfolioReviewRequest => _review.request;
+  PortfolioReply? get portfolioReviewReply => _review.reply;
+  PortfolioAdvice? get portfolioReview => _review.reply?.advice;
+  AdviceJob? get portfolioReviewJob => _review.reply?.job;
+  MizanApiFailure? get portfolioReviewFailure => _review.failure;
+  DateTime? get portfolioReviewStartedAt => _review.startedAt;
+  DateTime? get portfolioReviewUpdatedAt => _review.updatedAt;
+
+  /// The backend's questions, when the review needs answers first.
+  List<IntakeQuestion>? get portfolioIntake => _review.reply?.intake;
+
+  bool get portfolioReviewFinished => _review.reply?.job?.finished ?? false;
+
+  /// The review the trades come from. A "check these too" job replaces the
+  /// reply, but the request (the holdings that were sent) stays.
+  Future<void> requestPortfolioReview(PortfolioAdviceRequest request) {
+    _appliedCandidate = null;
+    return _startAdvice(
+      _review,
+      request,
+      problem: request.problem,
+      send: () => _agentApi.advisePortfolio(request),
+      jobOf: (r) => r.job,
+      check: _agentApi.portfolioAdviceJob,
+      what: 'portfolio review',
+    );
+  }
+
+  Future<void> resumePortfolioReview() =>
+      _resumeAdvice(_review, (r) => r.job, _agentApi.portfolioAdviceJob, 'portfolio review');
+
+  void stopPortfolioReview() => _stopAdvice(_review, 'You stopped waiting for the checks. The review from code is still '
+      'shown; it is not final.');
+
+  void clearPortfolioReview() {
+    _appliedCandidate = null;
+    _clearAdvice(_review);
+  }
+
+  /// True when "Check these too" can run: the review finished and left trades
+  /// not yet fully checked.
+  bool get canCheckMoreTrades =>
+      !isPortfolioReviewRunning &&
+      portfolioReviewFinished &&
+      (portfolioReview?.notYetChecked.isNotEmpty ?? false) &&
+      _review.reply?.job != null;
+
+  /// "Check these too": a new job on the finished review that debates the
+  /// trades it left not yet fully checked, then follows it.
+  Future<void> checkMoreTrades() async {
+    final job = _review.reply?.job;
+    if (!canCheckMoreTrades || job == null) return;
+    final run = ++_review.run;
+    _review.failure = null;
+    _review.status = AdviceStatus.running;
+    _notify();
+    final PortfolioReply reply;
+    try {
+      reply = await _agentApi.checkPortfolio(job.jobId);
+    } on MizanApiFailure catch (e) {
+      _failAdvice(_review, run, e);
+      return;
+    } catch (e) {
+      _failAdvice(_review, run, MizanApiFailure(MizanFailureKind.server, 'Something went wrong',
+          'Starting the extra checks failed.', detail: '$e'));
+      return;
+    }
+    if (!_takeAdvice(_review, run, reply, reply.job)) return;
+    await _followAdvice(_review, run, (r) => r.job, _agentApi.portfolioAdviceJob, 'portfolio review');
+  }
+
+  String? _appliedCandidate;
+
+  /// `planId/candidateId` of the candidate applied from the current review.
+  String? get appliedPortfolioCandidate => _appliedCandidate;
+
+  String _candidateKey(PortfolioCandidate c) => '${portfolioReview?.plan.planId}/${c.id}';
+
+  /// Why [c] cannot be applied now, or null when it can (D26).
+  String? portfolioApplyProblem(PortfolioCandidate c) {
+    final advice = portfolioReview, request = _review.request;
+    if (advice == null || request == null) return 'There is no review to apply.';
+    if (!portfolioReviewFinished || isPortfolioReviewRunning) {
+      return 'Wait for the checks to finish: the trades can still change.';
+    }
+    if (_appliedCandidate != null) return 'You already applied a portfolio from this review.';
+    if (!c.recommended) return 'Only the recommended portfolio can be applied; this one is shown for comparison.';
+    if (c.bandLabel == 'above') return 'This portfolio is above your risk band.';
+    if (c.trades.isEmpty) return 'This portfolio has no trades to apply.';
+    if (!advisorHoldings.matches(request.holdings)) {
+      return 'Your stocks changed since this review was built. Run the review again before applying it.';
+    }
+    return null;
+  }
+
+  /// Writes the trades of [c] as holding changes (D27): a sale lowers the
+  /// shares of the holding with that ticker (a full sale leaves it at zero
+  /// shares, never deletes it), a buy raises them or adds a new equity. One
+  /// activity entry per trade, and the review is stored as a proposal.
+  /// Optimistic: every change shows at once and is undone, with [saveError],
+  /// if a write fails; writes already made are put back.
+  Future<bool> applyPortfolioCandidate(PortfolioCandidate c) async {
+    const failure = 'Could not apply the portfolio.';
+    final advice = portfolioReview, request = _review.request, reply = _review.reply;
+    if (advice == null || request == null || reply == null) return false;
+    if (_refuse(portfolioApplyProblem(c), failure)) return false;
+    final plan = advice.plan;
+    final url = _agentApi.debateUrl;
+    final stamp = Dates.long(_clock());
+    final short = _shortId(advice.adviceId);
+    final updates = <String, (Holding, Holding)>{}; // id -> (before, after)
+    final adds = <String, Holding>{}; // ticker -> new holding
+    final entries = <ActivityEntry>[];
+
+    Holding? current(String ticker) {
+      for (final h in _holdings) {
+        if (h.assetClass == AssetClass.equity && h.ticker == ticker) return updates[h.id]?.$2 ?? h;
+      }
+      return adds[ticker];
+    }
+
+    for (final (i, t) in c.trades.indexed) {
+      final h = current(t.ticker);
+      final line = '${t.isBuy ? 'Bought' : 'Sold'} ${t.shares} share(s) of ${t.ticker} at PKR ${Money.exact(t.pricePkr)}, '
+          'the close of ${t.priceDate} from ${t.priceSource}${url == null ? '' : ' via the debate service at $url'}; '
+          'fees about PKR ${Money.exact(t.fees.totalPkr)}. From review $short (${c.title}; '
+          '${riskLevelLabel(plan.riskLevel)}, as of ${plan.asOf}), applied $stamp. Not traded yet: edit this holding '
+          'with your real fills.';
+      final day = DateTime.parse(t.priceDate);
+      final priced = DateTime(day.year, day.month, day.day);
+      if (h == null) {
+        if (t.isSell) {
+          _refuse('The review sells ${t.ticker}, which is not in your account.', failure);
+          return false;
+        }
+        final value = _cents(t.shares * t.pricePkr);
+        var name = '';
+        for (final d in c.destinations) {
+          if (d.ticker == t.ticker) name = d.name;
+        }
+        adds[t.ticker] = Holding(
+          id: 'local-holding-${DateTime.now().microsecondsSinceEpoch}-$i',
+          name: t.ticker,
+          subtitle: name,
+          assetClass: AssetClass.equity,
+          value: value,
+          invested: _cents(value + t.fees.totalPkr),
+          valuationSource: ValuationSource.market,
+          liquidity: Liquidity.days,
+          lastPriced: priced,
+          quantity: t.shares.toDouble(),
+          unit: 'shares',
+          unitPrice: t.pricePkr,
+          shariah: ShariahStatus.review,
+          notes: line,
+          tags: const ['Portfolio review'],
+          ticker: t.ticker,
+        );
+      } else {
+        final before = h.quantity ?? 0;
+        final after = t.isBuy ? before + t.shares : before - t.shares;
+        if (after < 0) {
+          _refuse('The review sells ${t.shares} share(s) of ${t.ticker}, more than the ${_shares(before)} you hold.', failure);
+          return false;
+        }
+        final invested = t.isBuy
+            ? h.invested + t.shares * t.pricePkr + t.fees.totalPkr
+            : (before == 0 ? 0.0 : h.invested * after / before);
+        final next = _withShares(h,
+            quantity: after,
+            unitPrice: t.pricePkr,
+            invested: _cents(invested),
+            lastPriced: priced,
+            note: line,
+            tag: after == 0 ? 'Sold (portfolio review)' : 'Portfolio review');
+        if (adds.containsKey(t.ticker)) {
+          adds[t.ticker] = next;
+        } else {
+          final original = _holdings.firstWhere((x) => x.id == h.id);
+          updates[h.id] = (updates[h.id]?.$1 ?? original, next);
+        }
+      }
+      entries.add(_entry('$_who applied a portfolio review: ${t.isBuy ? 'bought' : 'sold'} ${t.shares} share(s) of '
+          '${t.ticker} at PKR ${Money.exact(t.pricePkr)} (close of ${t.priceDate})'));
+    }
+
+    for (final h in [for (final u in updates.values) u.$2, ...adds.values]) {
+      if (_refuse(holdingProblem(h), failure)) return false;
+    }
+
+    // Optimistic: everything shows at once.
+    final previousHoldings = _holdings;
+    final newItems = adds.values.toList();
+    _holdings = [
+      for (final h in _holdings) updates[h.id]?.$2 ?? h,
+      ...newItems,
+    ];
+    for (final e in entries) {
+      _activity.insert(0, e);
+    }
+    final key = _candidateKey(c);
+    _appliedCandidate = key;
+    notifyListeners();
+
+    final saved = <Holding>[]; // the before-copies of updates already written
+    final storedUpdates = <String, Holding>{};
+    var storedAdds = <Holding>[];
+    try {
+      for (final u in updates.values) {
+        storedUpdates[u.$2.id] = await _repository.updateHolding(u.$2);
+        saved.add(u.$1);
+      }
+      if (newItems.isNotEmpty) storedAdds = await _repository.addHoldings(newItems);
+    } catch (e) {
+      _noteFailure(e);
+      final notUndone = <String>[];
+      for (final before in saved.reversed) {
+        try {
+          await _repository.updateHolding(before);
+        } catch (_) {
+          notUndone.add(before.name);
+        }
+      }
+      _holdings = previousHoldings;
+      for (final x in entries) {
+        _activity.remove(x);
+      }
+      if (_appliedCandidate == key) _appliedCandidate = null;
+      _saveError = notUndone.isEmpty
+          ? '$failure The change was undone. ($e)'
+          : '$failure Some changes were saved before the failure and could not be put back '
+              '(${notUndone.join(', ')}). Reload the page to see what your account holds. ($e)';
+      notifyListeners();
+      return false;
+    }
+
+    _holdings = [
+      for (final h in _holdings)
+        if (storedUpdates[h.id] case final s?) s
+        else if (newItems.indexWhere((x) => identical(x, h)) case final i when i != -1 && i < storedAdds.length)
+          storedAdds[i]
+        else
+          h,
+    ];
+    notifyListeners();
+    _saveSnapshotSoon();
+    try {
+      await _repository.saveProposal(SavedProposal(
+        request: {...request.toJson(), 'kind': 'portfolio', 'accepted_candidate': c.id, 'accepted_plan_id': plan.planId},
+        reply: reply.raw,
+        accepted: true,
+        acceptedAt: _clock(),
+      ));
+    } catch (e) {
+      _noteFailure(e);
+      _saveError = 'The portfolio was applied, but the record of the review was not saved. ($e)';
+      notifyListeners();
+    }
+    for (final e in entries) {
+      await _persistActivity(e);
+    }
+    return true;
+  }
+
+  static double _cents(num v) => (v * 100).roundToDouble() / 100;
+
+  static String _shares(double q) => q == q.roundToDouble() ? '${q.toInt()}' : '$q';
+
+  /// [h] with a new share count, re-valued at the trade's dated close.
+  Holding _withShares(
+    Holding h, {
+    required double quantity,
+    required double unitPrice,
+    required double invested,
+    required DateTime lastPriced,
+    required String note,
+    required String tag,
+  }) =>
+      Holding(
+        id: h.id,
+        name: h.name,
+        subtitle: h.subtitle,
+        assetClass: h.assetClass,
+        value: _cents(quantity * unitPrice),
+        invested: invested,
+        valuationSource: ValuationSource.market,
+        liquidity: h.liquidity,
+        lastPriced: lastPriced,
+        quantity: quantity,
+        unit: h.unit ?? 'shares',
+        unitPrice: unitPrice,
+        dayChangePct: h.dayChangePct,
+        shariah: h.shariah,
+        zakatable: h.zakatable,
+        zakatBasisNote: h.zakatBasisNote,
+        institution: h.institution,
+        notes: [if ((h.notes ?? '').trim().isNotEmpty) h.notes!.trim(), note].join('\n'),
+        incomePerMonth: h.incomePerMonth,
+        tags: [...h.tags.where((t) => t != tag), tag],
+        ticker: h.ticker,
+      );
+
+  // The shared job following of Q2 and Q3 (the starter keeps its own above).
+
+  Future<void> _startAdvice<Q, R>(
+    _AdviceRun<Q, R> a,
+    Q request, {
+    required String? problem,
+    required Future<R> Function() send,
+    required AdviceJob? Function(R) jobOf,
+    required Future<R> Function(String) check,
+    required String what,
+  }) async {
+    if (a.status == AdviceStatus.running) return;
+    final run = ++a.run;
+    a
+      ..request = request
+      ..reply = null
+      ..failure = null
+      ..startedAt = _clock()
+      ..updatedAt = null;
+    if (problem != null) {
+      a
+        ..failure = MizanApiFailure(MizanFailureKind.badRequest, 'Request not sent', problem)
+        ..status = AdviceStatus.failed;
+      _notify();
+      return;
+    }
+    a.status = AdviceStatus.running;
+    _notify();
+    final R reply;
+    try {
+      reply = await send();
+    } on MizanApiFailure catch (e) {
+      _failAdvice(a, run, e);
+      return;
+    } catch (e) {
+      _failAdvice(a, run, MizanApiFailure(MizanFailureKind.server, 'Something went wrong', 'The $what request failed.',
+          detail: '$e'));
+      return;
+    }
+    if (!_takeAdvice(a, run, reply, jobOf(reply))) return;
+    await _followAdvice(a, run, jobOf, check, what);
+  }
+
+  Future<void> _resumeAdvice<Q, R>(
+    _AdviceRun<Q, R> a,
+    AdviceJob? Function(R) jobOf,
+    Future<R> Function(String) check,
+    String what,
+  ) async {
+    final reply = a.reply;
+    final job = reply == null ? null : jobOf(reply);
+    if (a.status == AdviceStatus.running || job == null || job.finished) return;
+    final run = ++a.run;
+    a
+      ..failure = null
+      ..status = AdviceStatus.running;
+    _notify();
+    await _followAdvice(a, run, jobOf, check, what);
+  }
+
+  void _stopAdvice<Q, R>(_AdviceRun<Q, R> a, String text) {
+    if (a.status != AdviceStatus.running) return;
+    _failAdvice(a, a.run, MizanApiFailure(MizanFailureKind.cancelled, 'Stopped', text));
+    a.run++;
+  }
+
+  void _clearAdvice<Q, R>(_AdviceRun<Q, R> a) {
+    a
+      ..run += 1
+      ..status = AdviceStatus.idle
+      ..request = null
+      ..reply = null
+      ..failure = null
+      ..startedAt = null
+      ..updatedAt = null;
+    _notify();
+  }
+
+  /// Keeps [reply]; true when its job still needs following.
+  bool _takeAdvice<Q, R>(_AdviceRun<Q, R> a, int run, R reply, AdviceJob? job) {
+    if (run != a.run || _disposed) return false;
+    a
+      ..reply = reply
+      ..updatedAt = _clock();
+    if (job == null || job.finished) {
+      a.status = AdviceStatus.done;
+      _notify();
+      return false;
+    }
+    _notify();
+    return true;
+  }
+
+  void _failAdvice<Q, R>(_AdviceRun<Q, R> a, int run, MizanApiFailure failure) {
+    if (run != a.run || _disposed) return;
+    a
+      ..failure = failure
+      ..status = AdviceStatus.failed;
+    _notify();
+  }
+
+  Future<void> _followAdvice<Q, R>(
+    _AdviceRun<Q, R> a,
+    int run,
+    AdviceJob? Function(R) jobOf,
+    Future<R> Function(String) check,
+    String what,
+  ) async {
+    final reply = a.reply;
+    final jobId = reply == null ? null : jobOf(reply)?.jobId;
+    if (jobId == null) return;
+    final deadline = _clock().add(starterFollowLimit);
+    while (true) {
+      await Future<void>.delayed(starterPollInterval);
+      if (run != a.run || _disposed) return;
+      final R next;
+      try {
+        next = await check(jobId);
+      } on MizanApiFailure catch (e) {
+        _failAdvice(a, run, e);
+        return;
+      } catch (e) {
+        _failAdvice(a, run, MizanApiFailure(MizanFailureKind.server, 'Something went wrong',
+            'Checking the $what job failed.', detail: '$e'));
+        return;
+      }
+      if (!_takeAdvice(a, run, next, jobOf(next))) return;
+      if (_clock().isAfter(deadline)) {
+        _failAdvice(a, run, MizanApiFailure(
+          MizanFailureKind.timeout,
+          'Still running after ${starterFollowLimit.inMinutes} minutes',
+          'The debates are taking longer than expected, so the app stopped waiting. The answer from code is '
+              'shown; press "Check again" to see whether the job has finished.',
+        ));
+        return;
+      }
+    }
   }
 
   // PSX demo stocks (D21).
