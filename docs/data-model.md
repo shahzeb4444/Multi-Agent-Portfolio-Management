@@ -224,3 +224,6 @@ column in equity rows only.
 | accepted_at | timestamptz | null | set exactly when `accepted` is true |
 
 Index `portfolio_proposals_user_created (user_id, created_at desc)`. RLS: select, insert and update own rows; no delete.
+
+Plan F2 (D27) also stores an applied portfolio review here, with no schema change: `request` is the `POST /advise/portfolio`
+body as sent plus `kind` = `portfolio`, `accepted_candidate` and `accepted_plan_id`; `reply` is the last reply as received.
