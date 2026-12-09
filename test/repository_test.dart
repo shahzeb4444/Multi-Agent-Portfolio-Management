@@ -115,6 +115,15 @@ class _FakeRepository implements PortfolioRepository {
 
   @override
   Future<void> deleteDebate(String id) => _source.deleteDebate(id);
+
+  @override
+  Future<void> saveInvestor(InvestorProfile investor) => _source.saveInvestor(investor);
+
+  @override
+  Future<List<Holding>> addHoldings(List<Holding> holdings) => _source.addHoldings(holdings);
+
+  @override
+  Future<SavedProposal> saveProposal(SavedProposal proposal) => _source.saveProposal(proposal);
 }
 
 /// Stores added holdings under a new id, as a database would.

@@ -1,3 +1,4 @@
+import '../models/advisor.dart' show SavedProposal;
 import '../models/model_backend.dart';
 import '../models/models.dart';
 import '../models/profile.dart';
@@ -42,6 +43,10 @@ abstract class PortfolioRepository {
   /// `ratesUpdatedAt`. Settings are not part of this write.
   Future<void> saveRates(UserProfile profile);
 
+  /// Saves only the investor answers (D18): goal, horizon, amount to invest,
+  /// monthly top-up and experience. Settings and rates are not part of it.
+  Future<void> saveInvestor(InvestorProfile investor);
+
   Future<List<Holding>> loadHoldings();
 
   /// Inserts the holding, or replaces the one with the same id.
@@ -50,6 +55,11 @@ abstract class PortfolioRepository {
   /// Inserts a new holding and returns it as stored. The stored id may differ
   /// from [holding]'s (a database assigns its own), so use the returned one.
   Future<Holding> addHolding(Holding holding);
+
+  /// Inserts several holdings in one go, all or none (one statement in
+  /// Supabase), and returns them as stored, in the same order. Used for an
+  /// accepted starter portfolio and the PSX demo stocks (D19, D21).
+  Future<List<Holding>> addHoldings(List<Holding> holdings);
 
   /// Replaces the stored holding with the same id and returns it as stored.
   /// Throws if there is no such holding.
@@ -114,6 +124,10 @@ abstract class PortfolioRepository {
   /// Stores [debate] and returns it with its id and time.
   Future<SavedDebate> saveDebate(SavedDebate debate);
   Future<void> deleteDebate(String id);
+
+  /// Stores an accepted starter portfolio (`portfolio_proposals`, D20) and
+  /// returns it with its id and time.
+  Future<SavedProposal> saveProposal(SavedProposal proposal);
 }
 
 /// Everything `AppState` loads in one go.
@@ -184,13 +198,15 @@ class DemoRepository implements PortfolioRepository {
   Future<UserProfile> loadProfile() async => _profile;
 
   @override
-  Future<void> saveProfile(UserProfile profile) async => _profile = profile.withRates(
+  Future<void> saveProfile(UserProfile profile) async => _profile = profile
+      .withRates(
         goldPerTola: _profile.goldPerTola,
         silverPerTola: _profile.silverPerTola,
         usdPkr: _profile.usdPkr,
         policyRate: _profile.policyRate,
         ratesUpdatedAt: _profile.ratesUpdatedAt,
-      );
+      )
+      .withInvestor(_profile.investor);
 
   @override
   Future<void> saveRates(UserProfile profile) async => _profile = _profile.withRates(
@@ -200,6 +216,9 @@ class DemoRepository implements PortfolioRepository {
         policyRate: profile.policyRate,
         ratesUpdatedAt: profile.ratesUpdatedAt,
       );
+
+  @override
+  Future<void> saveInvestor(InvestorProfile investor) async => _profile = _profile.withInvestor(investor);
 
   // --- holdings -------------------------------------------------------------
 
@@ -214,6 +233,22 @@ class DemoRepository implements PortfolioRepository {
   Future<Holding> addHolding(Holding holding) async {
     await saveHolding(holding);
     return holding;
+  }
+
+  /// Through [saveHolding], so a test that makes it fail fails this too; on
+  /// a failure the holdings added so far are taken out again (all or none).
+  @override
+  Future<List<Holding>> addHoldings(List<Holding> holdings) async {
+    final before = _holdings;
+    try {
+      for (final h in holdings) {
+        await saveHolding(h);
+      }
+    } catch (_) {
+      _holdings = before;
+      rethrow;
+    }
+    return List.of(holdings);
   }
 
   @override
@@ -401,6 +436,28 @@ class DemoRepository implements PortfolioRepository {
     final before = _debates.length;
     _debates = [for (final d in _debates) if (d.id != id) d];
     _requireId(_debates.length < before, 'debate');
+  }
+
+  // --- accepted proposals (in memory) -------------------------------------------
+
+  List<SavedProposal> _proposals = [];
+  int _proposalIds = 0;
+
+  /// What [saveProposal] stored, newest first (for tests).
+  List<SavedProposal> get proposals => List.unmodifiable(_proposals);
+
+  @override
+  Future<SavedProposal> saveProposal(SavedProposal proposal) async {
+    final saved = SavedProposal(
+      id: 'proposal-${++_proposalIds}',
+      request: proposal.request,
+      reply: proposal.reply,
+      accepted: proposal.accepted,
+      acceptedAt: proposal.acceptedAt,
+      createdAt: DateTime.now(),
+    );
+    _proposals = [saved, ..._proposals];
+    return saved;
   }
 
   static void _requireId(bool found, String what) {

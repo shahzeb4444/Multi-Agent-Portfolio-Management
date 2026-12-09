@@ -11,6 +11,8 @@ import '../widgets/common_widgets.dart';
 import '../widgets/live_ask.dart';
 import '../widgets/live_debate.dart';
 import '../widgets/market_search.dart';
+import '../widgets/portfolio_review.dart';
+import '../widgets/stock_advice.dart';
 import 'dashboard_page.dart' show VerdictBadge;
 
 /// ---------------------------------------------------------------------------
@@ -182,6 +184,16 @@ class _AgentsPageState extends State<AgentsPage> {
           const Hairline(),
           const SizedBox(height: Insets.lg),
           const LiveDebateSection(),
+          const SizedBox(height: Insets.xl),
+          const Hairline(),
+          const SizedBox(height: Insets.lg),
+          // The advisor (plan F2, D23): advice on one stock (Q2), then the
+          // portfolio review (Q3), each with its own risk, goal and horizon.
+          const StockAdviceSection(),
+          const SizedBox(height: Insets.xl),
+          const Hairline(),
+          const SizedBox(height: Insets.lg),
+          const PortfolioReviewSection(),
           const SizedBox(height: Insets.xl),
           const Hairline(),
           const SizedBox(height: Insets.lg),

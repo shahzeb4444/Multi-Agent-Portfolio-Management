@@ -1,3 +1,4 @@
+import '../models/advisor.dart' show SavedProposal;
 import '../models/model_backend.dart';
 import '../models/models.dart';
 import '../models/profile.dart';
@@ -12,7 +13,9 @@ export 'validation.dart'
         committeeProblem,
         activityProblem,
         profileProblem,
-        snapshotProblem;
+        snapshotProblem,
+        investorProblem,
+        tickerProblem;
 
 /// ---------------------------------------------------------------------------
 /// DbRow <-> model mapping for the Supabase tables (docs/data-model.md).
@@ -57,8 +60,13 @@ Holding holdingFromRow(DbRow row) => Holding(
       valueLow: _doubleOrNull(row, 'holdings', 'value_low'),
       valueHigh: _doubleOrNull(row, 'holdings', 'value_high'),
       tags: _tags(row['tags']),
+      // Added by migration 000006 (D18); a row without the column has none.
+      ticker: _stringOrNull(row, 'holdings', 'ticker'),
     );
 
+/// `ticker` is sent for equities only (null clears it), so a non-equity
+/// write never names the column: those keep saving on a project where
+/// migration 000006 is not applied yet (D18).
 DbRow holdingToRow(Holding h) => {
       'name': h.name.trim(),
       'subtitle': h.subtitle,
@@ -81,6 +89,7 @@ DbRow holdingToRow(Holding h) => {
       'value_low': h.valueLow,
       'value_high': h.valueHigh,
       'tags': List<String>.of(h.tags),
+      if (h.assetClass == AssetClass.equity) 'ticker': h.ticker,
     };
 
 // --- liabilities ------------------------------------------------------------
@@ -179,7 +188,36 @@ UserProfile profileFromRow(DbRow row) => UserProfile(
       ratesUpdatedAt: row['rates_updated_at'] == null
           ? null
           : parseTimestamp(row['rates_updated_at'], 'profiles.rates_updated_at'),
+      investor: investorFromRow(row),
     );
+
+/// The investor answers (D18, migration 000006). A missing column or a null
+/// reads as "not answered"; an unknown value is refused like any enum.
+InvestorProfile investorFromRow(DbRow row) {
+  T? pick<T>(T? Function(Object?) fromId, String column) {
+    final raw = row[column];
+    if (raw == null) return null;
+    return fromId(raw) ?? (throw FormatException('profiles.$column has an unknown value', raw));
+  }
+
+  return InvestorProfile(
+    goal: pick(InvestGoal.fromId, 'goal'),
+    horizon: pick(InvestHorizon.fromId, 'horizon'),
+    investableAmount: _doubleOrNull(row, 'profiles', 'investable_amount'),
+    monthlyTopup: _doubleOrNull(row, 'profiles', 'monthly_topup'),
+    experience: pick(InvestExperience.fromId, 'experience'),
+  );
+}
+
+/// The investor answers only, saved on their own like the rates: a settings
+/// write never sends them and this write never sends a setting.
+DbRow investorToRow(InvestorProfile p) => {
+      'goal': p.goal?.id,
+      'horizon': p.horizon?.id,
+      'investable_amount': p.investableAmount,
+      'monthly_topup': p.monthlyTopup,
+      'experience': p.experience?.id,
+    };
 
 /// The settings columns only; `user_id` identifies the row in the filter.
 DbRow profileToRow(UserProfile p) => {
@@ -281,6 +319,30 @@ DbRow savedDebateToRow(SavedDebate d) => {
       'faith_composite': d.faithComposite,
       'payload': d.payload,
     };
+
+// --- portfolio_proposals (D20) ------------------------------------------------
+
+DbRow proposalToRow(SavedProposal p) => {
+      'request': p.request,
+      'reply': p.reply,
+      'accepted': p.accepted,
+      'accepted_at': p.acceptedAt == null ? null : formatTimestamp(p.acceptedAt!),
+    };
+
+SavedProposal proposalFromRow(DbRow row) {
+  const t = 'portfolio_proposals';
+  final request = row['request'], reply = row['reply'];
+  if (request is! Map) throw const FormatException('$t.request is missing or not an object');
+  if (reply is! Map) throw const FormatException('$t.reply is missing or not an object');
+  return SavedProposal(
+    id: _stringOrNull(row, t, 'id'),
+    request: Map<String, Object?>.from(request),
+    reply: Map<String, Object?>.from(reply),
+    accepted: _bool(row, t, 'accepted'),
+    acceptedAt: row['accepted_at'] == null ? null : parseTimestamp(row['accepted_at'], '$t.accepted_at'),
+    createdAt: row['created_at'] == null ? null : parseTimestamp(row['created_at'], '$t.created_at'),
+  );
+}
 
 String formatTimestamp(DateTime t) => t.toUtc().toIso8601String();
 

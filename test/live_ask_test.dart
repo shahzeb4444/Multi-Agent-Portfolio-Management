@@ -78,6 +78,13 @@ void main() {
     expect(find.text('2026-10-16'), findsOneWidget);
     // The old free-text box is gone; the examples keep their mode switch.
     expect(find.text('Ask about any holding, e.g. "Systems Ltd"'), findsNothing);
+    // The page is a lazy list; the advisor sections (plan F2) put the
+    // examples below the first screen, so scroll down to them.
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('agents-examples-header')),
+      600,
+      scrollable: find.descendant(of: find.byKey(const Key('agents-page-scroll')), matching: find.byType(Scrollable)).first,
+    );
     expect(find.byKey(const ValueKey('agents-examples-header')), findsOneWidget);
     expect(find.text('Technical'), findsWidgets);
   });

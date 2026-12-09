@@ -1,0 +1,18 @@
+{
+ "case": "advise_status_warm",
+ "method": "GET",
+ "path": "/advise/status",
+ "request": null,
+ "status": 200,
+ "body": {
+  "warm_up": {
+   "status": "done",
+   "as_of": "2026-12-08",
+   "stocks": 14,
+   "seconds": 0.317,
+   "price_source": "mizan:advisor price items",
+   "error": null
+  },
+  "warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice."
+ }
+}

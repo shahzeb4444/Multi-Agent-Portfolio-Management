@@ -1,0 +1,977 @@
+{
+ "case": "stock_template_fallback",
+ "method": "GET",
+ "path": "/advise/jobs/760e6c787e524c0f9245720ecd031dd8",
+ "request": {
+  "ticker": "OGDC",
+  "horizon": "1_3y",
+  "risk_level": "Balanced",
+  "goal": "balanced",
+  "holdings": [
+   {
+    "ticker": "OGDC",
+    "lots": 800,
+    "avg_cost_pkr": 120.0
+   },
+   {
+    "ticker": "HUBC",
+    "lots": 300,
+    "avg_cost_pkr": 90.0
+   },
+   {
+    "ticker": "KEL",
+    "lots": 2000,
+    "avg_cost_pkr": 5.0
+   }
+  ],
+  "cash_pkr": 50000,
+  "new_cash_pkr": 200000
+ },
+ "status": 200,
+ "body": {
+  "job": {
+   "job_id": "760e6c787e524c0f9245720ecd031dd8",
+   "kind": "stock",
+   "status": "done",
+   "stage": "done",
+   "progress": "stock advice built",
+   "step": 0,
+   "total": 0,
+   "error": null,
+   "error_kind": null,
+   "resets_at": null,
+   "suggestion_id": "760e6c787e524c0f9245720ecd031dd8",
+   "created_at": "2026-12-09T10:02:43.365859Z",
+   "updated_at": "2026-12-09T10:02:43.719893Z"
+  },
+  "advice": {
+   "kind": "stock",
+   "advice_id": "760e6c787e524c0f9245720ecd031dd8",
+   "stage": "final",
+   "request": {
+    "ticker": "OGDC",
+    "as_of": "2026-12-08",
+    "horizon": "1_3y",
+    "risk_level": "moderate",
+    "goal": "balanced",
+    "holdings": [
+     {
+      "ticker": "OGDC",
+      "lots": 800,
+      "avg_cost_pkr": 120.0
+     },
+     {
+      "ticker": "HUBC",
+      "lots": 300,
+      "avg_cost_pkr": 90.0
+     },
+     {
+      "ticker": "KEL",
+      "lots": 2000,
+      "avg_cost_pkr": 5.0
+     }
+    ],
+    "cash_pkr": 50000.0,
+    "new_cash_pkr": 200000.0
+   },
+   "plan": {
+    "plan_id": "96914550d7781db029599f0fb19a886b8b5ac5c1750d9a46b7f49f8274eb288f",
+    "as_of": "2026-12-08",
+    "ticker": "OGDC",
+    "risk_level": "moderate",
+    "goal": "balanced",
+    "horizon": "1_3y",
+    "price_source": "mizan:advisor price items",
+    "status": "final",
+    "final": true,
+    "to_debate": [],
+    "equity_pkr": 1445940.0,
+    "cash_pkr": 50000.0,
+    "new_cash_pkr": 200000.0,
+    "holdings": [
+     {
+      "ticker": "OGDC",
+      "lots": 800,
+      "shares": 800,
+      "price_pkr": 524.23,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "stale": false,
+      "value_pkr": 419384.0,
+      "weight": 0.290042,
+      "avg_cost_pkr": 120.0,
+      "unrealised_pkr": 323384.0,
+      "unrealised_pct": 336.86,
+      "scorecard_id": "OGDC-SCORE-2026-12-08",
+      "fit_score": 50.69
+     },
+     {
+      "ticker": "HUBC",
+      "lots": 300,
+      "shares": 300,
+      "price_pkr": 253.92,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "stale": false,
+      "value_pkr": 76176.0,
+      "weight": 0.052683,
+      "avg_cost_pkr": 90.0,
+      "unrealised_pkr": 49176.0,
+      "unrealised_pct": 182.13,
+      "scorecard_id": "HUBC-SCORE-2026-12-08",
+      "fit_score": 39.24
+     },
+     {
+      "ticker": "KEL",
+      "lots": 2000,
+      "shares": 2000,
+      "price_pkr": 350.19,
+      "price_date": "2026-12-08",
+      "price_source": "mizan:advisor price items",
+      "stale": false,
+      "value_pkr": 700380.0,
+      "weight": 0.484377,
+      "avg_cost_pkr": 5.0,
+      "unrealised_pkr": 690380.0,
+      "unrealised_pct": 6903.8,
+      "scorecard_id": "KEL-SCORE-2026-12-08",
+      "fit_score": 51.88
+     }
+    ],
+    "position": {
+     "ticker": "OGDC",
+     "name": "Oil & Gas Development Company Limited",
+     "held": true,
+     "lots": 800,
+     "shares": 800,
+     "price_pkr": 524.23,
+     "price_date": "2026-12-08",
+     "price_source": "mizan:advisor price items",
+     "traded_on_as_of": true,
+     "value_pkr": 419384.0,
+     "weight": 0.290042,
+     "cap": 0.15,
+     "over_cap": true,
+     "avg_cost_pkr": 120.0,
+     "unrealised_pkr": 323384.0,
+     "unrealised_pct": 336.86,
+     "max_corr_with_holdings": 0.4271,
+     "breaches": [],
+     "scorecard_id": "OGDC-SCORE-2026-12-08",
+     "fit_score": 50.69,
+     "evidence_depth": "titles_only",
+     "can_debate": true,
+     "atr_14_pkr": 10.6058,
+     "median_value_20_pkr": 590336267.885
+    },
+    "debate": {
+     "view": {
+      "direction": "down",
+      "confidence": 0.6,
+      "contested": false,
+      "abstained": false,
+      "composite": 0.6,
+      "run_id": "94a604e71e7f4474b15c4c2a2fad5074",
+      "as_of": "2026-12-08"
+     },
+     "row": "down_confident",
+     "row_text": "the debate says down, confidently and faithfully",
+     "reason": "the debate says down with confidence 0.60 (at least 0.6), composite 0.60 (at least 0.4), not contested, not abstained"
+    },
+    "candidates": [
+     {
+      "ticker": "PPL",
+      "name": "Pakistan Petroleum Limited",
+      "rank": 1,
+      "fit_score": 73.31,
+      "scorecard_id": "PPL-SCORE-2026-12-08",
+      "max_corr_with_holdings": 0.4654,
+      "can_debate": true,
+      "evidence_depth": "titles_only",
+      "status": "offered",
+      "reason": "its debate passed: up, composite 0.60 (at least 0.4), not contested, not abstained",
+      "debate": {
+       "direction": "up",
+       "confidence": 0.55,
+       "contested": false,
+       "abstained": false,
+       "composite": 0.6,
+       "run_id": "08e67a1422964137b3e1ce29d227f40e",
+       "as_of": "2026-12-08"
+      }
+     },
+     {
+      "ticker": "EFERT",
+      "name": "Engro Fertilizers Limited",
+      "rank": 2,
+      "fit_score": 63.32,
+      "scorecard_id": "EFERT-SCORE-2026-12-08",
+      "max_corr_with_holdings": 0.3464,
+      "can_debate": true,
+      "evidence_depth": "titles_only",
+      "status": "offered",
+      "reason": "its debate passed: up, composite 0.60 (at least 0.4), not contested, not abstained",
+      "debate": {
+       "direction": "up",
+       "confidence": 0.55,
+       "contested": false,
+       "abstained": false,
+       "composite": 0.6,
+       "run_id": "694d5b2b8efa4cbf966a2f20a087471e",
+       "as_of": "2026-12-08"
+      }
+     },
+     {
+      "ticker": "LUCK",
+      "name": "Lucky Cement Limited",
+      "rank": 3,
+      "fit_score": 60.85,
+      "scorecard_id": "LUCK-SCORE-2026-12-08",
+      "max_corr_with_holdings": 0.3606,
+      "can_debate": true,
+      "evidence_depth": "titles_only",
+      "status": "not_needed",
+      "reason": "2 destination(s) already offered or waiting for their debate (ADVISOR_STOCK_DESTINATIONS)",
+      "debate": null
+     },
+     {
+      "ticker": "UBL",
+      "name": "United Bank Limited",
+      "rank": 4,
+      "fit_score": 59.11,
+      "scorecard_id": "UBL-SCORE-2026-12-08",
+      "max_corr_with_holdings": 0.6236,
+      "can_debate": true,
+      "evidence_depth": "titles_only",
+      "status": "not_needed",
+      "reason": "2 destination(s) already offered or waiting for their debate (ADVISOR_STOCK_DESTINATIONS)",
+      "debate": null
+     },
+     {
+      "ticker": "FFC",
+      "name": "Fauji Fertilizer Company Limited",
+      "rank": 5,
+      "fit_score": 58.2,
+      "scorecard_id": "FFC-SCORE-2026-12-08",
+      "max_corr_with_holdings": 0.5444,
+      "can_debate": true,
+      "evidence_depth": "titles_only",
+      "status": "not_needed",
+      "reason": "2 destination(s) already offered or waiting for their debate (ADVISOR_STOCK_DESTINATIONS)",
+      "debate": null
+     }
+    ],
+    "candidate_skips": [],
+    "exclusions_count": {},
+    "options": [
+     {
+      "id": "opt-exit_split",
+      "kind": "exit_split",
+      "title": "Sell all of it and split the money between the best candidates",
+      "row": "down_confident",
+      "available": true,
+      "not_available_reason": null,
+      "waiting_for": [],
+      "recommended": true,
+      "trades": [
+       {
+        "ticker": "OGDC",
+        "side": "sell",
+        "lots": 800,
+        "shares": 800,
+        "price_pkr": 524.23,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 419384.0,
+        "fees": {
+         "side": "sell",
+         "shares": 800,
+         "price": 524.23,
+         "value_pkr": 419384.0,
+         "commission_pkr": 629.08,
+         "sales_tax_pkr": 94.36,
+         "exchange_clearing_pkr": 83.88,
+         "cvt_pkr": 0.0,
+         "total_pkr": 807.31,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cash_effect_pkr": 418576.69
+       },
+       {
+        "ticker": "PPL",
+        "side": "buy",
+        "lots": 234,
+        "shares": 234,
+        "price_pkr": 923.75,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 216157.5,
+        "fees": {
+         "side": "buy",
+         "shares": 234,
+         "price": 923.75,
+         "value_pkr": 216157.5,
+         "commission_pkr": 324.24,
+         "sales_tax_pkr": 48.64,
+         "exchange_clearing_pkr": 43.23,
+         "cvt_pkr": 43.23,
+         "total_pkr": 459.33,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cash_effect_pkr": -216616.83
+       },
+       {
+        "ticker": "EFERT",
+        "side": "buy",
+        "lots": 85,
+        "shares": 85,
+        "price_pkr": 1195.24,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 101595.4,
+        "fees": {
+         "side": "buy",
+         "shares": 85,
+         "price": 1195.24,
+         "value_pkr": 101595.4,
+         "commission_pkr": 152.39,
+         "sales_tax_pkr": 22.86,
+         "exchange_clearing_pkr": 20.32,
+         "cvt_pkr": 20.32,
+         "total_pkr": 215.89,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cash_effect_pkr": -101811.29
+       }
+      ],
+      "fees_pkr": 1482.53,
+      "turnover_pkr": 737136.9,
+      "cash_after_pkr": 350148.57,
+      "weights_before": {
+       "HUBC": 0.052683,
+       "KEL": 0.484377,
+       "OGDC": 0.290042,
+       "CASH": 0.172898
+      },
+      "weights_after": {
+       "EFERT": 0.070335,
+       "HUBC": 0.052737,
+       "KEL": 0.484874,
+       "PPL": 0.149646,
+       "CASH": 0.242408
+      },
+      "risk": {
+       "volatility_pct": 16.58,
+       "worst_drawdown_1y_pct": 9.67,
+       "days": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "source": "computed from mizan:advisor price items",
+       "band": {
+        "label": "below",
+        "text": "Below your risk",
+        "reason": "volatility 16.58 % is below 17.50 % and worst drawdown 9.67 % is below 17.50 %",
+        "band": {
+         "risk_level": "moderate",
+         "goal": "balanced",
+         "vol_low": 17.5,
+         "vol_high": 23.5,
+         "drawdown_low": 17.5,
+         "drawdown_high": 27.5,
+         "note": "starting values from the ADVISOR_RISK_BANDS setting, team to confirm"
+        }
+       }
+      },
+      "risk_note": null,
+      "band_label": "below",
+      "outcomes": {
+       "horizon": "1_3y",
+       "days_requested": 250,
+       "days_simulated": 250,
+       "draws": 2000,
+       "block_days": 5,
+       "seed": 20261114,
+       "history_rows": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "mean_pct": 29.58,
+       "median_pct": 27.02,
+       "p10_pct": 3.44,
+       "p90_pct": 58.38,
+       "share_loss": 0.0615,
+       "source": "computed from mizan:advisor price items",
+       "note": "block bootstrap of the holdings' joint daily returns after this option (blocks of 5 days, seed 20261114); a resampling of history, not a forecast; P&L of the whole portfolio (cash earns nothing) as a share of equity before the trades, after today's fees and the selling fees of every holding at the end; capital-gains tax not included; the horizon is 1 to 3 years, but 250 trading days are simulated (the history used is 250 days)"
+      },
+      "chance_of_loss": 0.0615,
+      "fit_after": 56.29,
+      "leaves_cap_breach": false,
+      "stop": null,
+      "band_retry": null,
+      "debate_ids": [
+       "94a604e71e7f4474b15c4c2a2fad5074",
+       "08e67a1422964137b3e1ce29d227f40e",
+       "694d5b2b8efa4cbf966a2f20a087471e"
+      ],
+      "scorecard_ids": [
+       "OGDC-SCORE-2026-12-08",
+       "PPL-SCORE-2026-12-08",
+       "EFERT-SCORE-2026-12-08"
+      ],
+      "evidence_depth": {
+       "OGDC": "titles_only",
+       "PPL": "titles_only",
+       "EFERT": "titles_only"
+      },
+      "rules": [
+       "Q2_DEBATE_ROW",
+       "Q2_FULL_SALE_GUARD",
+       "Q2_EXIT_SPLIT",
+       "Q2_REINVEST_ONLY_PROCEEDS",
+       "Q2_LOTS_FEES",
+       "Q2_BAND",
+       "Q2_OUTCOMES"
+      ],
+      "why": "Sell all 800 share(s) of OGDC (the debate says down, confidently and faithfully). Proportions: minimum variance on 250 joint daily returns (2025-12-24 to 2026-12-08), cap 100.00% of the invested part."
+     },
+     {
+      "id": "opt-sell_half_move",
+      "kind": "sell_half_move",
+      "title": "Sell half and move it to the best candidate",
+      "row": "down_confident",
+      "available": true,
+      "not_available_reason": null,
+      "waiting_for": [],
+      "recommended": false,
+      "trades": [
+       {
+        "ticker": "OGDC",
+        "side": "sell",
+        "lots": 400,
+        "shares": 400,
+        "price_pkr": 524.23,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 209692.0,
+        "fees": {
+         "side": "sell",
+         "shares": 400,
+         "price": 524.23,
+         "value_pkr": 209692.0,
+         "commission_pkr": 314.54,
+         "sales_tax_pkr": 47.18,
+         "exchange_clearing_pkr": 41.94,
+         "cvt_pkr": 0.0,
+         "total_pkr": 403.66,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cash_effect_pkr": 209288.34
+       },
+       {
+        "ticker": "PPL",
+        "side": "buy",
+        "lots": 226,
+        "shares": 226,
+        "price_pkr": 923.75,
+        "price_date": "2026-12-08",
+        "price_source": "mizan:advisor price items",
+        "value_pkr": 208767.5,
+        "fees": {
+         "side": "buy",
+         "shares": 226,
+         "price": 923.75,
+         "value_pkr": 208767.5,
+         "commission_pkr": 313.15,
+         "sales_tax_pkr": 46.97,
+         "exchange_clearing_pkr": 41.75,
+         "cvt_pkr": 41.75,
+         "total_pkr": 443.63,
+         "note": "fee rates are defaults TO CONFIRM with your broker; capital-gains tax not included"
+        },
+        "cash_effect_pkr": -209211.13
+       }
+      ],
+      "fees_pkr": 847.29,
+      "turnover_pkr": 418459.5,
+      "cash_after_pkr": 250077.21,
+      "weights_before": {
+       "HUBC": 0.052683,
+       "KEL": 0.484377,
+       "OGDC": 0.290042,
+       "CASH": 0.172898
+      },
+      "weights_after": {
+       "HUBC": 0.052714,
+       "KEL": 0.484661,
+       "OGDC": 0.145106,
+       "PPL": 0.144467,
+       "CASH": 0.173053
+      },
+      "risk": {
+       "volatility_pct": 18.16,
+       "worst_drawdown_1y_pct": 12.61,
+       "days": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "source": "computed from mizan:advisor price items",
+       "band": {
+        "label": "fits",
+        "text": "Fits your risk",
+        "reason": "volatility 18.16 % (band 17.50 to 23.50 %) and worst drawdown 12.61 % (band up to 27.50 %)",
+        "band": {
+         "risk_level": "moderate",
+         "goal": "balanced",
+         "vol_low": 17.5,
+         "vol_high": 23.5,
+         "drawdown_low": 17.5,
+         "drawdown_high": 27.5,
+         "note": "starting values from the ADVISOR_RISK_BANDS setting, team to confirm"
+        }
+       }
+      },
+      "risk_note": null,
+      "band_label": "fits",
+      "outcomes": {
+       "horizon": "1_3y",
+       "days_requested": 250,
+       "days_simulated": 250,
+       "draws": 2000,
+       "block_days": 5,
+       "seed": 20261114,
+       "history_rows": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "mean_pct": 31.27,
+       "median_pct": 28.94,
+       "p10_pct": 3.2,
+       "p90_pct": 62.89,
+       "share_loss": 0.07,
+       "source": "computed from mizan:advisor price items",
+       "note": "block bootstrap of the holdings' joint daily returns after this option (blocks of 5 days, seed 20261114); a resampling of history, not a forecast; P&L of the whole portfolio (cash earns nothing) as a share of equity before the trades, after today's fees and the selling fees of every holding at the end; capital-gains tax not included; the horizon is 1 to 3 years, but 250 trading days are simulated (the history used is 250 days)"
+      },
+      "chance_of_loss": 0.07,
+      "fit_after": 54.61,
+      "leaves_cap_breach": false,
+      "stop": null,
+      "band_retry": null,
+      "debate_ids": [
+       "94a604e71e7f4474b15c4c2a2fad5074",
+       "08e67a1422964137b3e1ce29d227f40e"
+      ],
+      "scorecard_ids": [
+       "OGDC-SCORE-2026-12-08",
+       "PPL-SCORE-2026-12-08"
+      ],
+      "evidence_depth": {
+       "OGDC": "titles_only",
+       "PPL": "titles_only"
+      },
+      "rules": [
+       "Q2_DEBATE_ROW",
+       "Q2_SELL_HALF",
+       "Q2_REINVEST_ONLY_PROCEEDS",
+       "Q2_LOTS_FEES",
+       "Q2_BAND",
+       "Q2_OUTCOMES"
+      ],
+      "why": "Sell 400 of 800 share(s) of OGDC and move the money to the best candidate."
+     },
+     {
+      "id": "opt-keep_stop",
+      "kind": "keep_stop",
+      "title": "Keep it, with a stop below the price",
+      "row": "down_confident",
+      "available": true,
+      "not_available_reason": null,
+      "waiting_for": [],
+      "recommended": false,
+      "trades": [],
+      "fees_pkr": 0.0,
+      "turnover_pkr": 0.0,
+      "cash_after_pkr": 250000.0,
+      "weights_before": {
+       "HUBC": 0.052683,
+       "KEL": 0.484377,
+       "OGDC": 0.290042,
+       "CASH": 0.172898
+      },
+      "weights_after": {
+       "HUBC": 0.052683,
+       "KEL": 0.484377,
+       "OGDC": 0.290042,
+       "CASH": 0.172898
+      },
+      "risk": {
+       "volatility_pct": 19.8,
+       "worst_drawdown_1y_pct": 15.99,
+       "days": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "source": "computed from mizan:advisor price items",
+       "band": {
+        "label": "fits",
+        "text": "Fits your risk",
+        "reason": "volatility 19.80 % (band 17.50 to 23.50 %) and worst drawdown 15.99 % (band up to 27.50 %)",
+        "band": {
+         "risk_level": "moderate",
+         "goal": "balanced",
+         "vol_low": 17.5,
+         "vol_high": 23.5,
+         "drawdown_low": 17.5,
+         "drawdown_high": 27.5,
+         "note": "starting values from the ADVISOR_RISK_BANDS setting, team to confirm"
+        }
+       }
+      },
+      "risk_note": null,
+      "band_label": "fits",
+      "outcomes": {
+       "horizon": "1_3y",
+       "days_requested": 250,
+       "days_simulated": 250,
+       "draws": 2000,
+       "block_days": 5,
+       "seed": 20261114,
+       "history_rows": 250,
+       "first_date": "2025-12-24",
+       "last_date": "2026-12-08",
+       "mean_pct": 25.65,
+       "median_pct": 22.48,
+       "p10_pct": -4.39,
+       "p90_pct": 60.81,
+       "share_loss": 0.1535,
+       "source": "computed from mizan:advisor price items",
+       "note": "block bootstrap of the holdings' joint daily returns after this option (blocks of 5 days, seed 20261114); a resampling of history, not a forecast; P&L of the whole portfolio (cash earns nothing) as a share of equity before the trades, after today's fees and the selling fees of every holding at the end; capital-gains tax not included; the horizon is 1 to 3 years, but 250 trading days are simulated (the history used is 250 days)"
+      },
+      "chance_of_loss": 0.1535,
+      "fit_after": 50.65,
+      "leaves_cap_breach": true,
+      "stop": {
+       "stop_price_pkr": 503.02,
+       "atr_14_pkr": 10.6058,
+       "atr_mult": 2.0,
+       "distance_pct": 4.05,
+       "price_date": "2026-12-08",
+       "source": "computed from mizan:advisor price items",
+       "note": "a stop is a plan, not an order: sell if OGDC closes below PKR 503.02; a gap or a limit-down day can fill below it"
+      },
+      "band_retry": null,
+      "debate_ids": [
+       "94a604e71e7f4474b15c4c2a2fad5074"
+      ],
+      "scorecard_ids": [
+       "OGDC-SCORE-2026-12-08"
+      ],
+      "evidence_depth": {
+       "OGDC": "titles_only"
+      },
+      "rules": [
+       "Q2_DEBATE_ROW",
+       "Q2_KEEP_STOP",
+       "Q2_BAND",
+       "Q2_OUTCOMES"
+      ],
+      "why": "No trade now; keep OGDC with a stop at PKR 503.02 (2 x ATR(14) PKR 10.61 below the close of 2026-12-08, 4.05 %)."
+     }
+    ],
+    "recommended": "opt-exit_split",
+    "recommendation_reason": "Sell all of it and split the money between the best candidates: of the options you can take now that are not above your risk band, it leaves no weight-cap breach, has the highest goal fit of the stock part (56.29) and, on a tie, the smallest turnover. All options are shown; this is a ranking by rules, not a forecast.",
+    "counterfactual": {
+     "recommended": "exit_split",
+     "removed": {
+      "case": "removed",
+      "view": null,
+      "row": "weak",
+      "recommended": "trim_to_cap",
+      "changed": true,
+      "note": "with the debate removed the row is weak and the recommendation is trim_to_cap"
+     },
+     "flipped": {
+      "case": "flipped",
+      "view": {
+       "direction": "up",
+       "confidence": 0.6,
+       "contested": false,
+       "abstained": false,
+       "composite": 0.6,
+       "run_id": "94a604e71e7f4474b15c4c2a2fad5074",
+       "as_of": "2026-12-08"
+      },
+      "row": "up_confident",
+      "recommended": "trim_to_cap",
+      "changed": true,
+      "note": "with the debate flipped the row is up_confident and the recommendation is trim_to_cap"
+     },
+     "depends_on_debate": true,
+     "note": "The recommendation (exit_split) depends on OGDC's debate: removed -> trim_to_cap, flipped -> trim_to_cap."
+    },
+    "fit_before": 50.65,
+    "not_scored": [
+     {
+      "family": "beta",
+      "reason": "the KSE-100 index series is not in the central database, so beta to the market cannot be computed",
+      "goal_weight": 0.0
+     },
+     {
+      "family": "income",
+      "reason": "no dividend record: dividends are not parsed into amounts per share (many notices are image-only)",
+      "goal_weight": 1.0
+     },
+     {
+      "family": "quality",
+      "reason": "no earnings history: the results table covers about 6 months, too short for growth or stability of earnings",
+      "goal_weight": 1.0
+     },
+     {
+      "family": "value",
+      "reason": "no book value or shares outstanding (fundamentals loader not built), so no P/E, P/B or market cap",
+      "goal_weight": 1.0
+     },
+     {
+      "family": "sector",
+      "reason": "no sector tags in the data; a correlation group (a proxy, not a sector) is shown instead",
+      "goal_weight": 0.0
+     },
+     {
+      "family": "shariah",
+      "reason": "no KMI All-Share constituent list is loaded",
+      "goal_weight": 0.0
+     }
+    ],
+    "assumptions": [
+     "Lot size 1 share(s) for every stock: assumed (LOT_SIZE_PSX setting (one value for every stock), TO CONFIRM against the PSX rules (D38); not checked per ticker).",
+     "Fees: broker commission, sales tax on it, exchange / clearing charges and CVT from the FEE_* settings, rates TO CONFIRM with your broker (app/portfolio/fees.py, D38).",
+     "Capital-gains tax is not modelled: returns are before it.",
+     "New cash is used only by 'add to the cap'; a sell-and-move option invests only the money from the sale (D50).",
+     "Prices are the last closes on or before 2026-12-08 from mizan:advisor price items; candidates are the tickers in that data (survivorship).",
+     "A debate looks 5 trading days ahead from 2026-12-08 at level L2; your horizon is 1 to 3 years, so a debate is a check of the evidence now, not a forecast for the whole horizon."
+    ],
+    "notes": [],
+    "some_picks_will_lose": "Some picks will lose money, and the portfolio as a whole can lose too. Returns are historical averages with ranges, fees included; they are not forecasts.",
+    "ai_warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice.",
+    "trace": [
+     {
+      "rule": "Q2_HOLDINGS",
+      "text": "3 holding(s) with lots valued at their last close on or before 2026-12-08 (mizan:advisor price items); equity PKR 1,445,940.00 = cash PKR 50,000.00 + new cash PKR 200,000.00 + holdings.",
+      "tickers": [
+       "HUBC",
+       "KEL",
+       "OGDC"
+      ]
+     },
+     {
+      "rule": "Q2_POSITION",
+      "text": "OGDC: 800 lot(s), PKR 419,384.00 = 29.00% of equity at the close of 2026-12-08 (cap 15% at moderate, OVER the cap); unrealised +336.86 % vs the average cost; highest correlation with another holding 0.43.",
+      "tickers": [
+       "OGDC"
+      ]
+     },
+     {
+      "rule": "Q2_DEBATE_ROW",
+      "text": "row down_confident: the debate says down with confidence 0.60 (at least 0.6), composite 0.60 (at least 0.4), not contested, not abstained.",
+      "tickers": [
+       "OGDC"
+      ]
+     },
+     {
+      "rule": "Q2_CAND_HELD",
+      "text": "0 stock(s) left out because they are the stock asked about or already held.",
+      "tickers": []
+     },
+     {
+      "rule": "Q2_CAND_CORRELATION",
+      "text": "correlation limit 0.7 (moderate) with every holding on the last 250 trading days to 2026-12-08: 0 candidate(s) skipped.",
+      "tickers": []
+     },
+     {
+      "rule": "Q2_CAND_TOP",
+      "text": "top 5 of at most 5 by the goal-weighted fit score (balanced; a fit score, not a return forecast): PPL, EFERT, LUCK, UBL, FFC.",
+      "tickers": [
+       "PPL",
+       "EFERT",
+       "LUCK",
+       "UBL",
+       "FFC"
+      ]
+     },
+     {
+      "rule": "Q2_CAND_DEBATABLE",
+      "text": "debatable among them: PPL, EFERT, LUCK, UBL, FFC; not debatable (never a destination): none.",
+      "tickers": []
+     },
+     {
+      "rule": "Q2_CAND_DEBATE",
+      "text": "offered: PPL, EFERT; waiting for a debate: none; rejected: none.",
+      "tickers": [
+       "PPL",
+       "EFERT"
+      ]
+     },
+     {
+      "rule": "Q2_RECOMMEND",
+      "text": "Sell all of it and split the money between the best candidates: of the options you can take now that are not above your risk band, it leaves no weight-cap breach, has the highest goal fit of the stock part (56.29) and, on a tie, the smallest turnover. All options are shown; this is a ranking by rules, not a forecast.",
+      "tickers": [
+       "OGDC"
+      ]
+     },
+     {
+      "rule": "Q2_COUNTERFACTUAL",
+      "text": "The recommendation (exit_split) depends on OGDC's debate: removed -> trim_to_cap, flipped -> trim_to_cap.",
+      "tickers": [
+       "OGDC"
+      ]
+     }
+    ],
+    "rules": {
+     "R1_UNIVERSE": "only stocks in the scoring universe (at least SCORING_MIN_DAYS trading days of prices up to as_of) are considered",
+     "R1_AVOID": "stocks on the user's avoid list are removed",
+     "R1_STALE": "a stock with no price on the as_of date is removed (stale price)",
+     "R1_LIMIT": "a stock that closed at or near its daily price limit on as_of is removed",
+     "R1_BREAK": "a stock with a suspected bonus / split break in the last HISTORY_LOOKBACK_DAYS trading days is removed",
+     "R1_LIQUIDITY": "a stock whose 20-day median traded value is below the risk level's minimum (app/portfolio/risk.py) is removed",
+     "R1_ORDER_SIZE": "a stock for which the largest order (weight cap x amount) is more than LIQUIDITY_MAX_SHARE of its 20-day median traded value is removed",
+     "R1_FEES": "a stock whose round-trip fees exceed ADVISOR_STARTER_MAX_FEE_SHARE_PCT of the position's value is removed",
+     "R1_GOAL_FILTER": "the goal's stock filter (percentile within the scoring universe, D46) must pass",
+     "R1_DEBATABLE": "only debatable stocks (app/data/universe.json) can be picks; the others are listed as scored by code, not debated",
+     "Q2_HOLDINGS": "every holding is valued at its last close on or before as_of (the date is shown; an older one is flagged stale); equity = cash + new cash + holdings",
+     "Q2_POSITION": "the stock's position: weight of equity vs the level's cap, unrealised gain or loss, correlation with the other holdings, rule breaches",
+     "Q2_BREACH": "a rule breach: the stock's 20-day median traded value is below the level's minimum (it would not pass the level's liquidity screen)",
+     "Q2_DEBATE_ROW": "the row of the rules table: down_confident = final direction down, not abstained, not contested, composite >= ADVISOR_STOCK_COMPOSITE_MIN and confidence >= SELL_CONFIDENCE_MIN; up_confident = the same with up and BUY_CONFIDENCE_MIN; weak = anything else, including no debate",
+     "Q2_FULL_SALE_GUARD": "a full sale is offered only on a confident, faithful 'down' or a rule breach (do no harm)",
+     "Q2_CAND_HELD": "the stock asked about and the stocks already held are not candidates",
+     "Q2_CAND_CORRELATION": "a candidate whose daily-return correlation with any holding (or the stock) is above the level's max_correlation, or unknown, is skipped",
+     "Q2_CAND_TOP": "the top ADVISOR_STOCK_CANDIDATES candidates by the goal's fit score (a fit score, not a return forecast)",
+     "Q2_CAND_DEBATABLE": "of those, only debatable stocks (app/data/universe.json) can be destinations",
+     "Q2_CAND_DEBATE": "a candidate is offered as a destination only if its debate is not down, not contested, not abstained and its composite is >= ADVISOR_STOCK_COMPOSITE_MIN; at most ADVISOR_STOCK_DESTINATIONS are offered",
+     "Q2_EXIT_SPLIT": "sell all of the stock; the proceeds go to the offered destinations in minimum-variance proportions, each capped at the weight cap",
+     "Q2_SELL_HALF": "sell half of the lots (rounded down); the proceeds go to the best offered destination, capped at the weight cap",
+     "Q2_KEEP_STOP": "keep the position, with a stop at the close minus the level's stop_atr_mult x ATR(14)",
+     "Q2_KEEP": "keep as it is (no trade)",
+     "Q2_TRIM": "sell just enough lots to bring the stock to the level's weight cap; the proceeds stay in cash",
+     "Q2_MOVE": "move ADVISOR_STOCK_MOVE_SHARE of the position into the offered destination least correlated with the holdings",
+     "Q2_ADD": "buy more, up to the weight cap, from cash and new cash above the level's cash reserve, within the order-size limit",
+     "Q2_EXIT_BREACH": "on a rule breach only: sell all of the stock; the proceeds go to the offered destinations as in Q2_EXIT_SPLIT, or stay in cash",
+     "Q2_REINVEST_ONLY_PROCEEDS": "a sell-and-move option invests only the sale's proceeds; existing cash is never spent by it",
+     "Q2_LOTS_FEES": "every trade is in whole lots with the fees of fees.py (rates TO CONFIRM); cash is exact in paisa",
+     "Q2_BAND": "the portfolio after the option: volatility and worst drawdown on the holdings' joint daily returns, labelled against the band",
+     "Q2_BAND_RETRY": "an option that buys and lands above the band is retried once with its buys scaled down (in 5 % steps) to aim at ADVISOR_STARTER_VOL_RETRY_SHARE of the band's upper edges; the rest stays in cash; still above: shown greyed, never recommended",
+     "Q2_OUTCOMES": "80 % bootstrap range of the whole portfolio's outcome over the horizon and the chance of a loss, today's fees and the selling fees at the end included",
+     "Q2_RECOMMEND": "the recommended option: available, not waiting for a debate, not above the band; then the one that leaves no weight-cap breach; then the highest goal fit of the stock part; then the smallest turnover",
+     "Q2_COUNTERFACTUAL": "the options are rebuilt with the stock's debate removed and with its direction flipped; whether the recommendation changes is stored"
+    }
+   },
+   "code_plan_id": "45a2ecfd126b080ba45e32965f217ec4f35bbba10ca725283f40348b8bd6bd42",
+   "code_recommended": "trim_to_cap",
+   "recommendation_changed": true,
+   "debates": [
+    {
+     "ticker": "OGDC",
+     "in_plan": true,
+     "source": "stored",
+     "run_id": "94a604e71e7f4474b15c4c2a2fad5074",
+     "reason": "stored debate run 94a604e71e7f4474b15c4c2a2fad5074 (2026-12-09 10:02 UTC); row down_confident: the debate says down with confidence 0.60 (at least 0.6), composite 0.60 (at least 0.4), not contested, not abstained",
+     "level": "L2",
+     "horizon_days": 5,
+     "direction": "down",
+     "confidence": 0.6,
+     "contested": false,
+     "abstained": false,
+     "composite": 0.6,
+     "passed": null,
+     "problem": null,
+     "link": "/debate/94a604e71e7f4474b15c4c2a2fad5074"
+    },
+    {
+     "ticker": "EFERT",
+     "in_plan": true,
+     "source": "stored",
+     "run_id": "694d5b2b8efa4cbf966a2f20a087471e",
+     "reason": "stored debate run 694d5b2b8efa4cbf966a2f20a087471e (2026-12-09 10:02 UTC)",
+     "level": "L2",
+     "horizon_days": 5,
+     "direction": "up",
+     "confidence": 0.55,
+     "contested": false,
+     "abstained": false,
+     "composite": 0.6,
+     "passed": true,
+     "problem": null,
+     "link": "/debate/694d5b2b8efa4cbf966a2f20a087471e"
+    },
+    {
+     "ticker": "PPL",
+     "in_plan": true,
+     "source": "stored",
+     "run_id": "08e67a1422964137b3e1ce29d227f40e",
+     "reason": "stored debate run 08e67a1422964137b3e1ce29d227f40e (2026-12-09 10:02 UTC)",
+     "level": "L2",
+     "horizon_days": 5,
+     "direction": "up",
+     "confidence": 0.55,
+     "contested": false,
+     "abstained": false,
+     "composite": 0.6,
+     "passed": true,
+     "problem": null,
+     "link": "/debate/08e67a1422964137b3e1ce29d227f40e"
+    }
+   ],
+   "left_candidates": [],
+   "new_debates": 0,
+   "stored_debates": 3,
+   "max_new_debates": 3,
+   "debate_level": "L2",
+   "debate_horizon_days": 5,
+   "debate_note": "Each debate (bull, bear and judge, checked for faithfulness at level L2) looks 5 trading days ahead from the plan's as_of. Your horizon is longer, so a debate is a check of the evidence now, not a forecast for the whole horizon.",
+   "model_note": null,
+   "explanation": "OGDC as of 2026-12-08: the debate says down, confidently and faithfully. The rules recommend: sell all of it and split the money between the best candidates (sell 800 shares of OGDC at PKR 524.23 (value PKR 419,384.00, fees PKR 807.31); buy 234 shares of PPL at PKR 923.75 (value PKR 216,157.50, fees PKR 459.33); buy 85 shares of EFERT at PKR 1,195.24 (value PKR 101,595.40, fees PKR 215.89)). Fees are PKR 1,482.53; afterwards volatility 16.58 % a year and worst drawdown 9.67 % (Below your risk); over 250 trading days 80 % of resampled outcomes were between 3.44 % and 58.38 %, average 29.58 %, a loss in 6.2 % of draws; fees included; not a forecast. Other options shown: sell half and move it to the best candidate; keep it, with a stop below the price. The recommendation depends on the debate. Some picks will lose money, and the portfolio as a whole can lose too. Returns are historical averages with ranges, fees included; they are not forecasts.",
+   "explanation_source": "template",
+   "explanation_detail": {
+    "text": "OGDC as of 2026-12-08: the debate says down, confidently and faithfully. The rules recommend: sell all of it and split the money between the best candidates (sell 800 shares of OGDC at PKR 524.23 (value PKR 419,384.00, fees PKR 807.31); buy 234 shares of PPL at PKR 923.75 (value PKR 216,157.50, fees PKR 459.33); buy 85 shares of EFERT at PKR 1,195.24 (value PKR 101,595.40, fees PKR 215.89)). Fees are PKR 1,482.53; afterwards volatility 16.58 % a year and worst drawdown 9.67 % (Below your risk); over 250 trading days 80 % of resampled outcomes were between 3.44 % and 58.38 %, average 29.58 %, a loss in 6.2 % of draws; fees included; not a forecast. Other options shown: sell half and move it to the best candidate; keep it, with a stop below the price. The recommendation depends on the debate. Some picks will lose money, and the portfolio as a whole can lose too. Returns are historical averages with ranges, fees included; they are not forecasts.",
+    "source": "template",
+    "cited_ids": [
+     "OGDC-SCORE-2026-12-08",
+     "PPL-SCORE-2026-12-08",
+     "EFERT-SCORE-2026-12-08"
+    ],
+    "check": {
+     "passed": true,
+     "problems": [],
+     "numbers_checked": 21,
+     "ids_checked": 3,
+     "dates_checked": 1
+    },
+    "model_check": {
+     "passed": false,
+     "problems": [
+      "writes number(s) not in the plan: 37.5"
+     ],
+     "numbers_checked": 2,
+     "ids_checked": 1,
+     "dates_checked": 0
+    },
+    "model_error": null,
+    "provider": "fake",
+    "model": "fake",
+    "latency_ms": 0.1,
+    "note": "Template explanation built by code from the advice: the model's text failed the check (writes number(s) not in the plan: 37.5)."
+   },
+   "timings_s": {
+    "position_s": 0.004,
+    "candidates_s": 0.027,
+    "options_s": 0.125,
+    "counterfactual_s": 0.07,
+    "code": 0.226,
+    "debates_and_rebuild": 0.351,
+    "final_position_s": 0.005,
+    "final_candidates_s": 0.028,
+    "final_options_s": 0.146,
+    "final_counterfactual_s": 0.158,
+    "explanation": 0.002
+   },
+   "some_picks_will_lose": "Some picks will lose money, and the portfolio as a whole can lose too. Returns are historical averages with ranges, fees included; they are not forecasts.",
+   "ai_warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice."
+  },
+  "reused": null,
+  "warning": "This is AI. It can be wrong and you can lose money. Decision support and paper trading, not financial advice."
+ }
+}

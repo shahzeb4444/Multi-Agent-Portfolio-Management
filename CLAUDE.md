@@ -64,3 +64,6 @@ test/
 - After each task: update `docs/progress.md` (what is done, what is not, how it was checked) and add a row to `docs/ai_usage_log.md`.
 - Be honest in logs and docs about what is done. Never mark work done that has not been run and checked.
 - When context gets long, finish the task, update docs/progress.md, commit, then `/clear` and start the next task by reading CLAUDE.md and docs/progress.md.
+
+## Advisor feature plan
+For the advisor screens (onboarding starter portfolio, Q2 and Q3), read docs/advisor/advisor-build-plan.md first (prompts F1 and F2), then advisor-plan.md and advisor-plan-v2.md. The backend routes are described in docs/advisor/advisor-starter-api.md, advisor-stock.md and advisor-portfolio.md (copied from the backend repo, trader/docs/advisor/). Recorded backend replies for tests are in test/fixtures/advisor/.

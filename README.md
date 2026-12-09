@@ -31,6 +31,19 @@ repo) a live question; no model runs inside this app.
   hold states, the bull's and bear's claims with their evidence ids and the judge's verdict on each, and the judge's
   decision. Checked with replies recorded from the real debate service with a fake model, and once in headless Chromium
   against both backend APIs (fake model, synthetic data); not run against a real model.
+- **Advisor onboarding** (plan F1, D18-D22, branch `feature/advisor`): after the risk and Shariah questions, goal, horizon,
+  amount to invest, monthly top-up and experience; then "Suggest a starter portfolio" (with the debate service: the plan
+  from code at once, the final one when the debates finish, every price dated and sourced, the AI warning, safer and
+  riskier variants; Accept adds the picks as equity holdings and stores the proposal), "I already own stocks" (holding
+  form with a PSX ticker), "Load PSX demo stocks" (seven stocks at dated service prices, else labelled demo prices) or
+  "Skip for now". Checked with recorded replies and fakes only; migration 000006 is not applied yet.
+- **Advisor Q2 and Q3** (plan F2, D23-D28, branch `feature/advisor`, with the debate service): on the Agents page under the
+  Analysis bar, "Advice on one stock" (`POST /advise/stock`) and "Review my portfolio" (`POST /advise/portfolio`), each with
+  its own risk, goal, horizon and new cash. The answer from code comes at once, then the final one when the debates finish;
+  every option shows its trades with dated, sourced prices and fees, new weights, risk band, range and chance of a loss, each
+  stock's debate or "Not debated", the rules trace, the explanation's source and the AI warning. Only equities with a PSX
+  ticker are sent; the rest are listed as not analysed. The review's recommended portfolio can be applied as holding changes
+  (rolled back on failure). Checked with recorded replies and fakes only.
 - **Not dynamic** (still demo or sample content): Inbox auto-capture, the three pre-run debate sessions, the
   faithfulness lab scores, KIBOR, CPI and KSE-100 values, the fake MFA (demo mode only) and Settings "connected
   sources". See `docs/progress.md` for the full list.
@@ -130,8 +143,8 @@ flutter test                      # golden tests are skipped by default
 flutter build web --release
 ```
 
-At the last run (2026-10-16): `flutter analyze` reported no issues and `flutter test` reported 429 passed, 1 skipped
-(the golden suite).
+At the last run (2026-12-09): `flutter analyze` reported no errors or warnings (only the `material.dart` deprecation
+notice of Flutter 3.50) and `flutter test` reported 670 passed, 1 skipped (the golden suite).
 
 ## Tests
 

@@ -100,6 +100,7 @@ class Holding {
     this.valueLow,
     this.valueHigh,
     this.tags = const [],
+    this.ticker,
   });
 
   final String id;
@@ -141,6 +142,11 @@ class Holding {
 
   final List<String> tags;
 
+  /// The PSX symbol (for example `OGDC`) of an equity, so the advisor can
+  /// look it up; null for every other asset class and for an equity entered
+  /// without one (`holdings.ticker`, D18).
+  final String? ticker;
+
   double get gain => value - invested;
   double get gainPct => invested == 0 ? 0 : (value - invested) / invested * 100;
 
@@ -170,6 +176,7 @@ class Holding {
     valueLow: valueLow,
     valueHigh: valueHigh,
     tags: tags,
+    ticker: ticker,
   );
 }
 
