@@ -31,6 +31,12 @@ repo) a live question; no model runs inside this app.
   hold states, the bull's and bear's claims with their evidence ids and the judge's verdict on each, and the judge's
   decision. Checked with replies recorded from the real debate service with a fake model, and once in headless Chromium
   against both backend APIs (fake model, synthetic data); not run against a real model.
+- **Advisor onboarding** (plan F1, D18-D22, branch `feature/advisor`): after the risk and Shariah questions, goal, horizon,
+  amount to invest, monthly top-up and experience; then "Suggest a starter portfolio" (with the debate service: the plan
+  from code at once, the final one when the debates finish, every price dated and sourced, the AI warning, safer and
+  riskier variants; Accept adds the picks as equity holdings and stores the proposal), "I already own stocks" (holding
+  form with a PSX ticker), "Load PSX demo stocks" (seven stocks at dated service prices, else labelled demo prices) or
+  "Skip for now". Checked with recorded replies and fakes only; migration 000006 is not applied yet.
 - **Not dynamic** (still demo or sample content): Inbox auto-capture, the three pre-run debate sessions, the
   faithfulness lab scores, KIBOR, CPI and KSE-100 values, the fake MFA (demo mode only) and Settings "connected
   sources". See `docs/progress.md` for the full list.

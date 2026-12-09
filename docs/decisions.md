@@ -192,3 +192,20 @@ Each entry: the decision, who made it and when, the reason, and how it is enforc
   seven) adds nothing. The existing `seed_demo_portfolio()` (all asset classes) is unchanged.
 - **Not checked:** the prices route has no recorded fixture; the tests use a hand-written reply in the shape of its
   `PricesOut` model. Not called against the real service.
+
+## D22. The onboarding choices happen inside the onboarding flow, before the app opens (Claude in auto mode for Shahzeb, 2026-12-09, team to confirm)
+- **Decision:** after the questions, the result screen shows the risk profile, the answers, and "What next?": (a) "Suggest a
+  starter portfolio" (only when the debate service is configured, D19), (b) "I already own stocks: add them" (the holding
+  form on Equities, now with a "PSX ticker" field), (c) "Load PSX demo stocks" (D21), (d) "Skip for now: enter Mizan". The
+  starter preview, the PSX preview and the "Your stocks" list are screens of the onboarding flow; the risk profile and the
+  answers are saved when the user leaves it (Accept, Add, Done or Skip), because saving the risk profile opens the app.
+- **Careful choices:** "Not now" on the starter preview clears it and goes back to the choices (nothing kept, D20). Horizon and
+  experience start from the risk answers that asked the same thing (when you might need the money; experience) and can be
+  changed; goal starts empty. "Skip for now" on the five original questions does exactly what it did (balanced, Shariah
+  screen on, nothing else saved); on the new questions it goes on to the choices with the answers given so far. The starter
+  choice stays visible but says what it needs when goal, horizon, amount or experience is missing. "Retake the quiz" in
+  Settings starts from the saved answers. The menu's AI-models switch is sent as `backend`; Codex effort is not sent.
+- **Found on the way:** the onboarding page had no `Material` ancestor (text fields need one; it had none before) and its
+  Back / Skip / Next row overflowed at 390 px; both fixed, found by the new layout test.
+- **Checked:** `test/onboarding_starter_test.dart` (11 widget tests) and the layout group at 5 widths x 2 themes. Not opened
+  in a browser.
