@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_state.dart';
+import '../core/sector_groups.dart';
 import '../data/demo_data.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
@@ -34,6 +35,10 @@ class _PortfolioPageState extends State<PortfolioPage> {
       }
     }
   }
+
+  void _openHolding(Holding h) => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => HoldingDetailPage(holding: h)),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -76,18 +81,74 @@ class _PortfolioPageState extends State<PortfolioPage> {
         const SizedBox(height: Insets.sm),
         if (holdings.isEmpty)
           _NoHoldings(assetClass: _class)
+        else if (_class == AssetClass.equity)
+          _EquitiesBySector(holdings: holdings)
         else
           HoldingsTable(
             holdings: holdings,
-            onOpen: (h) => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => HoldingDetailPage(holding: h)),
-            ),
+            onOpen: _openHolding,
           ),
         const SizedBox(height: Insets.lg),
         if (_class == null) ...[
           const _Liabilities(),
           const SizedBox(height: Insets.lg),
           const _CommitteePanel(),
+        ],
+      ],
+    );
+  }
+}
+
+/// The Equities class view: holdings under their PSX sector (D29), the largest
+/// sector first, each heading with its subtotal and share of the equities total.
+/// Sectors come from a static map by ticker; no ticker means "Other / unclassified".
+class _EquitiesBySector extends StatelessWidget {
+  const _EquitiesBySector({required this.holdings});
+
+  final List<Holding> holdings;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.palette;
+    final compact = context.prefs.compactNumbers;
+    final groups = groupBySector<Holding>(
+      holdings,
+      tickerOf: (h) => h.ticker,
+      valueOf: (h) => h.value,
+    );
+    final note = sectorConcentrationNote(groups, what: 'your stocks');
+    void open(Holding h) => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => HoldingDetailPage(holding: h)),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (note != null) ...[
+          Callout(
+            key: const ValueKey('sector-concentration'),
+            tone: CalloutTone.info,
+            dense: true,
+            text: '$note This is a share of the value you entered, not advice.',
+          ),
+          const SizedBox(height: Insets.md),
+        ],
+        for (final (i, g) in groups.indexed) ...[
+          Padding(
+            key: ValueKey('sector-head-${g.sector}'),
+            padding: const EdgeInsets.only(bottom: 8, top: 4),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(g.sector, style: AppType.title(c.ink, size: 15)),
+                Tag(Money.pkr(g.value, compactStyle: compact), color: c.lapis, dense: true),
+                Tag('${(g.share * 100).toStringAsFixed(1)}% of your stocks', color: c.brass, dense: true),
+              ],
+            ),
+          ),
+          HoldingsTable(holdings: g.items, onOpen: open, showHeader: i == 0),
+          const SizedBox(height: Insets.sm),
         ],
       ],
     );

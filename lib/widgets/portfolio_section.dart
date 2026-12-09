@@ -19,10 +19,14 @@ class HoldingsTable extends StatelessWidget {
     super.key,
     required this.holdings,
     required this.onOpen,
+    this.showHeader = true,
   });
 
   final List<Holding> holdings;
   final ValueChanged<Holding> onOpen;
+
+  /// False for a table that follows another one under the same column heads.
+  final bool showHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +44,7 @@ class HoldingsTable extends StatelessWidget {
 
     return Column(
       children: [
-        if (wide) _headerRow(c),
+        if (wide && showHeader) _headerRow(c),
         for (final h in holdings)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),

@@ -150,6 +150,8 @@ void main() {
       expect(_text(tester, 'choice-opt-exit_split-range'), contains('not a forecast'));
       expect(find.byKey(const ValueKey('choice-opt-exit_split-band')), findsOneWidget);
       expect(find.byKey(const ValueKey('choice-opt-exit_split-stock-OGDC')), findsOneWidget);
+      // D29: the stock line carries its PSX sector.
+      expect(find.text('Oil & Gas Exploration Companies'), findsWidgets);
       expect(find.byKey(const ValueKey('stock-explanation-source')), findsOneWidget);
       expect(find.byKey(const ValueKey('stock-recommendation')), findsOneWidget);
       // The rules trace, in the backend's words.
@@ -275,6 +277,8 @@ void main() {
         expect(find.byKey(ValueKey('choice-$id')), findsOneWidget);
       }
       expect(find.byKey(const ValueKey('choice-cand-minimal-recommended')), findsOneWidget);
+      // D29: weights summed by sector, from the backend's own weights.
+      expect(find.byKey(const ValueKey('choice-cand-minimal-sectors'), skipOffstage: false), findsOneWidget);
       // The balanced portfolio used its turnover limit: the top-up is
       // invested over more than one review.
       expect(_text(tester, 'choice-cand-balanced-topup'), contains('more than one review can invest'));
